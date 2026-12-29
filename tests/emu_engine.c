@@ -1,6 +1,6 @@
-// El motor con la capa de consola real (sysmodule/source/plat_3ds.c), como .3dsx, para
-// ejecutarlo en un emulador contra el servidor. Lo maneja tests/test_emu.py.
-// Lee sdmc:/emu.txt: "pair DIRECCION CODIGO NOMBRE" o "sync"; escribe sdmc:/emu.out.
+// The engine with the real console layer (sysmodule/source/plat_3ds.c), as a .3dsx, to run
+// it in an emulator against the server. Driven by tests/test_emu.py.
+// Reads sdmc:/emu.txt: "pair ADDRESS CODE NAME" or "sync"; writes sdmc:/emu.out.
 #include <3ds.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -25,7 +25,7 @@ u32 gateEpoch(void) { return 0; }
 void logV(const char *fmt, va_list ap) { vfprintf(s_out, fmt, ap); fputc('\n', s_out); }
 void logLine(const char *fmt, ...) { va_list ap; va_start(ap, fmt); logV(fmt, ap); va_end(ap); }
 
-// Cuanta pila gasta el motor: el hilo del modulo tiene 0x6000 bytes.
+// How much stack the engine uses: the module's thread has 0x6000 bytes.
 #define PAINT 0x5800
 static __attribute__((noinline)) void paint(void)
 {
@@ -36,7 +36,7 @@ static __attribute__((noinline)) void paint(void)
 static __attribute__((noinline)) u32 used(void)
 {
     u32 a[PAINT / 4], i = 0;
-    __asm__ volatile("" : "=m"(a)); // sin inicializar a proposito: se lee lo que dejo el motor
+    __asm__ volatile("" : "=m"(a)); // left uninitialised on purpose: we read what the engine left behind
     while (i < PAINT / 4 && a[i] == 0x5AFE5AFE) i++;
     return PAINT - i * 4;
 }
@@ -48,7 +48,7 @@ int main(void)
     FILE *f = fopen("sdmc:/emu.txt", "r");
     s_out = fopen("sdmc:/emu.out", "w");
     if (f) { if (fgets(cmd, sizeof(cmd), f)) sscanf(cmd, "%63s %63s %63s %63s", w[0], w[1], w[2], w[3]); fclose(f); }
-    int port = 0; // GitHub de mentira en el PC
+    int port = 0; // Fake GitHub on the PC
     if ((f = fopen("sdmc:/github.txt", "r"))) { if (fscanf(f, "%d", &port) != 1) port = 0; fclose(f); }
     if (port) { g_ghApi = g_ghWeb = "127.0.0.1"; g_ghPort = (u16)port; g_ghKind = NET_PLAIN; }
     FSUSER_OpenArchive(&s_sd, ARCHIVE_SDMC, fsMakePath(PATH_EMPTY, ""));
@@ -66,7 +66,7 @@ int main(void)
     } else if (!strcmp(w[0], "sync")) r = ssSync(0, &pending);
     u32 stack = used();
     if (!strcmp(w[0], "sync")) newsPost(true);
-    fprintf(s_out, "FIN %d %d %d %lu\n", r, pending, s_taken, stack);
+    fprintf(s_out, "END %d %d %d %lu\n", r, pending, s_taken, stack);
     fclose(s_out);
     while (aptMainLoop()) gspWaitForVBlank();
     gfxExit();

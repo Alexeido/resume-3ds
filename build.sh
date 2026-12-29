@@ -1,5 +1,5 @@
 #!/bin/sh
-# Compila todo en Docker. Resultado: build/Resume.cia y build/Resume.3dsx
+# Builds everything in Docker. Output: build/Resume.cia and build/Resume.3dsx
 set -e
 cd "$(dirname "$0")"
 image=3ds-save-sync-build:2

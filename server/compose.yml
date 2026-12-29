@@ -1,32 +1,32 @@
-# Tres formas de arrancarlo (ver docs/servidor.md):
-#   docker compose up -d                          solo en tu red, puerto 8380
-#   docker compose --profile tunel up -d          tunel de Cloudflare con tu dominio (TUNNEL_TOKEN en .env)
-#   docker compose --profile rapido up -d         tunel de prueba, sin cuenta; la direccion cambia al reiniciar
+# Three ways to start it (see docs/server.md):
+#   docker compose up -d                          only on your network, port 8380
+#   docker compose --profile tunnel up -d         Cloudflare tunnel with your domain (TUNNEL_TOKEN in .env)
+#   docker compose --profile quick up -d          test tunnel, no account; the address changes on restart
 services:
   savesync:
     build: .
     restart: unless-stopped
     environment:
       TZ: ${TZ:-Europe/Madrid}
-      # Tu dominio, para el QR. Si usas el tunel de prueba no hace falta: lo averigua solo.
+      # Your domain, for the QR code. Not needed with the test tunnel: it finds out on its own.
       SAVESYNC_URL: ${SAVESYNC_URL:-}
-    # Solo hace falta para usarlo tambien desde la red de casa. El 8381 es para
-    # cloudflared y no se publica nunca: ahi se cree la IP que diga la cabecera.
+    # Only needed to use it from the home network as well. 8381 is for cloudflared
+    # and is never published: the IP address in the header is trusted there.
     ports: ["8380:8380"]
     volumes: ["savesync-data:/data"]
 
-  tunel:
+  tunnel:
     image: cloudflare/cloudflared:latest
-    profiles: [tunel]
+    profiles: [tunnel]
     restart: unless-stopped
     command: tunnel --no-autoupdate run
     environment:
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
     depends_on: [savesync]
 
-  rapido:
+  quick:
     image: cloudflare/cloudflared:latest
-    profiles: [rapido]
+    profiles: [quick]
     restart: unless-stopped
     command: tunnel --no-autoupdate --url http://savesync:8381
     depends_on: [savesync]

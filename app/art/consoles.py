@@ -1,14 +1,14 @@
-"""Los dibujos de las consolas: abierta, cerrada y miniatura. Necesita Pillow.
+"""The console pictures: open, closed and thumbnail. Needs Pillow.
 
-Cada consola se dibuja una vez con formas simples, y de ahi salen los PNG de la app, el
-SVG del panel web (server/consoles.json) y la tabla de la app (app/source/designs.h).
-Los resultados estan guardados: solo hay que ejecutarlo si se cambia algo."""
+Each console is drawn once with simple shapes, which give the PNGs for the app, the
+SVG for the web panel (server/consoles.json) and the app's table (app/source/designs.h).
+The results are stored: only run it when something changes."""
 import json, math
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 HERE = Path(__file__).resolve().parent
-SMALL = False  # se esta dibujando la miniatura: sin los detalles finos
+SMALL = False  # drawing the thumbnail: leave out the fine details
 INK, GLASS, SCREEN, SHINE = "#1b2029", "#262d38", "#5b7fa3", "#7499bd"
 
 
@@ -23,7 +23,7 @@ def lum(c): return sum(int(c[i:i + 2], 16) * k for i, k in ((1, .3), (3, .59), (
 
 
 class Art:
-    """Lista de formas. at(x, y, s) devuelve otra vista que dibuja aqui, desplazada y a escala."""
+    """List of shapes. at(x, y, s) returns another view that draws here, shifted and scaled."""
 
     def __init__(self, ops=None, x=0, y=0, s=1):
         self.ops = [] if ops is None else ops
@@ -63,7 +63,7 @@ def paint(ops, w, h, k, _):
         if kind == "rect":
             _, x, y, a, b, r, c = op
             box = [round(x * k), round(y * k), max(round(x * k), round((x + a) * k) - 1), max(round(y * k), round((y + b) * k) - 1)]
-            r = min(round(r * k), (min(box[2] - box[0], box[3] - box[1]) - 3) // 2)  # Pillow falla si queda mas justo
+            r = min(round(r * k), (min(box[2] - box[0], box[3] - box[1]) - 3) // 2)  # Pillow fails if it is any tighter
             if r > 0: d.rounded_rectangle(box, r, fill=c)
             else: d.rectangle(box, fill=c)
         elif kind == "disc":
@@ -102,24 +102,24 @@ def svg(ops, n):
                        'stroke-linecap="round" stroke-linejoin="round"/>')
         else:
             n[0] += 1
-            i = f"cID{n[0]}"  # el panel cambia ID por algo unico: puede haber varios en la pagina
+            i = f"cID{n[0]}"  # the panel replaces ID with something unique: there may be several on the page
             out.append(f'<clipPath id="{i}">' + svg([("rect", *op[1:6], "#000")], n) + f'</clipPath><g clip-path="url(#{i})">{svg(op[6], n)}</g>')
     return "".join(out)
 
 
-# ---- Motivos de la tapa. Centrados en 0,0 y de unos 60x40 ----
+# ---- Lid artwork. Centred on 0,0 and about 60x40 ----
 
 def oval(cx, cy, rx, ry, a=0, b=360, step=12):
     return [(cx + rx * math.cos(math.radians(t)), cy + ry * math.sin(math.radians(t))) for t in range(a, b, step)]
 
 
 def m_majora(a):
-    """El grabado negro sobre la tapa dorada. Puntos medidos en una foto (4.5 por mm)."""
+    """The black engraving on the golden lid. Points measured on a photo (4.5 per mm)."""
     ink, gold = "#2b210e", "#bf9d3f"
     k = a.at(0, 0, 1 / 4.5)
     both = lambda pts, c: [k.poly([(s * x, y) for x, y in pts], c) for s in (-1, 1)]
-    both([(58, -164), (50, -96), (76, -100)], ink)                                            # cuernos
-    for spike in ([(100, -26), (165, 8), (96, 6)], [(94, 4), (145, 52), (76, 26)],            # puas
+    both([(58, -164), (50, -96), (76, -100)], ink)                                            # horns
+    for spike in ([(100, -26), (165, 8), (96, 6)], [(94, 4), (145, 52), (76, 26)],            # spikes
                   [(80, 20), (112, 92), (50, 40)], [(58, 34), (68, 126), (20, 66)]): both(spike, ink)
     half = [(0, -76), (26, -92), (64, -100), (96, -84), (111, -52), (109, -12), (94, 26), (64, 60), (32, 86), (0, 97)]
     face = half + [(-x, y) for x, y in half[-2:0:-1]]
@@ -134,7 +134,7 @@ def m_majora(a):
             for t in range(4): k.line([(s * (36 + t * 16), -88 + t * 2.5), (s * (37 + t * 16), -79 + t * 4)], 4, ink)
     k.poly([(0, 24), (13, 48), (0, 62), (-13, 48)], gold)
     if SMALL: return
-    # Una mascara en cada esquina (deku, zora, goron, deidad fiera) entre enredaderas.
+    # A mask in each corner (Deku, Zora, Goron, Fierce Deity) among vines.
     for sx, sy in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
         c = lambda pts: [(sx * x, sy * y) for x, y in pts]
         k.line(c([(172, 134), (206, 146), (238, 128), (268, 138), (300, 134)]), 5, ink)
@@ -160,27 +160,27 @@ def m_triforce(a, c="#e9c34b", s=1.0):
 
 
 def m_hanafuda(a):
-    """Placa n.o 071, "Mario Hanafuda". Coordenadas de la foto de Nintendo: 565x240, sin centrar."""
+    """Cover plate no. 071, "Mario Hanafuda". Coordinates from Nintendo's photo: 565x240, not centred."""
     red, cream, coal, ink, yellow, green = "#d9312b", "#efebe1", "#4a4c50", "#17171a", "#f3c41f", "#1f9c40"
     o = 5
     def blob(pts, c): a.poly(pts, c); a.line(pts + pts[:1], o, ink)
-    def ring(cx, cy, r, n, w, colors, turn=0):  # petalos
+    def ring(cx, cy, r, n, w, colors, turn=0):  # petals
         for i in range(n):
             t = math.tau * i / n + turn
             u, v = math.cos(t), math.sin(t)
             tip = [(cx + u * r * f - v * w * g, cy + v * r * f + u * w * g) for f, g in ((.2, .3), (.75, 1), (1, .35), (1, -.35), (.75, -1), (.2, -.3))]
             a.poly(tip, colors[i % 2]); a.line(tip + tip[:1], 2.4, ink)
     a.rect(0, 0, 565, 240, 0, cream)
-    # Nubes rojas de la izquierda.
+    # Red clouds on the left.
     cloud = [(-10, -10), (134, -10), (132, 22), (112, 36), (88, 26), (74, 46), (48, 58), (44, 78), (62, 92), (68, 122), (60, 146), (44, 154), (56, 182), (48, 212), (22, 226), (-10, 224)]
     blob(cloud, red)
     for pts in ([(128, 12), (108, 20), (90, 10)], [(84, 26), (60, 22), (50, 40), (30, 44)], [(58, 100), (40, 92), (26, 104), (34, 120)], [(50, 150), (34, 140), (20, 150)], [(48, 190), (30, 184), (20, 200), (32, 210)]):
         a.line(pts, 4, ink)
-    # Monte amarillo y ladera negra; la tuberia sale de ella.
+    # Yellow mountain and black hillside; the pipe comes out of it.
     blob([(434, 88), (446, 40), (470, -6), (580, -6), (580, 30), (500, 70), (470, 96)], yellow)
     for x in (462, 482, 502): a.line([(x, 10), (x - 10, 56)], 4, ink)
     blob([(458, 110), (490, 74), (526, 52), (580, 6), (580, 250), (470, 250)], coal)
-    # Tallos y hojas.
+    # Stems and leaves.
     a.line([(494, 158), (456, 140), (430, 116), (412, 108)], 22, ink); a.line([(494, 158), (456, 140), (430, 116), (412, 108)], 14, coal)
     a.line([(258, 34), (290, 44), (330, 34)], 18, ink); a.line([(258, 34), (290, 44), (330, 34)], 11, coal)
     def leaf(pts, veins):
@@ -190,20 +190,20 @@ def m_hanafuda(a):
     leaf([(258, 142), (236, 120), (212, 138), (188, 128), (184, 156), (170, 178), (182, 204), (206, 214), (236, 210), (262, 190)], [[(256, 176), (218, 170), (194, 150)], [(222, 171), (196, 192)]])
     leaf([(262, 150), (250, 122), (268, 102), (292, 112), (312, 100), (326, 124), (314, 150)], [[(286, 148), (284, 120)]])
     leaf([(352, 190), (350, 150), (370, 132), (396, 140), (420, 132), (430, 160), (444, 184), (424, 214), (392, 220), (366, 212)], [[(362, 188), (398, 176), (424, 158)], [(394, 178), (418, 200)]])
-    # Tuberia verde, tumbada hacia la izquierda.
+    # Green pipe, lying towards the left.
     turn = lambda cx, cy, rx, ry, t: [(cx + rx * math.cos(q) * math.cos(t) - ry * math.sin(q) * math.sin(t), cy + rx * math.cos(q) * math.sin(t) + ry * math.sin(q) * math.cos(t)) for q in (math.tau * i / 28 for i in range(28))]
     blob([(470, 84), (520, 70), (580, 66), (580, 236), (500, 236), (452, 222)], green)
     a.poly([(528, 112), (580, 122), (580, 146), (530, 134)], cream)
     blob(turn(487, 154, 34, 80, .32), green); blob(turn(489, 156, 20, 60, .32), coal)
     a.line([(500, 172), (478, 152), (446, 134)], 20, ink); a.line([(500, 172), (478, 152), (446, 134)], 12, coal)
-    # Hoja roja con su letrero.
+    # Red leaf with its sign.
     blob([(414, 0), (424, 34), (418, 70), (388, 116), (344, 146), (312, 152), (306, 120), (322, 78), (356, 32)], red)
     for pts in ([(352, 58), (378, 44), (386, 62)], [(364, 40), (358, 84), (380, 92)], [(338, 98), (362, 92), (350, 118)], [(330, 116), (344, 126)]): a.line(pts, 6, ink)
-    # Crisantemos.
+    # Chrysanthemums.
     ring(142, 172, 58, 9, 8, (yellow, red), 3.6); a.poly([(150, 178), (196, 150), (204, 166), (160, 190)], coal)
     ring(308, 184, 68, 20, 11, (red, yellow)); ring(308, 184, 48, 14, 10, (yellow, red), .2); ring(308, 184, 28, 9, 8, (red, yellow), .1)
     a.disc(308, 184, 7, ink); a.disc(308, 184, 4, yellow)
-    # Planta Pirana.
+    # Piranha Plant.
     a.disc(212, 74, 55, ink); a.disc(212, 74, 50, red)
     for x, y, r in ((216, 40, 11), (248, 62, 11), (238, 100, 12), (206, 72, 10), (186, 42, 7), (212, 112, 8)): a.disc(x, y, r, cream)
     mouth = [(142, 26), (158, 20), (172, 40), (182, 70), (190, 102), (196, 134), (182, 144), (168, 124), (160, 96), (138, 62), (130, 42)]
@@ -269,13 +269,13 @@ def m_luigi(a):
     a.rect(-5, -8, 3.6, 15, .6, "#ffffff"); a.rect(-5, 3.6, 10.5, 3.6, .6, "#ffffff")
 
 
-# ---- Consolas. Medidas aproximadas en milimetros, por mitad ----
+# ---- Consoles. Approximate sizes in millimetres, per half ----
 
-GEO = {  # ancho, alto de cada mitad, radio, pantalla de arriba, pantalla de abajo
+GEO = {  # width, height of each half, radius, top screen, bottom screen
     0: (134, 72, 6, (77, 46), (61, 46)), 1: (156, 88, 15, (106, 64), (84, 64)), 2: (142, 78, 9, (85, 51), (68, 51)),
     3: (144, 127, 7, (77, 46), (61, 46)), 4: (160, 90, 15, (106, 64), (84, 64)), 5: (160, 84, 9, (106, 64), (84, 64)),
 }
-ABXY = ("#d6453f", "#e6b93a", "#3f77c4", "#3f9a58")  # A B X Y de la New 3DS
+ABXY = ("#d6453f", "#e6b93a", "#3f77c4", "#3f9a58")  # New 3DS A B X Y buttons
 
 
 def screen(a, x, y, w, h):
@@ -285,7 +285,7 @@ def screen(a, x, y, w, h):
 
 
 def controls(a, model, p, w, top, h, sw):
-    """Botones a los lados de la pantalla de abajo. top: donde empieza esa mitad."""
+    """Buttons beside the bottom screen. top: where that half starts."""
     btn, mid = p["btn"], (w - sw) / 4
     key = mix(p["body"], "#000000" if lum(p["body"]) > .45 else "#ffffff", .32)
     a.disc(mid, top + h * .27, 8.6, key); a.disc(mid, top + h * .27, 6.2, "#8f969f" if model in (2, 4, 5) else btn)
@@ -300,7 +300,7 @@ def controls(a, model, p, w, top, h, sw):
 
 
 def opened(a, model, p):
-    """Abierta y de frente. Devuelve (ancho, alto)."""
+    """Open, seen from the front. Returns (width, height)."""
     w, h, r, (tw, th), (bw, bh) = GEO[model]
     edge = lambda c: dark(c, .16) if lum(c) > .2 else light(c, .16)
     if model == 3:
@@ -314,8 +314,8 @@ def opened(a, model, p):
     body, inner = p["body"], p["inner"]
     axle = p.get("hinge", mix(body, "#ffffff" if lum(body) < .45 else "#000000", .10))
     if model == 5:
-        # New 2DS XL: la pantalla es una losa suelta, con todas las esquinas redondas, y el
-        # eje es corto y va separado de ella, con la camara en medio.
+        # New 2DS XL: the screen is a separate slab with four round corners, and the
+        # hinge is short and set apart from it, with the camera in the middle.
         gap = 11
         top = h - 4 + gap
         a.rect(0, top, w, h, r + 2, edge(body)); a.rect(0, top, w, h - 3, r + 2, body)
@@ -327,7 +327,7 @@ def opened(a, model, p):
         a.rect((w - tw) / 2 - 2, 6, tw + 4, th + 3, 2.5, GLASS)
         screen(a, (w - tw) / 2, 7.5, tw, th)
     else:
-        # Las demas: la pantalla nace del eje, que va de lado a lado con un tope en cada punta.
+        # The others: the screen starts at the hinge, which spans the full width with a cap at each end.
         top = h + 6
         a.rect(0, top, w, h, r, edge(body)); a.rect(0, top, w, h - 3, r, body)
         a.rect(0, top, w, r + 2, 2.5, body)
@@ -335,7 +335,7 @@ def opened(a, model, p):
         a.rect((w - tw) / 2 - 7, 6, tw + 14, th + 10, 4, GLASS)
         screen(a, (w - tw) / 2, 11, tw, th)
         spot = mix(inner, "#000000" if lum(inner) > .45 else "#ffffff", .45)
-        for s in (-1, 1):  # altavoces
+        for s in (-1, 1):  # speakers
             for dx, dy in ((0, -4), (-4, 0), (0, 0), (4, 0), (0, 4)): a.disc(w / 2 + s * (tw / 2 + 7 + (w - tw - 14) / 4) + dx, h * .45 + dy, .9, spot)
         a.disc(w / 2, 3.2, 1.7, INK if lum(inner) > .2 else "#667080")
         a.rect(1, h - 5, w - 2, 12, 5, dark(axle, .22) if lum(axle) > .1 else light(axle, .08)); a.rect(1, h - 5, w - 2, 9.5, 4.5, axle)
@@ -349,8 +349,8 @@ def opened(a, model, p):
 
 
 def closed(a, model, p):
-    """Cerrada, vista por fuera: el eje arriba y las camaras abajo. La 2DS, por detras.
-    Con "plate" (carcasas de New 3DS) el dibujo se ve del derecho con el eje abajo."""
+    """Closed, seen from outside: hinge at the top and cameras at the bottom. The 2DS, from behind.
+    With "plate" (New 3DS cover plates) the artwork is upright with the hinge at the bottom."""
     w, h, r, _, _ = GEO[model]
     shell, under = p["shell"], p.get("under", p["body"])
     low = dark(under, .14) if lum(under) > .2 else light(under, .14)
@@ -362,7 +362,7 @@ def closed(a, model, p):
         for s in (-1, 1): a.disc(w / 2 + s * 17, 11, 4.4, INK); a.disc(w / 2 + s * 17, 11, 2, "#6f8fb3")
         return w, h + 5
     if model == 5:
-        # Tapa estriada dentro de un marco, que es lo que lleva el otro color.
+        # Ridged lid inside a frame, which is the part with the other colour.
         a.rect(0, 4, w, h, r + 3, low); a.rect(0, 0, w, h, r + 3, p.get("rim", shell))
         c = a.clip(5, 5, w - 10, h - 10, r - 1)
         c.rect(5, 5, w - 10, h - 10, 0, shell)
@@ -373,15 +373,15 @@ def closed(a, model, p):
     up, bar, cam = p.get("plate"), 10, 7
     axle = p.get("hinge", mix(under, "#ffffff" if lum(under) < .45 else "#000000", .10))
     lid = h - 9
-    y0 = 0 if up else bar - 2                       # donde empieza la tapa
-    ax = lid - 2 if up else 0                       # y el eje
+    y0 = 0 if up else bar - 2                       # where the lid starts
+    ax = lid - 2 if up else 0                       # and the hinge
     a.rect(0, y0 + 3, w, lid, r, low)
     a.rect(1, ax, w - 2, bar + 2, 3.5, axle)
     seam = dark(axle, .4) if lum(axle) > .25 else "#000000"
     for x in (.105, .895): a.rect(w * x - .6, ax, 1.2, bar + 2, 0, seam)
     face = under if up else shell
     a.rect(0, y0, w, lid, r, face)
-    a.rect(0, y0 + (lid / 2 if up else 0), w, lid / 2, 2, face)  # del lado del eje, esquinas vivas
+    a.rect(0, y0 + (lid / 2 if up else 0), w, lid / 2, 2, face)  # sharp corners on the hinge side
     if up:
         ph = w * 240 / 565
         up(a.clip(0, lid - ph, w, ph, .1).at(0, lid - ph, w / 565))
@@ -396,21 +396,21 @@ def closed(a, model, p):
     return w, h + 3 + (2 if up else 0)
 
 
-# ---- Catalogo ----
+# ---- Catalogue ----
 
 WHITE, BLACK, GREY = "#f1f3f5", "#23262d", "#a9b0ba"
 
 
-def one(c, btn=None, **k):  # todo del mismo color
+def one(c, btn=None, **k):  # all in one colour
     return dict(shell=c, inner=c, body=c, btn=btn or (dark(c, .22) if lum(c) > .3 else light(c, .28)), **k)
 
 
-def duo(c, body=BLACK, **k):  # tapa de color y por dentro otro
+def duo(c, body=BLACK, **k):  # coloured lid and another colour inside
     return dict(shell=c, inner=body, body=body, btn=dark(body, .22) if lum(body) > .3 else light(body, .28), **k)
 
 
 CATALOG = [
-    # modelo, identificador, nombre, dibujo
+    # model, identifier, name, picture
     (0, "3ds-blanca", "Blanca", one(WHITE)),
     (0, "3ds-negra", "Negra", one(BLACK)),
     (0, "3ds-azul", "Azul aqua", one("#1f8fa8")),
@@ -462,7 +462,7 @@ BIG, MINI = (232, 104), (48, 48)
 
 
 def fit(draw, model, p, box):
-    """Dibuja centrado en box = (x, y, w, h)."""
+    """Draws centred in box = (x, y, w, h)."""
     w, h = draw(Art(), model, p)
     x, y, bw, bh = box
     s = min(bw / w, bh / h)
@@ -478,7 +478,7 @@ def main():
         big, mini = Art(), Art()
         fit(closed, model, p, (2, 14, 128, 80))(big)
         fit(opened, model, p, (138, 1, 92, 102))(big)
-        # La miniatura ensena la tapa si es lo que la distingue; si no, la consola abierta.
+        # The thumbnail shows the lid if that is what sets it apart; otherwise, the open console.
         view = closed if p.get("motif") or p.get("plate") or (p["shell"] != p["inner"] and model != 3) else opened
         SMALL = True
         fit(view, model, p, (1, 1, 46, 46))(mini)
@@ -490,8 +490,8 @@ def main():
     out = json.dumps(web, ensure_ascii=False, indent=0) + "\n"
     (HERE.parents[1] / "server/consoles.json").write_text(out)
     (HERE.parent / "source/designs.h").write_text(
-        "// Generado por app/art/consoles.py. El orden es el de las miniaturas en consoles.t3x.\n#pragma once\n"
-        "typedef struct { unsigned char model; const char *slug, *name; } Design; // model: el de CFGU_GetSystemModel\n"
+        "// Generated by app/art/consoles.py. Same order as the thumbnails in consoles.t3x.\n#pragma once\n"
+        "typedef struct { unsigned char model; const char *slug, *name; } Design; // model: as in CFGU_GetSystemModel\n"
         f"#define DESIGN_COUNT {len(rows)}\nstatic const Design g_designs[DESIGN_COUNT] = {{\n" + "\n".join(rows) + "\n};\n")
 
 

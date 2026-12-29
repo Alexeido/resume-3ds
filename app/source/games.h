@@ -1,4 +1,4 @@
-// Los juegos (instalados aqui o solo en otras consolas), las consolas de la cuenta y las novedades.
+// The games (installed here or only on other consoles), the account's consoles and the news.
 #pragma once
 #include <3ds.h>
 #include <citro2d.h>
@@ -10,29 +10,29 @@
 
 typedef enum { SAVE_NO, SAVE_YES, SAVE_UNKNOWN } SaveState;
 typedef struct {
-    bool known, selected;             // esta en la cuenta; marcado en ella
-    u32 version, created, saved;      // ultima partida; fechas en hora local, 0 = no se sabe
-    char dev[17], device[24];         // que consola la subio
+    bool known, selected;             // is in the account; selected in it
+    u32 version, created, saved;      // latest save; dates in local time, 0 = unknown
+    char dev[17], device[24];         // which console uploaded it
     int design;
-    u32 where;                        // que consolas lo tienen instalado: un bit por indice de g_devices
+    u32 where;                        // which consoles have it installed: one bit per g_devices index
 } Cloud;
 typedef struct {
     u64 id;
     char name[160];
     bool installed;
     SaveState save;
-    u32 saved;                        // fecha de la partida de aqui; 0 = no se sabe
+    u32 saved;                        // date of the local save; 0 = unknown
     SsGameState st;
     Cloud cloud;
     C3D_Tex tex;
     bool icon;
-    bool pick;                        // primera configuracion: marcado
-    u8 keep;                          // y que partida se queda: KEEP_*
+    bool pick;                        // first-time setup: selected
+    u8 keep;                          // and which save stays: KEEP_*
 } Title;
 enum { KEEP_NONE, KEEP_LOCAL, KEEP_CLOUD };
 
 typedef struct { char id[17], name[24]; int design; u32 seen; } Device;
-typedef struct { u64 tid; int device; } News; // tid 0: consola nueva
+typedef struct { u64 tid; int device; } News; // tid 0: new console
 
 extern Title *g_titles;
 extern u32 g_count;
@@ -41,9 +41,9 @@ extern SsConfig g_cfg;
 extern bool g_paired;
 extern Device g_devices[MAX_DEVICES];
 extern u32 g_deviceCount;
-extern int g_me;                      // indice de esta consola, -1 si no se sabe
+extern int g_me;                      // index of this console, -1 if unknown
 extern News g_news[40];
-extern u32 g_newsCount, g_newsSince;  // since 0: es la primera vez
+extern u32 g_newsCount, g_newsSince;  // since 0: it is the first time
 
 void gamesLoad(void (*progress)(u32 done, u32 total));
 void gamesFree(void);
@@ -54,14 +54,14 @@ bool gamesLoadSelection(void);
 bool gamesSaveSelection(void);
 bool gamesToggle(Title *t, const char **error);
 void gamesLoadStates(void);
-char *gamesLibrary(void);             // lo instalado, para el servidor. Hay que liberarlo
-bool gamesMerge(const char *text, size_t len); // respuesta de /v1/overview
+char *gamesLibrary(void);             // what is installed, for the server. Must be freed
+bool gamesMerge(const char *text, size_t len); // response of /v1/overview
 void gamesLoadCloudFile(void);
-void newsUpdate(void);                // compara con lo visto la ultima vez y lo apunta
-u8 gamesNewest(const Title *t);       // KEEP_NONE si no se puede saber
+void newsUpdate(void);                // compares with what was seen last time and writes it down
+u8 gamesNewest(const Title *t);       // KEEP_NONE if there is no way to know
 void configLoad(void);
 bool configSave(const SsConfig *c);
 u32 localNow(void);
-bool writeAtomic(const char *path, const void *data, size_t len); // temporal y renombrar
-bool readIcon(u64 tid, u16 out[48 * 48]); // del juego instalado; se puede llamar desde otro hilo
+bool writeAtomic(const char *path, const void *data, size_t len); // temporary file, then rename
+bool readIcon(u64 tid, u16 out[48 * 48]); // of the installed game; can be called from another thread
 static inline bool gamesChosen(const Title *t) { return ssListContains(&g_sel, t->id); }

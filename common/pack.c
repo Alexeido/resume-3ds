@@ -12,7 +12,7 @@ uint8_t g_io[16384];
 static uint16_t s_path[PATH_UNITS];
 static PlDirEnt s_ent;
 
-// ---- Escritura con bufer ----
+// ---- Buffered writing ----
 
 typedef struct {
     PlFile f;
@@ -81,7 +81,7 @@ static bool putFile(Writer *w, uint32_t size)
     return ok;
 }
 
-// s_path[0..len) es la carpeta actual, sin barra final ("" = raiz).
+// s_path[0..len) is the current folder, without a trailing slash ("" = root).
 static bool walk(Writer *w, uint32_t len, int depth)
 {
     PlDir d;
@@ -146,13 +146,13 @@ PlStatus packCreate(uint64_t tid, const char *out, PackInfo *info)
     return ok ? PL_OK : PL_ERR;
 }
 
-// ---- Lectura ----
+// ---- Reading ----
 
 typedef struct { uint8_t type; uint32_t pathBytes, size, data; } Entry;
 
 static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 
-// Lee la entrada en `off`; deja la ruta en s_path. Rechaza rutas raras ("..", vacias).
+// Reads the entry at `off`; leaves the path in s_path. Rejects odd paths ("..", empty ones).
 static bool readEntry(PlFile f, uint32_t total, uint32_t off, Entry *e, Sha256 *c)
 {
     uint8_t h[ENT];
@@ -221,7 +221,7 @@ bool packCheck(uint64_t tid, const char *path, PackInfo *info)
 
 static bool emptySave(PlSave s)
 {
-    // Una entrada cada vez: borrar mientras se recorre la carpeta no es seguro.
+    // One entry at a time: deleting while walking the folder is not safe.
     for (int guard = 0; guard < 20000; guard++) {
         static const uint16_t root[2] = {'/', 0};
         PlDir d;
@@ -266,7 +266,7 @@ PlStatus packApply(uint64_t tid, const char *path, bool *touched)
 
     *touched = true;
     ok = emptySave(s);
-    // walk() escribe cada carpeta antes que su contenido, asi que basta una pasada.
+    // walk() writes each folder before its contents, so one pass is enough.
     for (uint32_t off = HDR; ok; off = e.data + e.size) {
         ok = readEntry(f, total, off, &e, NULL);
         if (!ok || e.type == 0) break;
@@ -274,7 +274,7 @@ PlStatus packApply(uint64_t tid, const char *path, bool *touched)
     }
     plClose(f);
     ok = ok && plSaveCommit(s);
-    // El valor seguro va con su partida; si no, el juego la daria por manipulada.
+    // The secure value goes with its save; otherwise the game would treat it as tampered with.
     if (ok) ok = plSecureGet(tid, &had, &old);
     if (ok && (had != has || (has && old != secure))) ok = plSecureSet(tid, has, secure);
     plSaveClose(s);

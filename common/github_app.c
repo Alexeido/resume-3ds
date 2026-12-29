@@ -1,5 +1,5 @@
-// La parte de GitHub que solo usa la app: entrar, elegir repositorio, y todo lo que ensena
-// (juegos de cada consola, iconos, historial).
+// The part of GitHub only the app uses: signing in, choosing a repository, and everything it
+// shows (each console's games, icons, history).
 #include "github.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -10,7 +10,7 @@
 #define ICON_BYTES (48 * 48 * 2)
 #define MAX_PINNED 50
 
-// library.txt: "<TID> <consolas, un bit por numero, en hex> <icono 0|1> <nombre>"
+// library.txt: "<TID> <consoles, one bit per number, in hex> <icon 0|1> <name>"
 static char s_libText[192 * 1024], s_newText[192 * 1024];
 static GhText s_lib = {s_libText, 0, sizeof(s_libText)}, s_new = {s_newText, 0, sizeof(s_newText)};
 typedef struct { char tid[17], name[250]; uint32_t where, icon; } LibGame;
@@ -53,7 +53,7 @@ static void say(GhPlan *p, const char *what, const SsConfig *cfg)
 
 typedef struct { const SsConfig *cfg; const SsReq *q; uint64_t tid; uint32_t version, parent, on; } Ctx;
 
-// ---- /v1/library: "TITLEID 0|1 nombre_en_hex" por linea ----
+// ---- /v1/library: "TITLEID 0|1 name_in_hex" per line ----
 
 static void useLibrary(GhPlan *p)
 {
@@ -100,7 +100,7 @@ static void planLibrary(void *ctx, GhPlan *p)
     say(p, "Lista de juegos instalados", x->cfg);
 }
 
-// ---- /v1/icons: Title ID (8 bytes) + icono ----
+// ---- /v1/icons: Title ID (8 bytes) + icon ----
 
 static void planIcons(void *ctx, GhPlan *p)
 {
@@ -151,8 +151,8 @@ static SsResult getIcons(const SsReq *q, int *status)
 
 // ---- /v1/overview ----
 
-// Las fechas se guardan en UTC. A la app se le dan en la hora de la consola: lo que diga su
-// reloj menos la hora de GitHub, redondeado a cuartos de hora.
+// Dates are stored in UTC. The app gets them in the console's time: what its clock says
+// minus GitHub's time, rounded to quarters of an hour.
 static uint32_t localTime(uint32_t t)
 {
     int32_t off = (int32_t)(plNow() - g_ghDate);
@@ -162,7 +162,7 @@ static uint32_t localTime(uint32_t t)
 
 static bool say2(const SsReq *q, const char *s) { return q->sink(q->ctx, s, (uint32_t)strlen(s)); }
 
-// El dibujo, el que tenga ahora la consola; si ya no existe, el que tenia entonces.
+// The console's current picture; if the console is gone, the one it had back then.
 static const char *designOf(const char *dev, const char *then)
 {
     static GhDevice d;
@@ -185,7 +185,7 @@ static bool overviewGame(const SsReq *q, const GhGame *g, const LibGame *l)
     ssFormatTid(g->tid, t);
     ghToHex(g->devName, dev, sizeof(dev));
     ghToHex(l && strcmp(g->name, "-") == 0 ? l->name : g->name, name, sizeof(name));
-    if (strlen(name) > 160) name[160] = '\0'; // 80 bytes, como el servidor
+    if (strlen(name) > 160) name[160] = '\0'; // 80 bytes, same as the server
     snprintf(line, sizeof(line), "g %s %lu %lu %lu %lu %lu %lu %s %s %s %s %s\n", t, (unsigned long)g->selected, (unsigned long)(l ? l->icon : 0),
              (unsigned long)g->version, (unsigned long)localTime(g->created), (unsigned long)g->saved, (unsigned long)g->size, g->dev, dev,
              designOf(g->dev, g->design), where[0] ? where : "-", name);
@@ -225,7 +225,7 @@ static SsResult overview(const SsReq *q, int *status)
     return ok && say2(q, "end\n") ? SS_OK : SS_ERR_IO;
 }
 
-// ---- Historial ----
+// ---- History ----
 
 static SsResult history(const SsReq *q, uint64_t tid, int *status)
 {
@@ -264,7 +264,7 @@ static void messageFor(GhPlan *p, const GhGame *g, const char *fmt, uint32_t ver
     say(p, text, cfg);
 }
 
-// Volver a una version: es otra nueva que usa el mismo paquete. No se borra nada.
+// Going back to a version: it is a new one using the same package. Nothing is deleted.
 static void planRestore(void *ctx, GhPlan *p)
 {
     static GhGame g;
@@ -275,7 +275,7 @@ static void planRestore(void *ctx, GhPlan *p)
     p->result = ghLoadHistory(x->tid, g.version);
     if (p->result != SS_OK) return;
     if (!findVersion(x->version, &v)) { p->status = 404; return; }
-    if (p->tries && g.version == x->parent + 1 && g.file == v.file && strcmp(g.dev, x->cfg->device) == 0) return; // ya habia llegado
+    if (p->tries && g.version == x->parent + 1 && g.file == v.file && strcmp(g.dev, x->cfg->device) == 0) return; // it had already arrived
     if (g.version != x->parent) { p->status = 409; return; }
     if (x->version == g.version) { p->status = 400; return; }
     if (!ghDevice(x->cfg->device, &me)) { p->result = SS_ERR_AUTH; return; }
@@ -312,7 +312,7 @@ static void planPin(void *ctx, GhPlan *p)
     messageFor(p, &g, x->on ? "partida %lu fijada" : "partida %lu sin fijar", x->version, x->cfg);
 }
 
-// ---- /v1/me: "nombre_en_hex dibujo" ----
+// ---- /v1/me: "name_in_hex picture" ----
 
 static void planMe(void *ctx, GhPlan *p)
 {
@@ -375,7 +375,7 @@ SsResult ghAppRequest(const SsConfig *cfg, const SsReq *q, int *status)
     return SS_OK;
 }
 
-// ---- Entrar: se escribe un codigo en github.com/login/device, con el movil o el PC ----
+// ---- Signing in: a code is typed at github.com/login/device, on the phone or the PC ----
 
 typedef struct { char user[16], device[64], error[32], access[720], refresh[720]; uint32_t interval, expires; } Answer;
 
@@ -445,7 +445,7 @@ SsResult ghLoginPoll(GhLogin *l, GhAnswer *out)
     return SS_OK;
 }
 
-// ---- Repositorios ----
+// ---- Repositories ----
 
 typedef struct { uint32_t id[8], count; } Installs;
 
@@ -465,7 +465,7 @@ static void onRepo(GhJson *j, const char *key, const char *value)
     if (strcmp(key, "private") == 0) r->now.closed = strcmp(value, "true") == 0;
     if (strcmp(key, "default_branch") == 0) snprintf(r->now.branch, sizeof(r->now.branch), "%.63s", value);
     if (!r->now.name[0] || !r->now.branch[0] || *r->count == r->cap) return;
-    // "private" va antes que "default_branch": al llegar aqui ya se sabe.
+    // "private" comes before "default_branch": by now it is already known.
     r->out[(*r->count)++] = r->now;
     memset(&r->now, 0, sizeof(r->now));
 }
@@ -547,8 +547,8 @@ SsResult ghAuto(const char *prefer, GhRepo *out, int *status)
     if (*status != 200) return ghFailed(*status);
     if (!user[0]) return SS_ERR_PROTO;
     snprintf(path, sizeof(path), "/repos/%s/" GH_REPO_NAME, user);
-    // Si no esta se crea. Si al crearlo resulta que ya esta (otra consola, o se corto la
-    // respuesta), se vuelve a mirar.
+    // If missing, it is created. If it turns out to exist while creating it (another console, or
+    // the response was cut off), look again.
     for (int tries = 0; ; tries++) {
         r = oneRepo("GET", path, NULL, out, status);
         if (r != SS_OK || *status == 200 || *status == 301) return r;
@@ -572,7 +572,7 @@ static void planJoin(void *ctx, GhPlan *p)
         strcpy(x->out->device, x->old->device);
         return;
     }
-    if (p->tries && x->out->device[0] && ghDevice(x->out->device, &d)) return; // ya habia llegado
+    if (p->tries && x->out->device[0] && ghDevice(x->out->device, &d)) return; // it had already arrived
     for (const char *l = NULL; (l = ghNext(&g_ghIndex, l));) if (ghDeviceParse(l, &d)) used |= 1u << d.slot;
     memset(&d, 0, sizeof(d));
     while (d.slot < 32 && used >> d.slot & 1) d.slot++;
@@ -594,7 +594,7 @@ static const char s_readme[] =
     "- `saves/`: las partidas.\n- `library.txt` e `icons/`: qué juegos tiene cada consola.\n\n"
     "Que sea **privado**. Si lo borras, se pierden las partidas de la nube; las de las consolas no.\n";
 
-// Un fichero suelto. Es la unica forma de escribir en un repositorio vacio.
+// A single file. It is the only way to write to an empty repository.
 static SsResult putFile(const char *repo, const char *path, const char *text, const char *message, int *status)
 {
     static const char k[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -631,13 +631,13 @@ SsResult ghJoin(const GhRepo *repo, const char *name, const SsConfig *old, SsCon
     ghForget();
     ghUse(out);
     SsResult r = ghLoad(true);
-    if (r == SS_ERR_AUTH) { // sin estrenar: el indice va primero, con un numero de cuenta al azar
+    if (r == SS_ERR_AUTH) { // brand new: the index goes first, with a random account number
         plRandom(rnd);
         toHex(rnd, 8, hex);
         snprintf(text, sizeof(text), "SaveSync 1 %s 0\n", hex);
         r = putFile(repo->name, "index.txt", text, "Resume", &status);
         if (r != SS_OK) return r;
-        // 422: justo lo ha hecho otra consola. Vale el suyo.
+        // 422: another console has just done it. Theirs will do.
         if (status != 201 && status != 409 && status != 422) return ghFailed(status);
         if (status == 201) { r = putFile(repo->name, "README.md", s_readme, "Que es esto", &status); if (r != SS_OK) return r; }
         r = ghLoad(true);

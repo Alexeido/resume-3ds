@@ -1,5 +1,5 @@
-// Resume - app. Aqui: que se puede hacer en cada pantalla. El dibujo esta en
-// screens.c; lo demas, en games, cloud, module y ui.
+// Resume - app. Here: what can be done on each screen. The drawing is in
+// screens.c; the rest, in games, cloud, module and ui.
 #include "app.h"
 #include "ghapp.h"
 #include <stdarg.h>
@@ -14,15 +14,15 @@ const Row *g_rowsView;
 static Row s_rows[MAX_ROWS];
 
 static u64 s_syncStart;
-static u32 s_pick;                 // version elegida en el historial
-static SsConfig s_newCfg;          // direccion nueva, aun sin guardar
-static Job s_queued;               // esperando a que acabe la que esta en segundo plano
+static u32 s_pick;                 // version chosen in the history
+static SsConfig s_newCfg;          // new address, not saved yet
+static Job s_queued;               // waiting for the one in the background to finish
 static const char *s_queuedText;
-static bool s_firstLook = true;    // la primera respuesta de la cuenta: toca ensenar novedades
+static bool s_firstLook = true;    // the account's first response: time to show the news
 static bool s_offerAuto;
-static u32 s_clockWait;            // fotogramas que se espera al reloj
-static Job s_pair;                 // servidor nuevo: direccion y codigo, a falta del nombre
-#define SYNC_LONG 90               // segundos; a partir de ahi se puede dejar
+static u32 s_clockWait;            // frames to wait for the clock
+static Job s_pair;                 // new server: address and code, only the name is missing
+#define SYNC_LONG 90               // seconds; from then on it can be left
 
 void say(u32 color, const char *fmt, ...)
 {
@@ -56,12 +56,12 @@ static void go(Screen s)
     g_app.status[0] = '\0';
     if (s == S_NEWS) g_app.newsSeen = true;
     if (s != S_SCAN) scanStop();
-    // En un conflicto, el cursor empieza en la recomendada.
+    // On a conflict, the cursor starts on the recommended one.
     if (s == S_GAME && cur() && gamesChosen(cur()) && ssIsConflict(cur()->st.status) && gamesNewest(cur()) == KEEP_LOCAL) g_app.row = 1;
 }
 static int myDesign(void) { return g_me >= 0 ? g_devices[g_me].design : -1; }
 
-// ---- Servidor ----
+// ---- Server ----
 
 static const char *whyNot(const Job *j) { return j->why[0] ? j->why : ssResultText(j->result); }
 
@@ -69,7 +69,7 @@ static void runJob(const Job *j, const char *busy)
 {
     if (jobRunning()) { s_queued = *j; s_queuedText = busy; }
     else if (!jobStart(j)) { say(COL_BAD, "No hay memoria para conectar."); free(j->library); return; }
-    g_app.busy = busy; // NULL: en segundo plano, se puede seguir usando la app
+    g_app.busy = busy; // NULL: in the background, the app can still be used
 }
 
 static void startJob(JobKind kind, const char *busy, u32 version)
@@ -109,7 +109,7 @@ static void defaultName(char *out, size_t cap)
     snprintf(out, cap, "%s%s%s", user, user[0] ? " " : "", models[g_app.model]);
 }
 
-// ---- Que servidor: con el QR de su web o escribiendo ----
+// ---- Which server: with the QR code from its web page or by typing ----
 
 static void askName(void)
 {
@@ -123,7 +123,7 @@ static void saveAddress(void)
     if (!configSave(&s_newCfg)) { say(COL_BAD, "No se pudo guardar en la SD."); return; }
     configLoad();
     moduleReload();
-    s_pair.addr[0] = '\0'; // sigue siendo la misma consola: no hay que emparejar
+    s_pair.addr[0] = '\0'; // still the same console: no need to pair
     if (g_app.setup) askName(); else go(S_SETTINGS);
     say(COL_OK, "Servidor guardado.");
 }
@@ -134,8 +134,8 @@ static void needCode(void)
     askName();
 }
 
-// Con la direccion en s_pair.addr. Si la consola ya esta emparejada, primero se prueba si
-// es el mismo servidor en otro sitio (de la red de casa al tunel): entonces no hace falta codigo.
+// With the address in s_pair.addr. If the console is already paired, first check whether it
+// is the same server somewhere else (from the home network to the tunnel): then no code is needed.
 static void useServer(void)
 {
     SsConfig c;
@@ -143,7 +143,7 @@ static void useServer(void)
     if (!g_paired) { needCode(); return; }
     s_newCfg = g_cfg;
     ssParseAddress(s_pair.addr, &s_newCfg);
-    Job j = {.kind = JOB_TEST, .cfg = s_newCfg, .on = 1}; // on: es una direccion nueva
+    Job j = {.kind = JOB_TEST, .cfg = s_newCfg, .on = 1}; // on: it is a new address
     runJob(&j, "Probando el servidor...");
 }
 
@@ -158,7 +158,7 @@ static void typeServer(bool newPair)
     if (newPair && ssParseAddress(text, &c)) needCode(); else useServer();
 }
 
-// ---- GitHub: un codigo que se escribe en el movil, y un repositorio ----
+// ---- GitHub: a code typed on the phone, and a repository ----
 
 static void openGithub(bool all)
 {
@@ -167,7 +167,7 @@ static void openGithub(bool all)
     if (g_paired) j.cfg = g_cfg;
     if (jobRunning()) { say(COL_WARN, "Un momento, que acabe lo anterior."); return; }
     go(S_GHCODE);
-    runJob(&j, NULL); // la pantalla sigue viva: hay que poder leer el codigo y volver
+    runJob(&j, NULL); // the screen stays alive: the user must be able to read the code and go back
 }
 
 static void joinRepo(void)
@@ -184,7 +184,7 @@ static void pickRepo(const GhRepo *r)
     if (!r->closed) { say(COL_WARN, "Ese repositorio es público y cualquiera vería tus partidas. Hazlo privado en GitHub o usa otro."); return; }
     s_pair.repo = *r;
     strcpy(s_pair.addr, "github");
-    if (g_paired && strcmp(g_cfg.repo, r->name) == 0 && !g_app.setup) joinRepo(); // solo era volver a entrar
+    if (g_paired && strcmp(g_cfg.repo, r->name) == 0 && !g_app.setup) joinRepo(); // it was only signing in again
     else askName();
 }
 
@@ -216,18 +216,18 @@ static void reposDone(const Job *j)
 static void openScan(void)
 {
     go(S_SCAN);
-    if (scanStart()) { aptSetHomeAllowed(false); return; } // la camara no aguanta que la app se pare
+    if (scanStart()) { aptSetHomeAllowed(false); return; } // the camera can't cope with the app being suspended
     go(S_SERVER);
     say(COL_BAD, "No hay memoria para la cámara. Escribe la dirección.");
 }
 
 static void closeScan(void)
 {
-    go(S_SERVER); // para la camara
+    go(S_SERVER); // for the camera
     aptSetHomeAllowed(true);
 }
 
-// El QR de la web dice "savesync:DIRECCION#CODIGO". Vale tambien una direccion suelta.
+// The web QR says "savesync:ADDRESS#CODE". A bare address works too.
 static void pollScan(void)
 {
     char text[200];
@@ -256,16 +256,16 @@ static void pollScan(void)
 
 static void nameDone(void);
 
-// ---- Que consola es esta ----
+// ---- Which console is this ----
 
 static void openDesigns(void)
 {
-    static const u8 family[] = {0, 0, 1, 0, 1, 1}; // New o no
+    static const u8 family[] = {0, 0, 1, 0, 1, 1}; // New or not
     int now = myDesign();
     go(S_DESIGN);
     if (g_me >= 0) snprintf(g_app.name, sizeof(g_app.name), "%s", g_devices[g_me].name);
     else if (!g_app.name[0]) defaultName(g_app.name, sizeof(g_app.name));
-    // Primero las de este modelo exacto, luego el resto de su familia y, si se pide, todas.
+    // First this exact model, then the rest of its family and, if asked, all of them.
     g_app.designCount = 0;
     for (int pass = 0; pass < (g_app.allDesigns ? 3 : 2); pass++)
         for (int i = 0; i < DESIGN_COUNT; i++) {
@@ -283,7 +283,7 @@ static void saveDesign(void)
     runJob(&j, "Guardando...");
 }
 
-// Ya hay servidor y nombre: emparejar si hace falta y seguir con el dibujo.
+// Server and name are known: pair if needed and go on to the picture.
 static void nameDone(void)
 {
     if (!s_pair.addr[0]) { openDesigns(); return; }
@@ -293,7 +293,7 @@ static void nameDone(void)
     runJob(&s_pair, "Emparejando...");
 }
 
-// ---- Sincronizar ----
+// ---- Syncing ----
 
 static void startSync(void)
 {
@@ -301,7 +301,7 @@ static void startSync(void)
     if (!moduleAsk(true)) { say(COL_BAD, "Todavía está con lo anterior. Prueba en un momento."); return; }
     g_app.syncing = true;
     s_syncStart = osGetTime();
-    aptSetHomeAllowed(false); // mientras se escribe una partida no se puede abrir su juego
+    aptSetHomeAllowed(false); // while a save is being written its game can't be opened
     g_app.status[0] = '\0';
 }
 
@@ -319,7 +319,7 @@ static void pollSync(void)
     if (g_app.syncing) g_app.syncSecs = (u32)((osGetTime() - s_syncStart) / 1000);
     if (st != MOD_DONE && st != MOD_STUCK) return;
     if (st == MOD_DONE) moduleRefresh();
-    if (!r.sync || !g_app.syncing) { // solo arrancarlo, o una vuelta que se dejo a medias
+    if (!r.sync || !g_app.syncing) { // just starting it, or a pass that was left halfway
         if (r.sync) return;
         g_app.busy = NULL;
         say(r.ok ? COL_OK : COL_BAD, "%s", r.msg);
@@ -354,8 +354,8 @@ static void pollSync(void)
     s_offerAuto = false;
 }
 
-// Si la vuelta no acaba nunca, que se pueda salir. Al cerrar la sesion el modulo deja de
-// escribir, y lo que quede a medias lo termina en la siguiente.
+// If the pass never ends, let the user leave. When the session closes the module stops
+// writing, and whatever was left halfway is finished in the next one.
 static void leaveSync(void)
 {
     moduleLeave();
@@ -364,7 +364,7 @@ static void leaveSync(void)
     say(COL_WARN, "Se ha dejado a medias. No se pierde nada: se terminará en la próxima.");
 }
 
-// Deja la peticion en la SD; el modulo la atiende en la siguiente vuelta.
+// Leaves the request on the SD card; the module handles it on the next pass.
 static bool writeRequest(const Title *t, const char *fmt, u32 version)
 {
     char path[80], what[32];
@@ -379,7 +379,7 @@ static void useCloud(void) { if (writeRequest(cur(), "cloud %lu", cur()->st.remo
 static void useLocal(void) { if (writeRequest(cur(), "local %lu", cur()->st.remote)) startSync(); }
 static void useUndo(void)  { if (writeRequest(cur(), "undo", 0)) startSync(); }
 
-// ---- Primera configuracion: dibujo -> juegos -> que partida se queda ----
+// ---- First-time setup: picture -> games -> which save stays ----
 
 static bool needsChoice(const Title *t)
 {
@@ -394,7 +394,7 @@ static void beginPick(void)
     go(S_PICK);
 }
 
-// Se puede dejar para otro dia: al abrir la app vuelve a salir mientras no exista seen.txt.
+// It can be left for another day: it shows up again on every start until seen.txt exists.
 static void leaveSetup(void)
 {
     for (u32 i = 0; i < g_count; i++) g_titles[i].pick = false;
@@ -413,7 +413,7 @@ static void finishSetup(void)
     }
     for (u32 i = 0; i < g_count; i++) g_titles[i].pick = false;
     g_app.setup = false;
-    newsUpdate(); // crea seen.txt: la configuracion esta hecha
+    newsUpdate(); // creates seen.txt: setup is done
     go(S_HOME);
     if (!ok) { say(COL_BAD, "No se pudo escribir en la SD."); return; }
     s_offerAuto = true;
@@ -436,7 +436,7 @@ static void endPick(void)
     if (choices) go(S_MERGE); else finishSetup();
 }
 
-// ---- Fin de cada trabajo ----
+// ---- End of each job ----
 
 static void accountDone(const Job *j)
 {
@@ -483,7 +483,7 @@ static void jobDone(const Job *j)
         if (j->result == SS_ERR_AUTH) { say(COL_BAD, "El código ha caducado o ya se ha usado. Pulsa otra vez \"Emparejar una consola\" en la web."); return; }
         if (j->result != SS_OK) { say(COL_BAD, "No se pudo emparejar: %s.", whyNot(j)); return; }
         if (!configSave(&j->cfg)) { say(COL_BAD, "No se pudo guardar en la SD."); return; }
-        remove(SD(SS_CLOUD_FILE)); // era de la cuenta anterior
+        remove(SD(SS_CLOUD_FILE)); // belonged to the previous account
         remove(SD(SS_SEEN_FILE));
         configLoad();
         gamesLoadStates();
@@ -495,7 +495,7 @@ static void jobDone(const Job *j)
         return;
     }
     if (j->result != SS_OK) {
-        if (j->kind == JOB_TEST && j->on && j->result == SS_ERR_AUTH) needCode(); // es otro servidor
+        if (j->kind == JOB_TEST && j->on && j->result == SS_ERR_AUTH) needCode(); // it is another server
         else if (j->kind == JOB_TEST && j->on) {
             ssFormatAddress(&s_newCfg, addr, sizeof(addr));
             askUser("No ha funcionado", "Guardar igual", saveAddress, "%s: %s.\n\n¿Guardar esta dirección de todas formas?",
@@ -523,7 +523,7 @@ static void jobDone(const Job *j)
     case JOB_RESTORE:
         if (j->status == 200) {
             if (writeRequest(cur(), "cloud %lu", j->made)) startSync();
-            // Sin modulo la peticion queda en la SD, y la nube ya ha cambiado: que se vea.
+            // Without the module the request stays on the SD card, and the cloud has already changed: show it.
             if (!g_app.syncing) startJob(JOB_HISTORY, "Leyendo el historial...", 0);
         } else {
             say(COL_WARN, "La nube ha cambiado mientras tanto. Mira la lista otra vez.");
@@ -538,7 +538,7 @@ static void jobDone(const Job *j)
     }
 }
 
-// ---- Filas de cada lista ----
+// ---- Rows of each list ----
 
 static Row *add(Action a, Icon icon, u32 color, const char *title)
 {
@@ -730,7 +730,7 @@ static void buildRows(void)
     g_rowsView = s_rows;
 }
 
-// ---- Lo que hace cada fila ----
+// ---- What each row does ----
 
 static void restorePicked(void) { startJob(JOB_RESTORE, "Recuperando la partida...", s_pick); }
 
@@ -810,7 +810,7 @@ static void act(const Row *r)
     case A_CLOCKSW: setCity(g_app.city >= 0 ? -1 : 0); break;
     case A_CITY: setCity(r->value); break;
     case A_CLOCKNOW:
-        startJob(JOB_CLOCK, "Conectando...", 0); // primero la wifi; sigue en jobDone
+        startJob(JOB_CLOCK, "Conectando...", 0); // Wi-Fi first; continues in jobDone
         break;
     case A_MODULE: if (moduleAsk(false)) g_app.busy = "Arrancando el módulo..."; break;
     default: break;
@@ -834,7 +834,7 @@ static void pollClock(void)
     if (!s_clockWait) g_app.busy = NULL;
 }
 
-// ---- Mandos ----
+// ---- Controls ----
 
 static bool inside(touchPosition t, int x, int y, int w, int h) { return t.px >= x && t.px < x + w && t.py >= y && t.py < y + h; }
 
@@ -863,7 +863,7 @@ static bool inputNav(u32 down, touchPosition tp)
     return false;
 }
 
-// Mueve el cursor por una cuadricula. true si se ha pulsado sobre lo que ya estaba elegido.
+// Moves the cursor over a grid. true if the tap was on what was already chosen.
 static bool moveGrid(u32 rep, u32 down, touchPosition tp, u32 count, u32 *cursor, u32 *top)
 {
     s32 i = (s32)*cursor;
@@ -910,7 +910,7 @@ static void inputPick(u32 down, u32 rep, touchPosition tp)
         if (t->cloud.selected && t->pick) say(COL_DIM, "Ya se sincroniza en tu cuenta. Para quitarlo, hazlo luego desde la lista de juegos.");
         else t->pick = !t->pick;
     }
-    if (down & KEY_X) { // todos los que tienen partida, o ninguno
+    if (down & KEY_X) { // all those with a save, or none
         bool all = true;
         for (u32 i = 0; i < g_count; i++) if (g_titles[i].save == SAVE_YES || g_titles[i].cloud.version) all &= g_titles[i].pick;
         for (u32 i = 0; i < g_count; i++)
@@ -946,7 +946,7 @@ static void inputRows(u32 down, u32 rep, touchPosition tp)
         int y0 = rowsY();
         u32 i = g_app.rowTop + (tp.py - y0) / (ROW_H + 1);
         if (tp.py < y0 || i >= n || i >= g_app.rowTop + vis) return;
-        // En el historial un toque suelto solo elige: volver atras no debe ser un descuido.
+        // In the history a single tap only chooses: going back must not happen by accident.
         if (s != S_HISTORY || i == g_app.row) down |= KEY_A;
         g_app.row = i;
     }
@@ -983,9 +983,9 @@ int main(void)
     if (updated) say(COL_WARN, "Módulo actualizado. Reinicia la consola para usarlo.");
     if (!listOk) say(COL_BAD, "No se pudo leer la lista de juegos: revisa la SD.");
     hidSetRepeatParameters(20, 5);
-    if (!g_paired || access(SD(SS_SEEN_FILE), F_OK) != 0) { // sin empezar o a medias
+    if (!g_paired || access(SD(SS_SEEN_FILE), F_OK) != 0) { // not started or halfway
         g_app.setup = true;
-        g_app.screen = S_SERVER; // sin go(): lo que haya que decir se queda
+        g_app.screen = S_SERVER; // without go(): anything to be said stays
     }
     else refreshAccount(NULL);
 
@@ -1025,7 +1025,7 @@ int main(void)
     jobCancel();
     jobWait();
     netRelease();
-    // Si se cierra a la fuerza en plena escritura, esperar a que el modulo acabe.
+    // If forced to close in the middle of a write, wait for the module to finish.
     for (int i = 0; g_app.syncing && i < 600; i++) { pollSync(); svcSleepThread(100 * 1000 * 1000LL); }
     gamesFree();
     amExit();

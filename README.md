@@ -1,94 +1,98 @@
 <p align="center"><img src="docs/logo.png" alt="Resume" width="420"></p>
 
-<p align="center"><b>Sigue tu partida donde la dejaste, en cualquiera de tus 3DS.</b></p>
+<p align="center"><b>Pick up your game where you left off, on any of your 3DS consoles.</b></p>
 
-Resume sincroniza las partidas guardadas entre varias Nintendo 3DS con
-[Luma3DS](https://github.com/LumaTeam/Luma3DS). Cierras el juego en una consola y la partida se
-sube; enciendes otra y ya está ahí.
+Resume syncs save data between several Nintendo 3DS consoles running
+[Luma3DS](https://github.com/LumaTeam/Luma3DS). Close the game on one console and its save is
+uploaded; turn on another one and it is already there.
 
-![La app: entrar en GitHub, elegir consola y juegos; novedades, historial y reloj](docs/app.png)
+![The app: signing in to GitHub, choosing a console and games; news, history and clock](docs/app.png)
 
 > [!WARNING]
-> **Poco probado en consolas reales.** Ahí ya se ha visto poner la hora, subir una partida desde
-> una consola y que otra la baje al encender, sin haber abierto nunca el juego. Lo demás, solo en el
-> PC y en emulador; guardar en GitHub todavía no se ha probado en una consola. Haz copia de la SD y
-> empieza con un juego que no te importe.
+> **Barely tested on real consoles.** So far, real hardware has set its clock, uploaded a save from
+> one console, and had another one download it at boot without ever having opened the game. Everything
+> else has only run on a PC and in an emulator, and saving to GitHub hasn't been tried on a console
+> yet. Back up your SD card and start with a game you don't mind losing.
 
-## Qué hace
+## What it does
 
-- **Solo los juegos que elijas.** De entrada no se sincroniza nada.
-- **Sola, si quieres.** Con el arranque automático baja lo pendiente al encender y sube cada partida al
-  cerrar el juego. Una luz morada avisa de que se ha movido algo.
-- **Sin perder partidas.** Si hay dos distintas, pregunta cuál se queda. Antes de cada descarga
-  guarda una copia en la SD.
-- **Historial.** 30 versiones por juego, y hasta 50 fijadas que no caducan.
-- **Tus partidas son tuyas.** Van a un repositorio privado de tu GitHub o a un servidor que montas tú.
-- **Reloj en hora.** Un módulo aparte coge la hora de internet al encender, con el cambio de verano.
+- **Only the games you choose.** Nothing is synced until you select it.
+- **On its own, if you want.** With autostart on, it downloads whatever is pending at boot and uploads
+  each save when you close the game. A purple light tells you that something was synced.
+- **Without losing saves.** If there are two different ones, it asks which to keep. It makes a backup
+  on the SD card before every download.
+- **History.** 30 versions per game, plus up to 50 pinned ones that never expire.
+- **Your saves stay yours.** They go to a private repository in your GitHub account or to a server
+  you run yourself.
+- **The right time.** A separate module gets the time from the internet at boot, including daylight saving.
 
-Quedan fuera los cartuchos (su partida viaja con ellos), las apps del sistema como la cámara, DSiWare
-y los datos extra (*extdata*) que algunos juegos guardan aparte.
+Not covered: cartridges (their save travels with them), system apps such as the camera, DSiWare, and
+the extra data (*extdata*) some games store separately.
 
-## Qué necesitas
+The app and the server's web panel are only in Spanish for now.
 
-- Una 3DS o 2DS, de cualquier modelo, con Luma3DS. El arranque automático pide la versión 13.4 o 13.5.
-- Wifi.
-- Un sitio donde guardar las partidas:
+## What you need
 
-| | Qué hay que hacer | A qué tiene acceso la consola |
+- Any 3DS or 2DS model with Luma3DS. Autostart needs version 13.4 or 13.5.
+- Wi-Fi.
+- Somewhere to keep the saves:
+
+| | What you have to do | What the console can access |
 |---|---|---|
-| **GitHub automático** | Escanear un QR y entrar en tu cuenta | A todos tus repositorios |
-| **GitHub, un repositorio** | Lo mismo, y crear tú el repositorio | Solo a ese repositorio |
-| **Servidor propio** | Tener un PC o una Raspberry Pi encendidos | Solo a tu servidor |
+| **Automatic GitHub** | Scan a QR code and sign in | All your repositories |
+| **GitHub, one repository** | The same, and create the repository yourself | Only that repository |
+| **Your own server** | Keep a PC or a Raspberry Pi running | Only your server |
 
-Las opciones de GitHub no salen en la app hasta que quien la compila
-[la registra en GitHub](docs/github.md#para-quien-compile-la-app). En este repositorio todavía no lo está.
+The GitHub options don't show up in the app until whoever builds it
+[registers it with GitHub](docs/github.md#if-you-build-the-app). In this repository that hasn't been
+done yet.
 
-## Empezar
+## Getting started
 
-Hacen falta Docker e internet para compilar:
+Building it requires Docker and an internet connection:
 
     git clone https://github.com/Alexeido/resume-3ds
     cd resume-3ds
     ./build.sh
 
-1. Haz una copia de la SD.
-2. En Luma (SELECT al encender) activa *Enable loading external FIRMs and modules*.
-3. Instala `build/Resume.cia` con FBI, o copia `build/Resume.3dsx` a `/3ds/`.
-4. Abre Resume y sigue los pasos.
-5. Cuando te fíes, Ajustes → Arranque automático, y reinicia.
+1. Back up your SD card.
+2. In Luma's settings (hold SELECT at boot), turn on *Enable loading external FIRMs and modules*.
+3. Install `build/Resume.cia` with FBI, or copy `build/Resume.3dsx` to `/3ds/`.
+4. Open Resume and follow the steps.
+5. Once you trust it, turn on *Ajustes → Arranque automático* (Settings → Autostart) and reboot.
 
 > [!IMPORTANT]
-> Desactiva el arranque automático **antes de actualizar Luma**. Si la consola no enciende,
-> [se arregla borrando tres ficheros de la SD](docs/consola.md#si-la-consola-no-enciende).
+> Turn autostart off **before updating Luma**. If the console won't boot,
+> [deleting three files from the SD card fixes it](docs/console.md#if-the-console-wont-boot).
 
-## Documentación
+## Documentation
 
-- [En la consola](docs/consola.md): qué hace en cada caso, historial, reloj, esperas y problemas.
-- [Guardar en GitHub](docs/github.md): las dos formas, qué permisos dan y cómo registrar la app.
-- [Servidor propio](docs/servidor.md): Docker, túnel de Cloudflare y tu dominio.
-- [Desarrollo](docs/desarrollo.md): compilar, pruebas y seguridad de la conexión.
+- [On the console](docs/console.md): what it does in each case, history, clock, waiting times and troubleshooting.
+- [Saving to GitHub](docs/github.md): the two ways, what access they give and how to register the app.
+- [Your own server](docs/server.md): Docker, Cloudflare tunnel and your domain.
+- [Development](docs/development.md): building, tests and connection security.
 
-## Cómo está hecho
+## How it is built
 
-| Carpeta | Qué es |
+| Folder | What it is |
 |---|---|
-| `app/` | La app de la 3DS (`.cia` y `.3dsx`) |
-| `sysmodule/` | Proceso residente: detecta cuándo se abre y se cierra un juego, y sincroniza |
-| `clock/` | Otro proceso: pone la consola en hora al encender y se cierra |
-| `luma-pm/` | Parche al `pm` de Luma3DS: arranca los dos y espera a que la partida esté lista |
-| `common/` | Motor, protocolo y formatos, compartidos y portables |
-| `server/` | Servidor con panel web. Python, sin dependencias |
-| `tests/` | Motor contra el servidor real y un GitHub simulado, con cortes de luz |
+| `app/` | The 3DS app (`.cia` and `.3dsx`) |
+| `sysmodule/` | Background process: notices when a game opens or closes, and syncs |
+| `clock/` | Another process: sets the console's clock at boot and exits |
+| `luma-pm/` | Patch for Luma3DS's `pm`: starts both and waits until the save is ready |
+| `common/` | Engine, protocol and formats, shared and portable |
+| `server/` | Server with a web panel. Python, no dependencies |
+| `tests/` | The engine against the real server and a simulated GitHub, with power cuts |
 
-<p align="center"><img src="docs/banner3d.png" alt="Resume en el menú HOME, en 3D" width="600"></p>
+<p align="center"><img src="docs/banner3d.png" alt="Resume in the HOME menu, in 3D" width="600"></p>
 
-## Licencias de terceros
+## Third-party licences
 
-- [BearSSL](https://www.bearssl.org/), de Thomas Pornin: MIT.
-- [quirc](https://github.com/dlbeer/quirc), de Daniel Beer, para leer los QR: ISC.
-- El `pm` de [Luma3DS](https://github.com/LumaTeam/Luma3DS), de TuxSH: MIT.
-- La llamada a `pm:app` se basa en ideas de tcp3ds (MIT), y el tratamiento del valor seguro, en DaeMoon (MIT).
-- El modelo del menú HOME se convierte con pycgfx, de skyfloogle: MIT.
-- La letra es Nunito: OFL (`app/art/Nunito-OFL.txt`).
+- [BearSSL](https://www.bearssl.org/), by Thomas Pornin: MIT.
+- [quirc](https://github.com/dlbeer/quirc), by Daniel Beer, to read QR codes: ISC.
+- The `pm` module from [Luma3DS](https://github.com/LumaTeam/Luma3DS), by TuxSH: MIT.
+- The `pm:app` call is based on ideas from tcp3ds (MIT), and secure value handling on DaeMoon (MIT).
+- The HOME menu model is converted with pycgfx, by skyfloogle: MIT.
+- The typeface is Nunito: OFL (`app/art/Nunito-OFL.txt`).
 
-Proyecto de aficionado, sin relación con Nintendo ni con GitHub. Las marcas son de sus dueños.
+A hobby project, not affiliated with Nintendo or GitHub. Trademarks belong to their owners.

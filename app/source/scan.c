@@ -12,7 +12,7 @@
 static Thread s_thread;
 static Handle s_stop;
 static LightLock s_lock;                  // s_frame, s_fresh, s_text, s_got
-static u16 *s_frame;                      // el ultimo fotograma entero
+static u16 *s_frame;                      // the last whole frame
 static bool s_fresh, s_got;
 static char s_text[200];
 static volatile Result s_error;
@@ -20,7 +20,7 @@ static C3D_Tex s_tex;
 
 static void look(struct quirc *q, const u16 *px)
 {
-    static struct quirc_code code;        // unos 13 KB entre los dos: fuera de la pila
+    static struct quirc_code code;        // about 13 KB between both: keep them off the stack
     static struct quirc_data data;
     u8 *gray = quirc_begin(q, NULL, NULL);
     for (u32 i = 0; i < W * H; i++) gray[i] = (u8)(((px[i] >> 11) * 2 + (px[i] >> 5 & 63) * 2 + (px[i] & 31) * 2) * 255 / 250);
@@ -59,10 +59,10 @@ static Result cameraOn(Handle *broken, u32 *unit)
 static void run(void *arg)
 {
     (void)arg;
-    srvSetBlockingPolicy(true);           // si otro tiene la camara, fallar en vez de esperar
+    srvSetBlockingPolicy(true);           // if something else has the camera, fail instead of waiting
     u16 *raw = linearAlloc(BYTES);
     struct quirc *q = quirc_new();
-    Handle ev[3] = {s_stop, 0, 0};        // parar, fotograma, fallo
+    Handle ev[3] = {s_stop, 0, 0};        // stop, frame, error
     u32 unit = 0;
     Result r = raw && q && quirc_resize(q, W, H) == 0 ? cameraOn(&ev[2], &unit) : MAKERESULT(RL_FATAL, RS_OUTOFRESOURCE, RM_APPLICATION, RD_OUT_OF_MEMORY);
     if (R_SUCCEEDED(r)) r = CAMU_SetReceiving(&ev[1], raw, PORT_CAM1, BYTES, (s16)unit);
@@ -71,7 +71,7 @@ static void run(void *arg)
     while (R_SUCCEEDED(r)) {
         s32 i = -1;
         Result w = svcWaitSynchronizationN(&i, ev, 3, false, 1000 * 1000 * 1000LL);
-        if (R_FAILED(w) || R_DESCRIPTION(w) == RD_TIMEOUT) { // un segundo sin imagen
+        if (R_FAILED(w) || R_DESCRIPTION(w) == RD_TIMEOUT) { // one second without an image
             if (++silent < 5) continue;
             r = MAKERESULT(RL_PERMANENT, RS_INVALIDSTATE, RM_CAM, RD_TIMEOUT);
             break;
@@ -82,7 +82,7 @@ static void run(void *arg)
         ev[1] = 0;
         if (i == 2) CAMU_ClearBuffer(PORT_CAM1);
         else {
-#ifdef SS_EMU // el emulador no tiene nada que ver: la imagen sale de un fichero
+#ifdef SS_EMU // the emulator has nothing to look at: the image comes from a file
             FILE *f = fopen("sdmc:/camara.bin", "rb");
             if (f) { fread(raw, 1, BYTES, f); fclose(f); }
 #endif
@@ -90,7 +90,7 @@ static void run(void *arg)
             memcpy(s_frame, raw, BYTES);
             s_fresh = true;
             LightLock_Unlock(&s_lock);
-            look(q, s_frame);             // solo este hilo escribe s_frame
+            look(q, s_frame);             // only this thread writes s_frame
         }
         r = CAMU_SetReceiving(&ev[1], raw, PORT_CAM1, BYTES, (s16)unit);
         if (i == 2 && R_SUCCEEDED(r)) r = CAMU_StartCapture(PORT_CAM1);
@@ -149,7 +149,7 @@ void scanDraw(void)
     static const Tex3DS_SubTexture sub = {W, H, 0.0f, 1.0f, W / 512.0f, 1.0f - H / 256.0f};
     if (!s_thread) return;
     LightLock_Lock(&s_lock);
-    if (s_fresh) { // la grafica quiere la imagen en bloques de 8x8
+    if (s_fresh) { // the GPU wants the image in 8x8 blocks
         u16 *out = s_tex.data;
         for (u32 y = 0; y < H; y++) {
             u32 my = (y & 1) << 1 | (y & 2) << 2 | (y & 4) << 3;

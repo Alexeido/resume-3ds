@@ -1,4 +1,4 @@
-// Estado de cada juego en la SD: lo escribe el sysmodule y lo lee la app.
+// Each game's state on the SD card: written by the sysmodule and read by the app.
 #include "engine.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,7 +60,7 @@ bool ssStateParse(SsGameState *g, const char *acct, const char *text, size_t len
     t.status = (SsStatus)w[0];
     if (!ssNumber(&p, end, &t.remote) || !ssNumber(&p, end, &t.backups) || !ssDeviceName(&p, end, t.device)) return false;
     if (same) *g = t;
-    else g->backups = t.backups; // otra cuenta: sus versiones no valen, sus copias siguen ahi
+    else g->backups = t.backups; // another account: its versions don't count, its backups are still there
     return true;
 }
 

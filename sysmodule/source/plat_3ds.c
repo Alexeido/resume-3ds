@@ -1,4 +1,4 @@
-// common/plat.h para la consola. Solo lo usa el hilo worker.
+// common/plat.h for the console. Only used by the worker thread.
 #include <3ds.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -11,7 +11,7 @@
 static FS_Path ascii(const char *p) { return fsMakePath(PATH_ASCII, p); }
 static FS_Path wide(const u16 *p) { return fsMakePath(PATH_UTF16, p); }
 
-// ---- SD ----
+// ---- SD card ----
 
 static bool openAt(FS_Archive a, FS_Path p, u32 flags, PlFile *f)
 {
@@ -65,12 +65,12 @@ bool plRename(const char *from, const char *to)
     return R_SUCCEEDED(FSUSER_RenameFile(gateSd(), ascii(from), gateSd(), ascii(to)));
 }
 
-// ---- Partidas ----
+// ---- Saves ----
 
 bool plCanWrite(void) { return gateCanWrite(); }
 
 static uint64_t s_held;
-static PlFormat s_format; // de la ultima abierta para leer
+static PlFormat s_format; // of the last one opened for reading
 
 PlStatus plHold(uint64_t tid)
 {
@@ -101,7 +101,7 @@ PlStatus plSaveOpen(uint64_t tid, bool write, PlSave *s)
 
 PlFormat plSaveFormat(PlSave s) { (void)s; return s_format; }
 
-// Tamano de las tablas de nombres, como lo calculan los juegos (3dbrew, RomFS).
+// Size of the name tables, worked out the way games do it (3dbrew, RomFS).
 static u32 buckets(u32 n)
 {
     static const u8 p[] = {3, 5, 7, 11, 13, 17};
@@ -120,7 +120,7 @@ PlStatus plSaveCreate(uint64_t tid, PlFormat f)
     FS_Path p = {PATH_BINARY, sizeof(path), path};
     if (s_held != tid) return PL_BUSY;
     if (!plSaveUnused(tid)) { logLine("%08lX: no parece un hueco sin estrenar; no se toca", (u32)tid); return PL_NOSAVE; }
-    // 0x200 es el tamano de bloque, el que usan todos los juegos; el total ya lo sabe la consola.
+    // 0x200 is the block size, the one every game uses; the console already knows the total.
     Result res = FSUSER_FormatSaveData(ARCHIVE_USER_SAVEDATA, p, 0x200, f.dirs, f.files, buckets(f.dirs), buckets(f.files), f.dup);
     logLine("%08lX: crear la partida (%lu carpetas, %lu ficheros, doble %d): 0x%08lX", (u32)tid, f.dirs, f.files, f.dup, (u32)res);
     return R_SUCCEEDED(res) ? PL_OK : PL_NOSAVE;
@@ -149,7 +149,7 @@ int plSaveDirNext(PlDir d, PlDirEnt *e)
 {
     static FS_DirectoryEntry ent;
     u32 got = 0;
-    if (R_FAILED(FSDIR_Read((Handle)d, &got, 1, &ent))) return -1; // un error no es una carpeta vacia
+    if (R_FAILED(FSDIR_Read((Handle)d, &got, 1, &ent))) return -1; // an error is not an empty folder
     if (got == 0) return 0;
     _Static_assert(sizeof(ent.name) == sizeof(e->name), "FS_DirectoryEntry");
     memcpy(e->name, ent.name, sizeof(e->name));
@@ -192,8 +192,8 @@ bool plSecureSet(uint64_t tid, bool has, uint64_t value)
         u8 existed = 0;
         res = FSUSER_ControlSecureSave(SECURESAVE_ACTION_DELETE, &in, sizeof(in), &existed, sizeof(existed));
     }
-#ifndef SS_EMU // el emulador dice que si y no guarda nada
-    // Con un valor equivocado el juego borraria la partida: se comprueba que ha quedado.
+#ifndef SS_EMU // the emulator says yes and stores nothing
+    // With a wrong value the game would erase the save: check that it was stored.
     bool nowHas;
     uint64_t nowValue;
     if (R_SUCCEEDED(res) && (!plSecureGet(tid, &nowHas, &nowValue) || nowHas != has || (has && nowValue != value))) return false;
@@ -201,7 +201,7 @@ bool plSecureSet(uint64_t tid, bool has, uint64_t value)
     return R_SUCCEEDED(res);
 }
 
-// ---- Resto ----
+// ---- Everything else ----
 
 bool plTitleName(uint64_t tid, char *out, uint32_t cap)
 {
@@ -213,7 +213,7 @@ bool plTitleName(uint64_t tid, char *out, uint32_t cap)
     u32 got = 0;
     out[0] = '\0';
     if (R_FAILED(FSUSER_OpenFileDirectly(&f, ARCHIVE_SAVEDATA_AND_CONTENT, arc, file, FS_OPEN_READ, 0))) return false;
-    Result res = FSFILE_Read(f, &got, 0, g_io, 0x36C0); // el SMDH hay que leerlo entero
+    Result res = FSFILE_Read(f, &got, 0, g_io, 0x36C0); // the SMDH has to be read in full
     FSFILE_Close(f);
     if (R_FAILED(res) || got != 0x36C0 || memcmp(g_io, "SMDH", 4) != 0) return false;
     for (u32 i = 0; i < sizeof(langs); i++) {
@@ -229,8 +229,8 @@ bool plTitleName(uint64_t tid, char *out, uint32_t cap)
     return true;
 }
 
-// Los sockets necesitan 384 KB prestados. Solo se piden mientras se sincroniza.
-#ifndef SOC_ADDR // tests/emu_engine.c lo cambia: ahi esa zona es el heap
+// Sockets need 384 KB on loan. They are only requested while syncing.
+#ifndef SOC_ADDR // tests/emu_engine.c changes it: that area is the heap there
 #define SOC_ADDR 0x08000000
 #endif
 #define SOC_SIZE 0x60000
@@ -238,7 +238,7 @@ static bool s_mem, s_soc;
 
 static bool registered(const char *name)
 {
-#ifdef SS_EMU // el emulador no implementa esta consulta
+#ifdef SS_EMU // the emulator doesn't implement this query
     (void)name;
     return true;
 #endif
@@ -249,12 +249,12 @@ static bool registered(const char *name)
 bool plNetUp(void)
 {
     u32 st = 0, wifi = 0, tmp;
-    // No se fuerza la conexion: si la consola no esta en linea, ya se reintentara.
+    // The connection isn't forced: if the console is offline, it will be retried.
     if (!registered("ac:u") || !registered("soc:U") || R_FAILED(acInit())) return false;
     Result res = ACU_GetStatus(&st);
     if (R_SUCCEEDED(res)) res = ACU_GetWifiStatus(&wifi);
     acExit();
-    if (R_FAILED(res) || !wifi || st == 1) return false; // como lo mira Rosalina
+    if (R_FAILED(res) || !wifi || st == 1) return false; // the way Rosalina checks it
     res = svcControlMemory(&tmp, SOC_ADDR, 0, SOC_SIZE, MEMOP_ALLOC, MEMPERM_READ | MEMPERM_WRITE);
     if (R_FAILED(res)) { logLine("sin memoria para la red: 0x%08lX", (u32)res); return false; }
     s_mem = true;
@@ -277,7 +277,7 @@ bool plCancelled(void) { return gateCancelled(); }
 void plServerAlive(void) { gateServerAlive(); }
 uint32_t plAppEpoch(void) { return gateEpoch(); }
 
-// ---- Avisos en el menu HOME ----
+// ---- Notifications in the HOME menu ----
 
 #define NEWS_MAX 6
 static struct { u64 tid; PlNewsKind kind; } s_news[NEWS_MAX];
@@ -298,8 +298,8 @@ static u32 toWide(u16 *out, u32 cap, const char *s)
     return (u32)n;
 }
 
-// Como NEWS_AddNotification, pero diciendo que el aviso es de la app: si no, sale con una
-// interrogacion en vez de su icono.
+// Like NEWS_AddNotification, but saying that the notification comes from the app: otherwise it
+// shows a question mark instead of its icon.
 static Result addNotification(const NotificationHeader *h, const u16 *body, u32 bodyBytes)
 {
     Handle news;
@@ -345,26 +345,26 @@ void newsPost(bool show)
     memset(&h, 0, sizeof(h));
     h.dataSet = h.unread = true;
     h.processID = SS_APP_TID;
-    h.time = osGetTime() - 3155673600000ULL; // de 1900 a 2000
+    h.time = osGetTime() - 3155673600000ULL; // from 1900 to 2000
     toWide(h.title, 32, s_news[0].kind == PL_NEWS_CHOOSE ? "Elige una partida" : "Resume te necesita");
     Result res = addNotification(&h, body, (bodyLen + 1) * 2);
     if (R_FAILED(res)) logLine("no se pudo avisar: 0x%08lX", (u32)res);
 }
 
-// ---- Luz de notificaciones ----
+// ---- Notification light ----
 //
-// Tres latidos morados, 5 segundos, una sola vez. NUNCA mandar aqui datos calculados o leidos
-// de un fichero: 3dbrew avisa de que un patron invalido puede dejar la consola sin arrancar.
-// El tiempo por paso no puede ser 0. Los cuatro primeros valores son los habituales de los
-// avisos normales (CtrRGBPAT2): paso, transicion, repetir el ultimo para siempre, relleno.
+// Three purple pulses, 5 seconds, only once. NEVER send computed data here, or data read from
+// a file: 3dbrew warns that an invalid pattern can leave the console unable to boot.
+// The time per step can't be 0. The first four values are the usual ones for regular
+// notifications (CtrRGBPAT2): step, transition, repeat the last one forever, padding.
 #define LED_STEP 0x50
 _Static_assert(LED_STEP > 0 && LED_STEP < 0x100, "un paso de 0 puede estropear la consola");
 #define BEAT(v) 0, (v) / 4, (v) / 2, (v), (v), (v) / 2, (v) / 4, 0
 static const u8 s_purple[100] = {
     LED_STEP, LED_STEP, 0xFF, 0x00,
-    BEAT(0x90), BEAT(0x90), BEAT(0x90), 0, 0, 0, 0, 0, 0, 0, 0, // rojo
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // verde
-    BEAT(0xFF), BEAT(0xFF), BEAT(0xFF), 0, 0, 0, 0, 0, 0, 0, 0, // azul
+    BEAT(0x90), BEAT(0x90), BEAT(0x90), 0, 0, 0, 0, 0, 0, 0, 0, // red
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // green
+    BEAT(0xFF), BEAT(0xFF), BEAT(0xFF), 0, 0, 0, 0, 0, 0, 0, 0, // blue
 };
 
 void plLight(void)

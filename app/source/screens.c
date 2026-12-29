@@ -16,7 +16,7 @@ void whenText(u32 t, char *out, size_t cap)
 {
     static const char *const mon[] = {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"};
     if (!t) { snprintf(out, cap, "fecha desconocida"); return; }
-    time_t v = t; // ya viene en hora local
+    time_t v = t; // already in local time
     struct tm d = *gmtime(&v);
     s32 days = (s32)(localNow() / 86400) - (s32)(t / 86400);
     if (days == 0) snprintf(out, cap, "hoy a las %02d:%02d", d.tm_hour, d.tm_min);
@@ -33,7 +33,7 @@ static void ownersText(const Title *t, char *out, size_t cap)
         if ((t->cloud.where & BIT(i)) && (int)i != g_me) n += snprintf(out + n, cap - n, "%s%s", n ? ", " : "", g_devices[i].name);
 }
 
-// ---- Arriba ----
+// ---- Top screen ----
 
 static bool stateLook(const Title *t, Icon *icon, u32 *color, char *out, size_t cap)
 {
@@ -62,7 +62,7 @@ static void header(void)
     uiRect(0, 0, 400, 34, COL_MAIN);
     uiIcon(I_CLOUD, 10, 5, 24, COL_WHITE);
     uiLogo(42, 6);
-    if (g_app.setup) { // servidor, nombre, dibujo, juegos
+    if (g_app.setup) { // server, name, picture, games
         static const u8 steps[] = {[S_SERVER] = 1, [S_SCAN] = 1, [S_GHCODE] = 1, [S_GHREPO] = 1, [S_NAME] = 2, [S_DESIGN] = 3, [S_PICK] = 4, [S_MERGE] = 4};
         u32 k = g_app.screen < sizeof(steps) ? steps[g_app.screen] : 0;
         snprintf(s, sizeof(s), k ? "Paso %lu de 4" : "Primera configuración", k);
@@ -94,7 +94,7 @@ static void cardGame(const Title *t)
     uiIcon(icon, 111, 123, 14, COL_WHITE);
     uiText(134, 122, 0.47f, color, LEFT, 244, s);
     if (g_app.screen != S_PICK && t->installed) return;
-    // De donde sale: la partida de aqui y la de la nube, o quien tiene el juego.
+    // Where it comes from: the local save and the cloud one, or who has the game.
     if (!t->installed) { ownersText(t, w, sizeof(w)); snprintf(s, sizeof(s), "No está en esta consola%s%s", w[0] ? ". Lo tiene " : "", w); }
     else if (t->save == SAVE_NO) snprintf(s, sizeof(s), "Aquí todavía no tiene partida");
     else { whenText(t->saved, w, sizeof(w)); snprintf(s, sizeof(s), "Aquí: %s", w); }
@@ -120,7 +120,7 @@ static void side(float x, bool on, bool best, int design, const char *who, const
     if (on) { uiRound(x + 156, 126, 22, 22, 11, COL_MAIN); uiIcon(I_CHECK, x + 159, 129, 16, COL_WHITE); }
 }
 
-// Las dos partidas, una al lado de la otra.
+// Both saves, side by side.
 static void cardChoice(const Title *t, u8 keep)
 {
     char a[64], b[64], s[200];
@@ -235,7 +235,7 @@ static void cardRepo(const Row *r)
     else cardText("Ya casi está", "Cuando tengas el repositorio y le hayas dado permiso, pulsa \uE000 para seguir.");
 }
 
-// La camara, con unas esquinas para saber donde poner el codigo.
+// The camera, with corner marks to show where to place the code.
 static void drawScan(void)
 {
     scanDraw();
@@ -281,10 +281,12 @@ static void drawTop(void)
     bool choice = false;
     if (s == S_SCAN) { drawScan(); return; }
     header();
-    if (s == S_SETTINGS)
+    if (s == S_SETTINGS) {
         cardText("Ajustes", g_paired && g_cfg.repo[0] ? "Las partidas se guardan en tu repositorio privado de GitHub. En la web puedes ver cada cambio." :
                  g_paired ? "Puedes cambiar la dirección del servidor sin volver a emparejar: por ejemplo, de la de casa a la del túnel." :
                  "Empieza por el servidor. Lo demás se hace solo.");
+        uiText(376, 52, 0.45f, COL_DIM, RIGHT, 0, "Versión " VERSION);
+    }
     else if (s == S_SERVER) cardServer();
     else if (s == S_GHCODE)
         cardQr(&ghQrLogin, "Entra en GitHub", "Escanea esto con el móvil, o abre la dirección de abajo, y escribe el código que sale en la otra pantalla.",
@@ -302,7 +304,7 @@ static void drawTop(void)
     else { uiRound(12, 44, 376, 104, 10, COL_CARD); uiText(200, 84, 0.6f, COL_INK, CENTER, 350, "No hay juegos instalados en la SD"); }
 
     if (s == S_GHCODE || (s == S_GHREPO && r && (r->act == A_GHNEW || r->act == A_GHGIVE))) {
-        // el QR ocupa el sitio de los avisos
+        // the QR takes the place of the messages
     } else if (g_app.status[0]) {
         if (choice || s == S_DESIGN) uiRect(0, 156, 400, 58, COL_BG);
         uiRect(12, 158, 4, 40, g_app.statusColor);
@@ -324,7 +326,7 @@ static void drawTop(void)
     uiText(200, 219, 0.45f, COL_DIM, CENTER, 390, hints[s]);
 }
 
-// ---- Abajo ----
+// ---- Bottom screen ----
 
 static void nav(void)
 {
@@ -382,7 +384,7 @@ static void gridGames(void)
         bool on = stateLook(t, &icon, &color, s, sizeof(s));
         if (g_app.screen == S_PICK) { on = t->pick; icon = I_CHECK; color = COL_OK; }
         gamesDrawIcon(t, x + 4, y + 5, 48, !on);
-        if (!t->installed) { // solo esta en otras consolas
+        if (!t->installed) { // only on other consoles
             uiRound(x + 1, y + 1, 20, 18, 7, COL_CARD);
             uiIcon(I_CLOUD, x + 3, y + 2, 16, COL_DIM);
         }

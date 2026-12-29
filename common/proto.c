@@ -11,7 +11,7 @@
 
 #define LAN_PORT 8380
 
-// ---- Texto ----
+// ---- Text ----
 
 static size_t token(const char **p, const char *end, char *out, size_t cap)
 {
@@ -93,7 +93,7 @@ bool ssConfigParse(SsConfig *c, const char *text, size_t len)
     c->repo[0] = c->branch[0] = '\0';
     if (!token(&p, end, w, sizeof(w))) return false;
     if (strcmp(w, "GH1") == 0) {
-        strcpy(c->host, "api.github.com"); // solo para ensenarlo
+        strcpy(c->host, "api.github.com"); // only for display
         c->port = 443;
         c->tls = true;
         memset(c->key, 0, 32);
@@ -140,14 +140,14 @@ const char *ssResultText(SsResult r)
     return "?";
 }
 
-// ---- Peticiones firmadas ----
+// ---- Signed requests ----
 
-// Una respuesta sin nuestra firma no la ha escrito el servidor (o no nos conoce).
+// A response without our signature wasn't written by the server (or it doesn't know us).
 static SsResult unsignedStatus(int status)
 {
     if (status == 401) return SS_ERR_AUTH;
     if (status >= 300 && status < 400) return SS_ERR_REDIRECT;
-    if (status >= 500) return SS_ERR_NET; // p. ej. Cloudflare con el tunel caido
+    if (status >= 500) return SS_ERR_NET; // e.g. Cloudflare with the tunnel down
     return SS_ERR_PROTO;
 }
 
@@ -205,7 +205,7 @@ static SsResult attempt(SsSession *s, const SsReq *q, int *status, bool *answere
     if (r != SS_OK) return r;
     *answered = true;
 
-    // Sin firma valida no se cree nada, ni siquiera un error.
+    // Without a valid signature nothing is trusted, not even an error.
     snprintf(msg, sizeof(msg), "A\n%s\n%s\n%lu\n%d\n%s", s->cn, s->sn, (unsigned long)count, h.status, h.sha);
     macHex(s->cfg->key, 32, msg, mac);
     if (!sameHex(mac, h.mac)) return h.status == 200 ? SS_ERR_PROTO : unsignedStatus(h.status);
@@ -237,8 +237,8 @@ SsResult ssRequest(SsSession *s, const SsReq *q, int *status)
     *status = 0;
     SsResult r = attempt(s, q, status, &answered);
     if (r != SS_OK) netClose();
-    // El otro lado puede haber cerrado una conexion que llevaba un rato quieta. Repetir no
-    // es peligroso: subir dos veces lo mismo lo para el control de versiones.
+    // The other side may have closed a connection that had been idle for a while. Repeating is
+    // not dangerous: version control stops the same thing from being uploaded twice.
     if (r == SS_ERR_NET && reused && !answered) {
         r = attempt(s, q, status, &answered);
         if (r != SS_OK) netClose();
@@ -246,7 +246,7 @@ SsResult ssRequest(SsSession *s, const SsReq *q, int *status)
     return r;
 }
 
-// Peticion sin firmar, solo para presentarse. La respuesta es una linea corta.
+// Unsigned request, only for the introduction. The response is one short line.
 static SsResult plain(const SsConfig *c, const char *path, const char *body, char *out, uint32_t cap)
 {
     char req[384], host[80];
@@ -310,7 +310,7 @@ SsResult ssPair(const char *address, const char *code, const char *name, SsConfi
     if (n != 12) return SS_ERR_AUTH;
     n = strlen(name);
     if (n == 0) { name = "3DS"; n = 3; }
-    if (n > 30) for (n = 30; n && ((unsigned char)name[n] & 0xC0) == 0x80; n--); // sin partir una letra
+    if (n > 30) for (n = 30; n && ((unsigned char)name[n] & 0xC0) == 0x80; n--); // without splitting a character
     toHex((const uint8_t *)name, n, nameHex);
     plRandom(unique);
     toHex(unique, 16, cn);
@@ -327,7 +327,7 @@ SsResult ssPair(const char *address, const char *code, const char *name, SsConfi
         !token(&p, end, sn, sizeof(sn)) || !isId(sn, 32) || !token(&p, end, proof, sizeof(proof))) return SS_ERR_PROTO;
     snprintf(msg, sizeof(msg), "paired\n%s\n%s\n%s\n%s", cn, sn, out->device, out->acct);
     macHex((uint8_t *)ck, 12, msg, mac);
-    if (!sameHex(mac, proof)) return SS_ERR_PROTO; // no era el servidor que genero el codigo
+    if (!sameHex(mac, proof)) return SS_ERR_PROTO; // it wasn't the server that generated the code
     snprintf(msg, sizeof(msg), "key\n%s\n%s\n%s", cn, sn, out->device);
     hmacSha256((uint8_t *)ck, 12, msg, strlen(msg), out->key);
     return SS_OK;

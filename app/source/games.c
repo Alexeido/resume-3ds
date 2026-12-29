@@ -22,7 +22,7 @@ News g_news[40];
 u32 g_newsCount, g_newsSince;
 static u32 s_cap;
 
-u32 localNow(void) { return (u32)(osGetTime() / 1000 - 2208988800ULL); } // el reloj de la 3DS va en hora local
+u32 localNow(void) { return (u32)(osGetTime() / 1000 - 2208988800ULL); } // the 3DS clock runs on local time
 
 static u8 s_smdh[SMDH_SIZE];
 static const Tex3DS_SubTexture s_sub = {48, 48, 0.0f, 1.0f, 48 / 64.0f, 1.0f - 48 / 64.0f};
@@ -37,7 +37,7 @@ static bool readSmdhTo(u64 tid, u8 *out)
     u32 got = 0;
     if (R_FAILED(FSUSER_OpenFileDirectly(&f, ARCHIVE_SAVEDATA_AND_CONTENT, arc, file, FS_OPEN_READ, 0)))
         return false;
-    Result res = FSFILE_Read(f, &got, 0, out, SMDH_SIZE); // siempre entero y desde 0
+    Result res = FSFILE_Read(f, &got, 0, out, SMDH_SIZE); // always whole and from 0
     FSFILE_Close(f);
     return R_SUCCEEDED(res) && got == SMDH_SIZE && memcmp(out, "SMDH", 4) == 0;
 }
@@ -69,7 +69,7 @@ static bool smdhName(int lang, char *out, size_t cap)
 static void loadIcon(Title *t, const u16 *src)
 {
     if (!C3D_TexInit(&t->tex, 64, 64, GPU_RGB565)) return;
-    // El icono ya viene en bloques de 8x8 como las texturas; se copia por franjas.
+    // The icon already comes in 8x8 blocks like textures; it is copied in strips.
     u16 *dst = (u16 *)t->tex.data;
     memset(dst, 0, t->tex.size);
     for (int y = 0; y < 48; y += 8) memcpy(dst + y * 64, src + y * 48, 48 * 8 * 2);
@@ -78,7 +78,7 @@ static void loadIcon(Title *t, const u16 *src)
     t->icon = true;
 }
 
-// Una partida recien preparada por el juego, sin nada dentro, no es una partida.
+// A save the game has only just prepared, with nothing inside, is not a save.
 static bool isBlank(FS_Archive a)
 {
     static FS_DirectoryEntry ent;
@@ -90,7 +90,7 @@ static bool isBlank(FS_Archive a)
     return blank;
 }
 
-// Solo abre la partida para saber si hay algo; no lee ni escribe nada dentro.
+// Only opens the save to know whether there is anything; reads and writes nothing inside.
 static SaveState checkSave(u64 tid)
 {
     u32 path[3] = {MEDIATYPE_SD, (u32)tid, (u32)(tid >> 32)};
@@ -109,14 +109,14 @@ static int cmpTitle(const void *a, const void *b)
 {
     const Title *x = a, *y = b;
     bool sx = gamesChosen(x) || x->pick, sy = gamesChosen(y) || y->pick;
-    if (sx != sy) return sx ? -1 : 1; // marcados primero
+    if (sx != sy) return sx ? -1 : 1; // selected ones first
     if (x->installed != y->installed) return x->installed ? -1 : 1;
     if ((x->save == SAVE_NO) != (y->save == SAVE_NO)) return x->save == SAVE_NO ? 1 : -1;
     return strcasecmp(x->name, y->name);
 }
 
-// Si el fichero no tiene fecha, vale la ultima vez que se cerro el juego segun el registro
-// de actividad de la consola.
+// If the file has no date, use the last time the game was closed according to the
+// console's activity log.
 static void datesFromHistory(void)
 {
     static PtmPlayEvent ev[512];
@@ -134,7 +134,7 @@ static void datesFromHistory(void)
                 if (ev[k].type != PTMPLAYEVENT_APPLICATION_EXIT) continue;
                 Title *t = gamesFind(ptmGetPlayEventTitleId(ev[k]));
                 u32 when = ev[k].minutesSince2000 * 60 + 946684800u;
-                // `keep` hace de marca mientras tanto: solo las que no tenian fecha.
+                // `keep` works as a mark meanwhile: only those without a date.
                 if (t && t->save == SAVE_YES && (!t->saved || t->keep) && when > 1300000000u && when <= localNow() + 86400) {
                     t->saved = when;
                     t->keep = 1;
@@ -148,7 +148,7 @@ static void datesFromHistory(void)
 
 void gamesLoad(void (*progress)(u32, u32))
 {
-    // Solo MEDIATYPE_SD: los cartuchos llevan su partida dentro.
+    // Only MEDIATYPE_SD: cartridges carry their own save.
     u32 total = 0, got = 0;
     u8 lang = CFG_LANGUAGE_EN;
     if (R_FAILED(AM_GetTitleCount(MEDIATYPE_SD, &total)) || total == 0) return;
@@ -208,7 +208,7 @@ void gamesDrawIcon(const Title *t, float x, float y, float size, bool faded)
     C2D_DrawImageAt((C2D_Image){(C3D_Tex *)&t->tex, &s_sub}, x, y, 0.5f, faded ? &tint : NULL, size / 48, size / 48);
 }
 
-// ---- Ficheros de la SD ----
+// ---- Files on the SD card ----
 
 bool writeAtomic(const char *path, const void *data, size_t len)
 {
@@ -228,7 +228,7 @@ bool gamesLoadSelection(void)
     static char buf[SS_GAMES_MAX_BYTES];
     g_sel.count = 0;
     FILE *f = fopen(SD(SS_GAMES_FILE), "rb");
-    if (!f) return true; // primera vez
+    if (!f) return true; // first time
     size_t n = fread(buf, 1, sizeof(buf), f);
     bool ok = !ferror(f);
     fclose(f);
@@ -246,7 +246,7 @@ bool gamesSaveSelection(void)
 bool gamesToggle(Title *t, const char **error)
 {
     *error = "No se pudo leer la lista de juegos de la SD.";
-    if (!gamesLoadSelection()) return false; // el modulo puede haberla cambiado
+    if (!gamesLoadSelection()) return false; // the module may have changed it
     bool was = gamesChosen(t);
     *error = "Ya hay 256 juegos marcados: es el máximo.";
     if (was) ssListRemove(&g_sel, t->id);
@@ -289,7 +289,7 @@ bool configSave(const SsConfig *c)
     return n && writeAtomic(SD(SS_CONFIG_FILE), buf, n);
 }
 
-// ---- La cuenta ----
+// ---- The account ----
 
 char *gamesLibrary(void)
 {
@@ -397,7 +397,7 @@ bool gamesMerge(const char *text, size_t len)
         } else if (*p == 'g' && !mergeGame(q, nl)) break;
         p = nl + 1;
     }
-    // Fuera los que solo estaban en otras consolas y ya no estan en ninguna.
+    // Drop the ones that were only on other consoles and are now on none.
     for (u32 i = 0; i < g_count;) {
         Title *t = &g_titles[i];
         if (t->installed || t->cloud.known || gamesChosen(t)) {
@@ -427,15 +427,15 @@ void gamesLoadCloudFile(void)
 
 u8 gamesNewest(const Title *t)
 {
-    // La de aqui la acaba de crear el juego: aunque sea de hoy, no vale nada.
+    // The game has only just created the local one: even if it is from today, it is worth nothing.
     if (t->st.status == ST_FRESH) return KEEP_CLOUD;
     if (!t->saved || !t->cloud.saved) return KEEP_NONE;
     return t->saved > t->cloud.saved ? KEEP_LOCAL : KEEP_CLOUD;
 }
 
-// ---- Novedades ----
+// ---- News ----
 //
-// seen.txt: "t <hora>", "g <TID> <version>" y "d <consola>", una cosa por linea.
+// seen.txt: "t <time>", "g <TID> <version>" and "d <console>", one per line.
 
 static void addNews(u64 tid, int device)
 {

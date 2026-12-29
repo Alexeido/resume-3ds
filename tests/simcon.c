@@ -1,6 +1,6 @@
-// Una consola simulada por linea de comandos; la maneja tests/test_sync.py.
-//   simcon pair DIRECCION CODIGO NOMBRE | simcon sync [TID] | simcon recover | simcon api METODO RUTA
-// Sale con el numero de SsResult (+100 si queda algo pendiente).
+// A simulated console on the command line; driven by tests/test_sync.py.
+//   simcon pair ADDRESS CODE NAME | simcon sync [TID] | simcon recover | simcon api METHOD PATH
+// Exits with the SsResult number (+100 if something is pending).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,7 +24,7 @@ int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
     if (getenv("SIM_GITHUB")) { g_ghApi = g_ghWeb = "127.0.0.1"; g_ghPort = (uint16_t)atoi(getenv("SIM_GITHUB")); g_ghKind = NET_PLAIN; }
-    if (argc >= 3 && !strncmp(argv[1], "github", 6)) { // github NOMBRE [REPO]: entrar, elegir y apuntarse; github-todo NOMBRE
+    if (argc >= 3 && !strncmp(argv[1], "github", 6)) { // github NAME [REPO]: sign in, choose and register; github-todo NAME
         bool all = !strcmp(argv[1], "github-todo");
         int status = 200;
         static GhLogin l;
@@ -51,13 +51,13 @@ int main(int argc, char **argv)
         if (r != SS_OK) return r;
         return save(SS_CONFIG_FILE, buf, ssConfigFormat(&c, buf, sizeof(buf))) ? 0 : SS_ERR_IO;
     }
-    if (argc == 3 && !strcmp(argv[1], "tls")) { // se fia de este sitio? "tls MAQUINA:PUERTO"
+    if (argc == 3 && !strcmp(argv[1], "tls")) { // does it trust this site? "tls HOST:PORT"
         char host[80];
         snprintf(host, sizeof(host), "%s", argv[2]);
         char *colon = strchr(host, ':');
         *colon = '\0';
         SsResult r = netOpen(host, (uint16_t)atoi(colon + 1), NET_TLS_CHECK);
-        printf("%s hora mal %d\n", netFailed(), netClockWrong());
+        printf("%s wrong time %d\n", netFailed(), netClockWrong());
         netClose();
         return r;
     }
@@ -68,7 +68,7 @@ int main(int argc, char **argv)
         if (r != SS_OK) return r;
         return save(SS_CONFIG_FILE, buf, ssConfigFormat(&c, buf, sizeof(buf))) ? 0 : SS_ERR_IO;
     }
-    if (argc >= 4 && !strcmp(argv[1], "api")) { // peticion firmada suelta, como hace la app; el cuerpo, de un fichero
+    if (argc >= 4 && !strcmp(argv[1], "api")) { // a single signed request, as the app does; the body, from a file
         SsConfig c;
         SsSession ses;
         PlFile f;
@@ -93,7 +93,7 @@ int main(int argc, char **argv)
         bool pending;
         if (argc == 3) ssParseTid(argv[2], strlen(argv[2]), &tid);
         SsResult r = ssSync(tid, &pending);
-        if (getenv("SIM_AGAIN")) r = ssSync(tid, &pending); // la segunda vuelta no debe leer nada
+        if (getenv("SIM_AGAIN")) r = ssSync(tid, &pending); // the second pass must not read anything
         if (getenv("SIM_COUNT")) {
             FILE *f = fopen(getenv("SIM_COUNT"), "w");
             if (f) { fprintf(f, "%d", simWrites()); fclose(f); }

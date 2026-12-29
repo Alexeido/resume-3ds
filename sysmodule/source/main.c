@@ -1,13 +1,13 @@
 // Resume - sysmodule.
 //
-// Hilo principal: vacia los avisos del sistema y atiende el puerto "SaveSync" (el pm
-// modificado y la app). Nada lento aqui: si la cola de avisos se llena (16), el pm de
-// Luma aborta el sistema.
-// Hilo worker: SD, partidas y red.
+// Main thread: drains the system notifications and serves the "SaveSync" port (the
+// modified pm and the app). Nothing slow here: if the notification queue fills up (16),
+// Luma's pm aborts the system.
+// Worker thread: SD card, saves and network.
 //
-// Regla: una partida solo se toca si su juego no esta abierto ni abriendose, y solo se
-// ESCRIBE cuando nadie puede abrirlo por sorpresa: con el pm modificado (que pide paso
-// antes de cada juego) o mientras la app esta delante, ocupando el sitio del juego.
+// Rule: a save is only touched if its game is neither open nor opening, and it is only
+// WRITTEN when nobody can open it unexpectedly: with the modified pm (which asks before
+// every game) or while the app is in the foreground, taking the game's place.
 
 #include <3ds.h>
 #include <stdarg.h>
@@ -18,22 +18,22 @@
 
 #define NOTIF_TERMINATE  0x100u
 #define NOTIF_APP_START  0x10Cu
-#define NOTIF_APP_END    0x110u // 0x110-0x11F segun como se lanzara el juego
+#define NOTIF_APP_END    0x110u // 0x110-0x11F depending on how the game was launched
 #define LOG_MAX_BYTES    (256 * 1024)
 #define SEC              ((u64)SYSCLOCK_ARM11)
-#define PRE_FIRST        (5 * SEC)   // lo que un juego espera a que el servidor conteste
-#define PRE_BUDGET       (15 * SEC)  // y, si ha contestado, a que baje la partida
-#define DOWN_MEMORY      (120 * SEC) // si hace menos que no contestaba, ni se intenta
-#define LAUNCH_WINDOW    (60 * SEC)  // un juego con permiso puede tardar en aparecer
-#define BOOT_QUIET       (20 * SEC)  // al encender puede estar abriendose uno ya
+#define PRE_FIRST        (5 * SEC)   // how long a game waits for the server to answer
+#define PRE_BUDGET       (15 * SEC)  // and, if it has answered, for the save to download
+#define DOWN_MEMORY      (120 * SEC) // if it wasn't answering less than this ago, don't even try
+#define LAUNCH_WINDOW    (60 * SEC)  // a game with permission may take a while to show up
+#define BOOT_QUIET       (20 * SEC)  // at boot one may already be opening
 #define IDLE_SYNC        (600 * SEC)
 #define RETRY_MIN        15
 #define RETRY_MAX        300
 
-// ---- Arranque minimo: sin APT, HID ni heap de aplicacion ----
+// ---- Minimal startup: no APT, HID or application heap ----
 
-// De este monton salen la pila principal (libctru pondria 32 KB si no se le dice otra cosa),
-// la del worker y lo poco que pide la red. tests/emu_module.c comprueba que cabe.
+// This heap provides the main stack (libctru would use 32 KB unless told otherwise), the
+// worker's, and the little the network asks for. tests/emu_module.c checks that it fits.
 #define WORKER_STACK 0x6000
 u32 __stacksize__ = 0x4000;
 static u8 g_heap[0x4000 + WORKER_STACK + 0x6000] __attribute__((aligned(16)));
@@ -56,7 +56,7 @@ void __appExit(void)
     srvExit();
 }
 
-// ---- Estado compartido entre los dos hilos (g_lock) ----
+// ---- State shared by the two threads (g_lock) ----
 
 typedef enum { OP_NONE, OP_IDLE, OP_APP, OP_PRE } Op;
 typedef enum { PRE_NONE, PRE_ASKED, PRE_RUNNING, PRE_DONE } PreState;
@@ -65,19 +65,19 @@ static LightLock g_lock;
 static Handle g_wake;
 static volatile bool g_quit;
 
-static SsGameList g_games;                               // elegidos
-static bool g_paired, g_hook, g_unfinished;               // g_unfinished: hay una escritura a medias
-static struct { bool active; u32 pid; u64 tid; } g_run;  // juego abierto segun pm
-static u64 g_launchTid, g_launchUntil;                   // con permiso para abrirse, aun sin aparecer
-static u64 g_busyTid;                                    // partida que tiene abierta el worker
+static SsGameList g_games;                               // selected ones
+static bool g_paired, g_hook, g_unfinished;               // g_unfinished: a write was left halfway
+static struct { bool active; u32 pid; u64 tid; } g_run;  // open game according to pm
+static u64 g_launchTid, g_launchUntil;                   // allowed to open, not seen yet
+static u64 g_busyTid;                                    // save the worker has open
 static struct { PreState state; u64 tid, start, deadline, lastAsk; } g_pre;
 static Op g_op;
 static int g_appSessions;
 static bool g_appAsked, g_reload;
 static u32 g_rounds, g_lastResult;
 static u64 g_quietUntil;
-static u64 g_downUntil;                                  // el servidor no contestaba hace nada
-static u32 g_epoch;                                      // ver plAppEpoch
+static u64 g_downUntil;                                  // the server wasn't answering just now
+static u32 g_epoch;                                      // see plAppEpoch
 
 static bool g_eventSeen;
 static u32 g_eventId;
@@ -137,7 +137,7 @@ void gateServerAlive(void)
 u32 gateEpoch(void) { return __atomic_load_n(&g_epoch, __ATOMIC_SEQ_CST); }
 static void bumpEpoch(void) { __atomic_add_fetch(&g_epoch, 1, __ATOMIC_SEQ_CST); }
 
-// ---- SD ----
+// ---- SD card ----
 
 static FS_Archive g_sd;
 FS_Archive gateSd(void) { return g_sd; }
@@ -161,7 +161,7 @@ static u32 readFile(const char *path, char *buf, u32 cap)
     return got;
 }
 
-// Solo desde el worker; el hilo principal, mientras el worker no existe.
+// Only from the worker; from the main thread, while the worker doesn't exist.
 void logV(const char *fmt, va_list ap)
 {
     static char line[240];
@@ -210,7 +210,7 @@ static void reloadList(void)
 
 // ---- pm ----
 
-// pm:dbg se abre y se cierra cada vez: solo admite dos sesiones y Rosalina ocupa una.
+// pm:dbg is opened and closed each time: it only allows two sessions and Rosalina takes one.
 static Result pmDbg(u32 cmdId, u32 out[8])
 {
     Handle pm;
@@ -230,7 +230,7 @@ typedef enum { QUERY_RUNNING, QUERY_NONE, QUERY_BUSY } QueryResult;
 static QueryResult queryApp(FS_ProgramInfo *info, u32 *pid)
 {
     u32 out[8] = {0};
-    Result res = pmDbg(0x100, out); // extension de Luma: que aplicacion hay abierta
+    Result res = pmDbg(0x100, out); // Luma extension: which application is open
     if (out[0] == 0) return QUERY_BUSY;
     memcpy(info, out + 2, sizeof(*info));
     *pid = out[6];
@@ -274,7 +274,7 @@ static void refreshRunning(const char *why)
         bool card = info.mediaType == MEDIATYPE_GAME_CARD;
         LightLock_Lock(&g_lock);
         g_run.pid = pid;
-        // El cartucho lleva su partida dentro: no es la misma que la del juego de la SD.
+        // A cartridge carries its own save: it isn't the same as the SD game's.
         g_run.tid = card ? 0 : info.programId;
         g_run.active = true;
         bumpEpoch();
@@ -297,16 +297,16 @@ static void doSync(Op op, u64 only)
     g_op = op;
     if (op == OP_APP) g_appAsked = false;
     LightLock_Unlock(&g_lock);
-    // La app puede ir despues de otro gestor de partidas dentro del mismo hbmenu, sin que
-    // se haya abierto ninguna aplicacion: ahi no vale lo que se sabia, ni antes ni despues.
+    // The app may come after another save manager within the same hbmenu, without any
+    // application having been opened: what was known is not valid there, before or after.
     if (op == OP_APP) bumpEpoch();
     SsResult r = ssSync(only, &pending);
     if (op == OP_APP) bumpEpoch();
     static SsResult lastLogged = SS_OK;
     if (r != lastLogged) logLine("sincronizar: %s", ssResultText(r));
     lastLogged = r;
-    newsPost(op != OP_APP); // en la app ya lo esta viendo
-    reloadList(); // la lista puede venir cambiada del servidor
+    newsPost(op != OP_APP); // they are already seeing it in the app
+    reloadList(); // the list may come changed from the server
     LightLock_Lock(&g_lock);
     g_op = OP_NONE;
     g_lastResult = r;
@@ -325,7 +325,7 @@ static void worker(void *arg)
 {
     (void)arg;
     s64 val = 0;
-    srvSetBlockingPolicy(true); // es por hilo: si pm:dbg esta lleno, reintentar luego
+    srvSetBlockingPolicy(true); // it is per thread: if pm:dbg is full, retry later
     svcGetSystemInfo(&val, 0x10000, 0);
     bool hook = false;
     for (int i = 0; i < 5 && !hook; i++) { if (i) svcSleepThread(200 * 1000 * 1000LL); hook = hookPresent(); }
@@ -342,7 +342,7 @@ static void worker(void *arg)
         s64 wait = 500 * 1000 * 1000LL;
         if (!g_pmRetry) {
             u64 left = g_nextSync > t ? g_nextSync - t : 0;
-            if (g_run.active) left = 5 * SEC; // red de seguridad por si un cierre no avisa
+            if (g_run.active) left = 5 * SEC; // safety net in case an exit isn't notified
             wait = (s64)(left / (SEC / 1000)) * 1000 * 1000;
             if (wait < 10 * 1000 * 1000LL) wait = 10 * 1000 * 1000LL;
         }
@@ -357,7 +357,7 @@ static void worker(void *arg)
         u32 id = g_eventId;
         u64 preTid = g_pre.tid;
         if (pre) g_pre.state = PRE_RUNNING;
-        g_reload = g_eventSeen = false; // g_appAsked lo quita doSync, para que la app no vea un hueco
+        g_reload = g_eventSeen = false; // doSync clears g_appAsked, so that the app doesn't see a gap
         LightLock_Unlock(&g_lock);
 
         if (event || g_run.active || g_pmRetry) {
@@ -373,15 +373,15 @@ static void worker(void *arg)
         }
         if (reload) { reloadList(); if (!app) { g_backoff = 0; syncSoon(3); } }
         if (app) doSync(OP_APP, 0);
-        // Con un juego abierto no se empieza nada: la wifi es suya.
+        // With a game open nothing gets started: the Wi-Fi is all its own.
         else if (!pre && !g_run.active && now() >= g_nextSync) doSync(OP_IDLE, 0);
     }
     logLine("---- detenido");
 }
 
-// ---- Puerto ----
+// ---- Port ----
 
-// Devuelve 1 si el juego tiene que esperar. pm repregunta cada 100 ms.
+// Returns 1 if the game has to wait. pm asks again every 100 ms.
 static u32 prelaunch(u64 tid)
 {
     u32 wait = 0;
@@ -397,7 +397,7 @@ static u32 prelaunch(u64 tid)
         if (sync) svcSignalEvent(g_wake);
     }
     g_pre.lastAsk = t;
-    if (g_busyTid == tid) wait = 1; // se esta leyendo o escribiendo: esperar siempre
+    if (g_busyTid == tid) wait = 1; // it is being read or written: always wait
     else if (g_pre.state != PRE_DONE && t < g_pre.deadline) wait = 1;
     if (!wait) {
         g_pre.state = PRE_NONE;
@@ -461,7 +461,7 @@ static void serve(Handle sem, Handle port)
         if (!reply) getThreadCommandBuffer()[0] = 0xFFFF0000;
         Result res = svcReplyAndReceive(&i, h, n, reply);
         if (R_FAILED(res)) {
-            if ((u32)res != 0xC920181A) return; // sesion cerrada por el otro lado
+            if ((u32)res != 0xC920181A) return; // session closed by the other side
             if (i < 0) for (i = 2; i < n && h[i] != reply; i++);
             reply = 0;
             if (i < 2 || i >= n) return;
@@ -503,7 +503,7 @@ int main(void)
     g_quietUntil = now() + BOOT_QUIET;
     if (R_FAILED(svcCreateEvent(&g_wake, RESET_ONESHOT)) || R_FAILED(srvEnableNotification(&sem))) return 0;
 
-    // Al encender puede que la SD aun no este montada.
+    // At boot the SD card may not be mounted yet.
     Result res = -1;
     for (int i = 0; i < 20 && R_FAILED(res); i++) {
         if (i > 0) svcSleepThread(500 * 1000 * 1000LL);
@@ -517,19 +517,19 @@ int main(void)
 
     if (R_FAILED(svcCreatePort(&port, &client, SS_PORT, MAX_SESSIONS))) goto end;
     svcCloseHandle(client);
-    // sm admite 17 suscripciones por proceso: justo estas.
+    // sm allows 17 subscriptions per process: exactly these.
     srvSubscribe(NOTIF_APP_START);
     for (u32 i = 0; i < 16; i++) srvSubscribe(NOTIF_APP_END + i);
 
-    // Menos prioridad que este hilo (50), para que los avisos vayan siempre primero.
+    // Lower priority than this thread (50), so that notifications always come first.
     Thread th = threadCreate(worker, NULL, WORKER_STACK, 0x3A, -2, false);
     if (!th) logLine("---- sin memoria para trabajar: el modulo se cierra");
     else {
         serve(sem, port);
         g_quit = true;
         svcSignalEvent(g_wake);
-        // Si esta con una partida se le deja acabar. Si solo esta con la red (buscar un
-        // nombre no se puede cancelar), no se retrasa el apagado por eso.
+        // If it is busy with a save, let it finish. If it is only using the network (looking up
+        // a name can't be cancelled), the shutdown isn't delayed for that.
         for (int i = 0; i < 100 && R_FAILED(threadJoin(th, 100 * 1000 * 1000LL)); i++) {
             LightLock_Lock(&g_lock);
             bool busy = g_busyTid != 0;

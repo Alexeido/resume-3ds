@@ -1,5 +1,5 @@
-// Frontend libretro minimo sin pantalla: fe core.so contenido dir_guardado script...
-//   w:N frames | until:fichero:N | k:BOTON | t:x:y | shot:fichero.ppm
+// Minimal libretro frontend without a screen: fe core.so content save_dir script...
+//   w:N frames | until:file:N | k:BUTTON | t:x:y | shot:file.ppm
 #include <dlfcn.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -35,11 +35,11 @@ int main(int c,char**v){ void*h=dlopen(v[1],RTLD_NOW); if(!h){puts(dlerror());re
 #define F(n) __typeof__(n)*p_##n=dlsym(h,#n)
  F(retro_set_environment);F(retro_set_video_refresh);F(retro_set_audio_sample);F(retro_set_audio_sample_batch);F(retro_set_input_poll);F(retro_set_input_state);F(retro_init);F(retro_load_game);F(retro_run);
  p_retro_set_environment(env);p_retro_set_video_refresh(video);p_retro_set_audio_sample(aud);p_retro_set_audio_sample_batch(audb);p_retro_set_input_poll(poll_);p_retro_set_input_state(inp);p_retro_init();
- struct retro_game_info g={.path=v[2]}; if(!p_retro_load_game(&g)){puts("no carga");return 1;}
+ struct retro_game_info g={.path=v[2]}; if(!p_retro_load_game(&g)){puts("load failed");return 1;}
  static const char*names[]={"B","Y","SELECT","START","UP","DOWN","LEFT","RIGHT","A","X","L","R"};
  for(int i=4;i<c;i++){ char*s=v[i];
   if(!strncmp(s,"w:",2))for(int n=atoi(s+2);n--;)p_retro_run();
-  else if(!strncmp(s,"until:",6)){char f[512];int n=600;sscanf(s+6,"%511[^:]:%d",f,&n);while(n--){p_retro_run(); FILE*o=fopen(f,"r"); if(o){char b[4096];size_t k=fread(b,1,4095,o);b[k]=0;fclose(o);if(strstr(b,"FIN "))break;}} if(n<0){puts("TIEMPO");_exit(2);}}
+  else if(!strncmp(s,"until:",6)){char f[512];int n=600;sscanf(s+6,"%511[^:]:%d",f,&n);while(n--){p_retro_run(); FILE*o=fopen(f,"r"); if(o){char b[4096];size_t k=fread(b,1,4095,o);b[k]=0;fclose(o);if(strstr(b,"END "))break;}} if(n<0){puts("TIMEOUT");_exit(2);}}
   else if(!strncmp(s,"k:",2)){for(unsigned k=0;k<12;k++)if(!strcmp(names[k],s+2))key=k; for(int n=5;n--;)p_retro_run(); key=99; for(int n=8;n--;)p_retro_run();}
   else if(!strncmp(s,"shot:",5)){FILE*o=fopen(s+5,"wb");fprintf(o,"P6 %u %u 255\n",W,H);fwrite(img,3,W*H,o);fclose(o);} }
  fflush(stdout); _exit(0);}

@@ -1,6 +1,6 @@
-// Autoridades que firman los certificados de github.com. Generado con "brssl ta" (BearSSL):
-// ISRG Root YE, YR, X2 y X1 (Let's Encrypt, la que usa ahora), USERTrust ECC y RSA, Sectigo
-// Public Server Authentication E46 y R46 (las de antes), y DigiCert Global Root G2 y G3.
+// Authorities that sign github.com's certificates. Generated with "brssl ta" (BearSSL):
+// ISRG Root YE, YR, X2 and X1 (Let's Encrypt, the one in use now), USERTrust ECC and RSA, Sectigo
+// Public Server Authentication E46 and R46 (the previous ones), and DigiCert Global Root G2 and G3.
 #pragma once
 #include "bearssl.h"
 

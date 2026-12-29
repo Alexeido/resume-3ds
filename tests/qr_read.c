@@ -1,4 +1,4 @@
-// Lee por la entrada imagenes de 400x240 en gris y dice que codigo QR ve quirc, el lector de la app.
+// Reads 400x240 greyscale images from stdin and prints the QR code seen by quirc, the app's reader.
 #include <quirc.h>
 #include <stdio.h>
 #include <string.h>

@@ -35,7 +35,7 @@ const TzCity tzCities[] = {
 };
 const int tzCount = sizeof(tzCities) / sizeof(*tzCities);
 
-// El cambio es el primer domingo desde ese dia, a esa hora de invierno (o UTC, en Europa).
+// The change is the first Sunday from that day on, at that winter time (or UTC, in Europe).
 static const struct { uint8_t m1, d1; int8_t h1; uint8_t m2, d2; int8_t h2; } s_rules[] = {
     [EU] = {3, 25, 1, 10, 25, 1}, [US] = {3, 8, 2, 11, 1, 1}, [CHILE] = {9, 2, 0, 4, 2, -1}, [AUSTRALIA] = {10, 1, 2, 4, 1, 2},
 };
@@ -51,7 +51,7 @@ int64_t tzDays(int y, int m, int d)
 static int64_t change(int y, int m, int d, int h)
 {
     int64_t n = tzDays(y, m, d);
-    n += (10 - n % 7) % 7; // el 1-1-1970 fue jueves
+    n += (10 - n % 7) % 7; // 1970-01-01 was a Thursday
     return n * 86400 + h * 3600;
 }
 

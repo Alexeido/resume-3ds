@@ -10,7 +10,7 @@
 #include "pack.h"
 #include "sha256.h"
 
-#define KEEP_VERSIONS 30 // como el servidor; ademas de las fijadas
+#define KEEP_VERSIONS 30 // same as the server; plus the pinned ones
 
 const char *g_ghApi = "api.github.com", *g_ghWeb = "github.com";
 uint16_t g_ghPort = 443;
@@ -22,11 +22,11 @@ char g_ghAccess[720], g_ghRefresh[720], g_ghClient[64];
 uint32_t g_ghDate;
 
 static const SsConfig *s_cfg;
-static char s_repo[141];  // de quien es el indice que hay en memoria...
-static char s_head[41];   // ...y de que commit; vacio: no vale
-static uint32_t s_seq;    // el numero mas alto que se ha visto en la cabecera del indice
-static bool s_unsaved;    // el permiso nuevo no se pudo guardar en la SD
-static bool s_onWeb;      // con cual de los dos esta abierta la conexion
+static char s_repo[141];  // who owns the index held in memory...
+static char s_head[41];   // ...and from which commit; empty: not valid
+static uint32_t s_seq;    // the highest number seen in the index header
+static bool s_unsaved;    // the new token could not be saved to the SD card
+static bool s_onWeb;      // which of the two the connection is open to
 
 void ghForget(void) { s_head[0] = '\0'; }
 
@@ -97,11 +97,11 @@ bool ghCollect(void *text, const void *data, uint32_t len)
     return true;
 }
 
-// ---- Permiso ----
+// ---- Token ----
 //
-// Dura 8 horas y se renueva con otro que solo sirve una vez. No se mira el reloj: se renueva
-// cuando GitHub dice que ya no vale. La app y el modulo pueden querer hacerlo a la vez, y
-// entonces solo le sale a uno: el otro espera a verlo en la SD.
+// It lasts 8 hours and is renewed with another one that works only once. The clock is not used:
+// it is renewed when GitHub says it is no longer valid. The app and the module may want to do it
+// at the same time, and then only one succeeds: the other waits to see it on the SD card.
 
 static bool tokenOk(const char *s) { return *s && strspn(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.") == strlen(s); }
 
@@ -154,7 +154,7 @@ static SsResult renew(void)
     static GhJson j;
     int status;
     strcpy(old, g_ghAccess);
-    if (!s_unsaved && loadTokens() && strcmp(old, g_ghAccess) != 0) return SS_OK; // ya lo ha hecho el otro
+    if (!s_unsaved && loadTokens() && strcmp(old, g_ghAccess) != 0) return SS_OK; // the other one already did it
     if (strcmp(g_ghRefresh, "-") == 0 || !g_ghRefresh[0]) return SS_ERR_AUTH;
     memset(got, 0, sizeof(got));
     memset(&j, 0, sizeof(j));
@@ -180,7 +180,7 @@ static SsResult renew(void)
     return SS_ERR_AUTH;
 }
 
-// ---- Peticiones ----
+// ---- Requests ----
 
 static uint32_t parseDate(const char *s) // "Tue, 29 Dec 2026 12:19:11 GMT"
 {
@@ -191,7 +191,7 @@ static uint32_t parseDate(const char *s) // "Tue, 29 Dec 2026 12:19:11 GMT"
     const char *k = strstr(mon, m);
     int d = atoi(s + 5), y = atoi(s + 12), mo = k ? (int)(k - mon) / 3 + 1 : 0;
     if (!mo || y < 2020) return 0;
-    if (mo <= 2) { y--; mo += 12; } // dias desde 1970, con el anio empezando en marzo
+    if (mo <= 2) { y--; mo += 12; } // days since 1970, with the year starting in March
     long days = 365L * y + y / 4 - y / 100 + y / 400 + (153 * (mo - 3) + 2) / 5 + d - 719469;
     return (uint32_t)days * 86400u + (uint32_t)(atoi(s + 17) * 3600 + atoi(s + 20) * 60 + atoi(s + 23));
 }
@@ -240,12 +240,12 @@ SsResult ghCall(const GhCall *c, int *status)
     for (int tries = 0; tries < 2; tries++) {
         bool reused = netIsOpen(), answered = false;
         *status = 0;
-        if (c->once) netClose(); // que no sea una que quiza ya este cerrada
+        if (c->once) netClose(); // make sure it isn't one that may already be closed
         r = attempt(c, status, &answered);
         g_netHold = false;
         if (r != SS_OK) netClose();
-        // Una conexion quieta puede estar ya cerrada. Repetir un commit no es peligroso: el
-        // segundo no se acepta si el primero llego.
+        // An idle connection may already be closed. Repeating a commit is not dangerous: the
+        // second one is rejected if the first one arrived.
         if (r == SS_ERR_NET && reused && !answered && !c->once) {
             r = attempt(c, status, &answered);
             if (r != SS_OK) netClose();
@@ -259,11 +259,11 @@ SsResult ghCall(const GhCall *c, int *status)
 
 SsResult ghFailed(int status)
 {
-    // 404: el repositorio ya no existe o se le ha quitado el permiso. 409: esta vacio.
+    // 404: the repository is gone or access was removed. 409: it is empty.
     if (status == 401 || status == 404 || status == 409 || status == 422) return SS_ERR_AUTH;
     if (status >= 500) return SS_ERR_NET;
-    if (status >= 300 && status < 400) return SS_ERR_AUTH; // le han cambiado el nombre
-    return SS_ERR_SERVER; // 403 o 429: demasiadas peticiones, o cuenta bloqueada
+    if (status >= 300 && status < 400) return SS_ERR_AUTH; // it has been renamed
+    return SS_ERR_SERVER; // 403 or 429: too many requests, or blocked account
 }
 
 SsResult ghGet(const char *path, SsSink sink, void *ctx, uint32_t max, int *status)
@@ -274,7 +274,7 @@ SsResult ghGet(const char *path, SsSink sink, void *ctx, uint32_t max, int *stat
     return ghCall(&c, status);
 }
 
-// ---- Texto del indice ----
+// ---- Index text ----
 
 void ghWord(const char *s, char *out, size_t cap)
 {
@@ -332,7 +332,7 @@ const char *ghNext(const GhText *t, const char *line)
 
 static const char *lineEnd(const char *p) { const char *nl = strchr(p, '\n'); return nl ? nl : p + strlen(p); }
 
-// Cambia la linea que empieza por `key`, o la anade al final (al principio si `front`).
+// Changes the line starting with `key`, or adds it at the end (at the start if `front`).
 static bool setLine(GhText *t, const char *key, const char *line, bool front)
 {
     uint32_t k = (uint32_t)strlen(key), n = (uint32_t)strlen(line), at = front ? 0 : t->len, old = 0;
@@ -435,7 +435,7 @@ bool ghPutVersion(const GhVersion *v)
     return n > 0 && n < (int)sizeof(line) && setLine(&g_ghHist, key, line, true);
 }
 
-// ---- Leer ----
+// ---- Reading ----
 
 SsResult ghLoad(bool fresh)
 {
@@ -450,15 +450,15 @@ SsResult ghLoad(bool fresh)
     if (status != 200) return ghFailed(status);
     if (t.len != 40 || strspn(sha, "0123456789abcdef") != 40) return SS_ERR_PROTO;
     plServerAlive();
-    if (strcmp(sha, s_head) == 0) return SS_OK; // nadie ha tocado nada
+    if (strcmp(sha, s_head) == 0) return SS_OK; // nobody has touched anything
     strcpy(s_head, sha);
     g_ghIndex.len = 0;
     r = ghGet("index.txt", ghCollect, &g_ghIndex, g_ghIndex.cap, &status);
     if (r == SS_OK && status != 200) r = ghFailed(status);
     else if (r == SS_OK && (strncmp(g_ghIndex.text, "SaveSync 1 ", 11) != 0 || g_ghIndex.len < 30)) r = SS_ERR_PROTO;
     if (r == SS_OK) {
-        // Recien guardado, GitHub podria contestar aun con lo de antes: eso no es que la nube
-        // haya retrocedido. Se deja para la proxima vuelta.
+        // Right after saving, GitHub might still answer with the previous state: that doesn't mean
+        // the cloud went backwards. Leave it for the next pass.
         uint32_t seq = (uint32_t)strtoul(g_ghIndex.text + 28, NULL, 10);
         if (seq < s_seq) r = SS_ERR_NET; else s_seq = seq;
     }
@@ -480,7 +480,7 @@ SsResult ghLoadHistory(uint64_t tid, uint32_t version)
     return r != SS_OK || status == 200 || status == 404 ? r : ghFailed(status);
 }
 
-// ---- Guardar: un commit ----
+// ---- Saving: one commit ----
 
 GhChange *ghChange(GhPlan *p, const char *fmt, ...)
 {
@@ -494,7 +494,7 @@ GhChange *ghChange(GhPlan *p, const char *fmt, ...)
     return c;
 }
 
-// index.txt empieza por "SaveSync 1 <cuenta> <cuantas veces se ha guardado>".
+// index.txt starts with "SaveSync 1 <account> <how many times it has been saved>".
 bool ghChangeIndex(GhPlan *p)
 {
     char key[32], line[48];
@@ -507,7 +507,7 @@ bool ghChangeIndex(GhPlan *p)
     return true;
 }
 
-// El mensaje se recorre dos veces: una para saber cuanto ocupa y otra para mandarlo.
+// The message is walked twice: once to know its size and once to send it.
 typedef struct { const GhPlan *p; bool measure; uint32_t len; SsResult r; } Out;
 
 static void put(Out *o, const void *d, uint32_t n)
@@ -517,7 +517,7 @@ static void put(Out *o, const void *d, uint32_t n)
 }
 static void puts0(Out *o, const char *s) { put(o, s, (uint32_t)strlen(s)); }
 
-static void putText(Out *o, const char *s) // cadena JSON, con sus comillas
+static void putText(Out *o, const char *s) // JSON string, quotes included
 {
     char b[8];
     puts0(o, "\"");
@@ -641,8 +641,8 @@ SsResult ghEdit(void (*plan)(void *ctx, GhPlan *p), void *ctx, int *status)
         if (!p.count) return SS_OK;
         r = commit(&p, &stale);
         if (r == SS_OK && !stale) { s_seq = (uint32_t)strtoul(g_ghIndex.text + 28, NULL, 10); return SS_OK; }
-        ghForget(); // lo de memoria lleva cambios que no estan guardados
-        // Si se corta sin respuesta puede haberse guardado: se vuelve a leer y `plan` lo vera.
+        ghForget(); // the one in memory has changes that are not saved
+        // If it is cut off without a response it may have been saved: read again and `plan` will see it.
         if (r != SS_OK && (r != SS_ERR_NET || lost++)) return r;
     }
     return SS_ERR_NET;
@@ -722,8 +722,8 @@ bool ghAddVersion(GhPlan *p, GhGame *g, const GhVersion *v)
     strcpy(g->devName, v->devName);
     strcpy(g->design, v->design);
     if (!ghPut(g) || !ghPutVersion(v)) return false;
-    // Fuera las mas viejas sin fijar. Una version recuperada usa el paquete de otra: solo se
-    // borra cuando no queda ninguna que lo use.
+    // Drop the oldest unpinned ones. A restored version uses another one's package: it is only
+    // deleted when no version uses it any more.
     for (const char *l = NULL; (l = ghNext(&g_ghHist, l));) {
         if (!ghVersionParse(l, &o) || o.pinned || ++loose <= KEEP_VERSIONS || p->count + 4 > GH_CHANGES) continue;
         const char *next = ghNext(&g_ghHist, l);
@@ -733,7 +733,7 @@ bool ghAddVersion(GhPlan *p, GhGame *g, const GhVersion *v)
         bool used = false;
         for (const char *k = NULL; (k = ghNext(&g_ghHist, k));) used |= ghVersionParse(k, &u) && u.file == o.file;
         if (!used) ghChange(p, "saves/%s/%05lu.sspk", t, (unsigned long)o.file)->del = true;
-        l = NULL; // las lineas se han movido: otra vez desde el principio
+        l = NULL; // the lines have moved: start again from the beginning
         loose = 0;
     }
     if (!ghChangeIndex(p)) return false;
@@ -754,7 +754,7 @@ static void planSave(void *ctx, GhPlan *p)
     GhDevice me;
     char t[17];
     ghFind(s->tid, &g);
-    // Se corto la vez anterior, pero habia llegado.
+    // It was cut off last time, but it had arrived.
     if (p->tries && g.version == s->parent + 1 && strcmp(g.digest, s->digest) == 0 && strcmp(g.dev, s_cfg->device) == 0) return;
     if (g.version != s->parent) { p->status = 409; return; }
     p->result = ghLoadHistory(s->tid, g.version);
@@ -820,15 +820,15 @@ static SsResult getSave(const SsReq *q, uint64_t tid, uint32_t version, int *sta
     return ghGet(path, q->sink, q->ctx, q->maxReply, status);
 }
 
-// ---- Entrada ----
+// ---- Entry point ----
 
 SsResult ghHello(const SsConfig *cfg)
 {
     if (!loadTokens()) return SS_ERR_AUTH;
     ghUse(cfg);
     SsResult r = ghLoad(true);
-    // Otro indice en el mismo sitio (borraron el repositorio y lo hicieron de nuevo): sus
-    // versiones no son las que conoce esta consola.
+    // A different index in the same place (the repository was deleted and created again): its
+    // versions are not the ones this console knows.
     if (r == SS_OK && strncmp(g_ghIndex.text + 11, cfg->acct, 16) != 0) r = SS_ERR_AUTH;
     return r;
 }

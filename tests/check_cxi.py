@@ -1,9 +1,9 @@
-"""Comprueba las cabeceras de los modulos antes de empaquetarlos."""
+"""Checks the module headers before packaging them."""
 import struct, sys
 
 
 def unlz(b):
-    """El codigo comprimido de un ExeFS (LZSS al reves)."""
+    """The compressed code of an ExeFS (backwards LZSS)."""
     a, extra = struct.unpack("<II", b[-8:])
     out, i, stop = bytearray(b) + bytearray(extra), len(b) - (a >> 24), len(b) - (a & 0xFFFFFF)
     o = len(out)
@@ -27,7 +27,7 @@ def unlz(b):
 
 
 def layout(cxi, elf, padded):
-    """Que cada segmento este donde lo va a buscar quien carga el modulo."""
+    """Each segment must be where the module's loader is going to look for it."""
     at = struct.unpack_from("<I", cxi, 0x1A0)[0] * 0x200
     off, size = struct.unpack_from("<II", cxi, at + 8)
     code = cxi[at + 0x200 + off:][:size]
@@ -45,8 +45,8 @@ def layout(cxi, elf, padded):
     return True
 
 
-# Lo que FS pide para cada cosa: basta un bit de cada mascara (3dbrew, Filesystem services).
-# El emulador no lo comprueba, asi que solo se nota en una consola.
+# What FS requires for each thing: one bit of each mask is enough (3dbrew, Filesystem services).
+# The emulator doesn't check it, so it only shows on a console.
 SD, SAVES, SECURE, TITLES, ROOT = 0x8E, 0x6, 0x121004, 0x1005, 0x100D
 ACCESS = {"savesync.cxi": (SD, SAVES, SECURE, TITLES, ROOT), "clock.cxi": (SD,)}
 
@@ -71,12 +71,12 @@ for name, (tid, product, title) in EXPECT.items():
         "core version": struct.unpack_from("<I", e, 0x208)[0] == 2,
         "priority": 24 <= prio <= 63,
         "memtype BASE": memtype == [3],
-        "permisos de FS": all(struct.unpack_from("<I", e, 0x248)[0] & m for m in ACCESS.get(name, ())),
+        "FS access": all(struct.unpack_from("<I", e, 0x248)[0] & m for m in ACCESS.get(name, ())),
     }
     module = not name.startswith("pm-")
     elf = f"{sys.argv[1]}/../{name[:-4]}.elf" if module else f"{sys.argv[1]}/../luma-{name[3:-4]}/sysmodules/pm/pm.elf"
     checks["layout"] = layout(d, open(elf, "rb").read(), module)
     bad = [k for k, ok in checks.items() if not ok]
     if bad:
-        sys.exit(f"{name}: MAL {bad} (prioridad {prio})")
-    print(f"{name}: OK (prioridad {prio}, {len(d)} bytes)")
+        sys.exit(f"{name}: BAD {bad} (priority {prio})")
+    print(f"{name}: OK (priority {prio}, {len(d)} bytes)")

@@ -1,4 +1,4 @@
-"""Lo que hay entre la consola y el servidor: un tunel con TLS, o alguien que altera los datos."""
+"""What sits between the console and the server: a TLS tunnel, or someone altering the data."""
 import re, socket, ssl, subprocess, threading
 
 
@@ -12,7 +12,7 @@ def make_cert(folder, kind):
 
 
 def read_http(c):
-    """Una peticion o respuesta entera: cabeceras y cuerpo."""
+    """A whole request or response: headers and body."""
     data = b""
     while b"\r\n\r\n" not in data:
         d = c.recv(65536)
@@ -27,8 +27,8 @@ def read_http(c):
 
 
 class Proxy:
-    """Lo que hay entre la consola y el servidor: un tunel, o alguien con malas intenciones.
-    change(ruta, cabeceras, cuerpo) devuelve los bytes que ve la consola, o None para cortar."""
+    """What sits between the console and the server: a tunnel, or someone with bad intentions.
+    change(path, headers, body) returns the bytes the console sees, or None to cut it off."""
 
     def __init__(self, target, change=None, cert=None, one_shot=False):
         self.target, self.change, self.one_shot, self.connections = target, change, one_shot, 0

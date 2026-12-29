@@ -1,4 +1,4 @@
-// Lo justo de libctru para probar common/savetime_3ds.c en el PC.
+// Just enough libctru to test common/savetime_3ds.c on the PC.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>

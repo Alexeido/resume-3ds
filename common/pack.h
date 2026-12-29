@@ -1,24 +1,24 @@
-// Una partida entera en un solo fichero.
-//   cabecera (32): "SSPK", u32 version=1, u64 title id, u32 tiene_valor_seguro,
-//                  u16 carpetas y u16 ficheros con que se creo (bit 15: datos duplicados; 0: no se sabe), u64 valor
-//   entradas:      u8 tipo (1 fichero, 2 carpeta, 0 fin), u8 0, u16 bytes de ruta, u32 tamano, ruta UTF-16, datos
-// La huella es el XOR del SHA-256 de cada entrada: no depende del orden de los ficheros.
+// A whole save in a single file.
+//   header (32): "SSPK", u32 version=1, u64 title id, u32 has_secure_value,
+//                  u16 folders and u16 files it was created with (bit 15: duplicated data; 0: unknown), u64 value
+//   entries:       u8 type (1 file, 2 folder, 0 end), u8 0, u16 path bytes, u32 size, UTF-16 path, data
+// The fingerprint is the XOR of each entry's SHA-256: it doesn't depend on the file order.
 #pragma once
 #include "plat.h"
 
 typedef struct {
-    uint8_t digest[32]; // contenido
-    uint8_t sha[32];    // fichero completo (solo si se escribe)
+    uint8_t digest[32]; // contents
+    uint8_t sha[32];    // whole file (only when written)
     uint32_t size;
     uint32_t files, dirs;
     PlFormat format;
 } PackInfo;
 
-// `out` NULL: solo calcula la huella. PL_ERR ante cualquier duda: nunca un paquete a medias.
+// `out` NULL: only computes the fingerprint. PL_ERR if in any doubt: never a partial package.
 PlStatus packCreate(uint64_t tid, const char *out, PackInfo *info);
-// Comprueba entero el paquete de la SD antes de fiarse de el.
+// Checks the whole package on the SD card before trusting it.
 bool packCheck(uint64_t tid, const char *path, PackInfo *info);
-// Sustituye la partida. *touched dice si pudo quedar algo cambiado.
+// Replaces the save. *touched tells whether anything may have been changed.
 PlStatus packApply(uint64_t tid, const char *path, bool *touched);
 
-extern uint8_t g_io[16384]; // bufer unico de E/S; el motor usa un solo hilo
+extern uint8_t g_io[16384]; // single I/O buffer; the engine uses only one thread

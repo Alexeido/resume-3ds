@@ -20,7 +20,7 @@ Option:
 AccessControlInfo:
   IdealProcessor                : 1
   AffinityMask                  : 2
-  # makerom suma 32: prioridad real 50 (maximo 63, menor numero = mas prioridad)
+  # makerom adds 32: real priority 50 (maximum 63, lower number = higher priority)
   Priority                      : 18
   DisableDebug                  : false
   EnableForceDebug              : false
@@ -34,7 +34,7 @@ AccessControlInfo:
   ResourceLimitCategory         : Other
   CoreVersion                   : 2
   DescVersion                   : 2
-  # BASE no encoge con los juegos de memoria ampliada de Old 3DS (SYSTEM si)
+  # BASE doesn't shrink with Old 3DS extended-memory games (SYSTEM does)
   MemoryType                    : Base
   HandleTableSize               : 0x40
   SystemCallAccess:
@@ -88,7 +88,7 @@ AccessControlInfo:
     - ptm:sysm
   FileSystemAccess:
     - CategorySystemApplication
-    # Sin este no deja abrir la partida de otro titulo ni leer su valor seguro (0xD9004676).
+    # Without this one, another title's save can't be opened nor its secure value read (0xD9004676).
     - CategoryFileSystemTool
     - DirectSdmc
 
@@ -96,7 +96,7 @@ SystemControlInfo:
   SaveDataSize: 0KB
   RemasterVersion: 0
   StackSize: 0x2000
-  # pm los carga antes que a nosotros si aun no estaban
+  # pm loads them before us if they weren't there yet
   Dependency:
     ac: 0x0004013000002402
     socket: 0x0004013000002e02

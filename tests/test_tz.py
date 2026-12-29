@@ -1,4 +1,4 @@
-"""Compara common/tz.c con la base de datos de zonas horarias, hora a hora en los cambios."""
+"""Compares common/tz.c with the time zone database, hour by hour around the changes."""
 import re, subprocess, sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -13,7 +13,7 @@ for z in zones:
     ts = set(range(start, end, 86400 * 5 + 3600))
     prev = off(start)
     for t in range(start, end, 86400):
-        if off(t) != prev:  # el dia del cambio, cada media hora y sus bordes
+        if off(t) != prev:  # on the day of the change, every half hour and its edges
             for h in range(t - 86400, t + 1, 1800):
                 ts |= {h - 1, h}
         prev = off(t)
@@ -22,4 +22,4 @@ for z in zones:
 got = list(map(int, subprocess.run([sys.argv[1], "tz"], input="\n".join(ask), capture_output=True, text=True, check=True).stdout.split()))
 bad = [(a, g, w) for a, g, w in zip(ask, got, want) if g != w]
 assert len(got) == len(want) and not bad, (len(bad), bad[:5])
-print(f"tz: OK ({len(zones)} ciudades, {len(ask)} instantes)")
+print(f"tz: OK ({len(zones)} cities, {len(ask)} instants)")

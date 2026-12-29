@@ -1,18 +1,18 @@
-// Una conexion TCP, con o sin TLS, con plazo y cancelacion. Solo hay una a la vez.
+// One TCP connection, with or without TLS, with a deadline and cancellation. Only one at a time.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
 #include "proto.h"
 
-const char *netFailed(void); // en que paso fallo la ultima conexion, para el registro
-// NET_TLS cifra pero no mira quien contesta: para nuestro servidor, que ya firma lo que dice.
-// NET_TLS_CHECK comprueba ademas el certificado (roots.h) y que sea el de `host`.
+const char *netFailed(void); // at which step the last connection failed, for the log
+// NET_TLS encrypts but doesn't check who answers: for our server, which already signs what it says.
+// NET_TLS_CHECK also checks the certificate (roots.h) and that it belongs to `host`.
 typedef enum { NET_PLAIN, NET_TLS, NET_TLS_CHECK } NetKind;
 SsResult netOpen(const char *host, uint16_t port, NetKind kind);
-extern bool g_netHold;    // lo que se pregunta no se puede volver a preguntar: no cortar a medias
-bool netClockWrong(void); // el certificado no vale por la fecha: la consola no esta en hora
+extern bool g_netHold;    // what is being asked can't be asked again: don't cut it off halfway
+bool netClockWrong(void); // the certificate is not valid because of the date: the console's clock is wrong
 void netClose(void);
 bool netIsOpen(void);
 SsResult netSend(const void *data, uint32_t len);
-SsResult netFlush(void);                                 // antes de esperar respuesta
-SsResult netRecv(void *buf, uint32_t cap, uint32_t *got); // got = 0: el otro lado cerro
+SsResult netFlush(void);                                 // before waiting for a response
+SsResult netRecv(void *buf, uint32_t cap, uint32_t *got); // got = 0: the other side closed

@@ -24,10 +24,10 @@ AccessControlInfo:
   DescVersion             : 2
   ReleaseKernelMajor      : "02"
   ReleaseKernelMinor      : "46"
-  # Abrir partidas de otros juegos (solo para saber si existen) y la SD
+  # Open other games' saves (only to know whether they exist) and the SD card
   FileSystemAccess:
     - CategorySystemApplication
-    # Sin este no deja abrir la partida de otro titulo ni leer su valor seguro (0xD9004676).
+    # Without this one, another title's save can't be opened nor its secure value read (0xD9004676).
     - CategoryFileSystemTool
     - DirectSdmc
     - DirectSdmcWrite
@@ -105,7 +105,7 @@ AccessControlInfo:
     OutputDebugString: 61
     GetProcessList: 101
   InterruptNumbers:
-  # La pantalla, solo lectura: abrir el teclado o el menu HOME copia lo que se ve
+  # The screen, read only: opening the keyboard or the HOME menu copies what is on it
   MemoryMapping:
     - 1f000000-1f5fffff:r
   ServiceAccessControl:

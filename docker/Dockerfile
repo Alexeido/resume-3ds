@@ -1,4 +1,4 @@
-# devkitARM + libctru + citro2d, mas makerom y bannertool (no vienen en devkitPro).
+# devkitARM + libctru + citro2d, plus makerom and bannertool (not included in devkitPro).
 FROM devkitpro/devkitarm:latest
 
 ARG MAKEROM_VERSION=0.18.4

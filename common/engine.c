@@ -22,7 +22,7 @@ static Remote s_remote[SS_MAX_GAMES];
 static uint32_t s_remoteCount;
 static char s_text[SS_GAMES_MAX_BYTES];
 
-// ---- Ficheros pequenos ----
+// ---- Small files ----
 
 typedef enum { RD_OK, RD_MISSING, RD_ERROR } ReadRes;
 
@@ -55,8 +55,8 @@ static bool loadState(uint64_t tid, SsGameState *g)
     ssGamePath(path, sizeof(path), SS_STATE_DIR, tid, ".txt");
     ReadRes r = readText(path, buf, sizeof(buf), &len);
     if (r == RD_ERROR) return false;
-    // Ausente o ilegible: como si nunca se hubiera sincronizado. Lo peor que pasa es
-    // que se pregunte al usuario; nunca se elige sola una partida.
+    // Missing or unreadable: as if it had never been synced. The worst that can happen is
+    // that the user gets asked; a save is never chosen on its own.
     ssStateParse(g, s_cfg.acct, buf, r == RD_OK ? len : 0);
     return true;
 }
@@ -69,10 +69,10 @@ static bool saveState(uint64_t tid, const SsGameState *g)
     return n && writeText(path, buf, (uint32_t)n);
 }
 
-// ---- Escribir una partida en la consola ----
+// ---- Writing a save to the console ----
 //
-// restore.txt = "<TID> <paquete>\n". Existe desde antes de tocar la partida hasta que
-// se ha comprobado. Si la consola se apaga en medio, ssRecover() lo repite.
+// restore.txt = "<TID> <package>\n". It exists from before the save is touched until it
+// has been verified. If the console loses power halfway, ssRecover() does it again.
 
 static bool journalWrite(uint64_t tid, const char *pack)
 {
@@ -82,7 +82,7 @@ static bool journalWrite(uint64_t tid, const char *pack)
     return n < (int)sizeof(buf) && writeText(SS_JOURNAL_FILE, buf, (uint32_t)n);
 }
 
-// Aplica y relee para comprobar que quedo exactamente lo que se queria.
+// Applies and reads back, to check that it ended up exactly as intended.
 static PlStatus applyChecked(uint64_t tid, const char *pack, const uint8_t want[32], bool *touched)
 {
     PackInfo now;
@@ -111,7 +111,7 @@ SsResult ssRecover(void)
     }
     PlStatus st = plHold(tid);
     if (st != PL_OK) return SS_CANCELLED;
-    // Por si se ha jugado entre medias con el modulo apagado: se guarda lo que haya.
+    // In case it was played in between with the module off: keep whatever is there.
     ssGamePath(cur, sizeof(cur), SS_BACKUP_DIR, tid, "-apagon.sspk");
     packCreate(tid, cur, &now);
     st = applyChecked(tid, pack, info.digest, &touched);
@@ -152,26 +152,26 @@ static PlStatus restoreHeld(uint64_t tid, SsGameState *g, const char *pack, cons
         bool t2;
         plLog("la partida nueva no entro bien; se vuelve a la anterior");
         if (!journalWrite(tid, bak)) return PL_ERR;
-        if (applyChecked(tid, bak, info.digest, &t2) != PL_OK) return PL_ERR; // queda apuntado para reintentar
+        if (applyChecked(tid, bak, info.digest, &t2) != PL_OK) return PL_ERR; // noted down for a retry
     }
     plDelete(SS_JOURNAL_FILE);
     return st;
 }
 
-// Copia la partida actual, escribe la nueva y, si algo falla, vuelve a la de antes.
-// `create`: aqui aun no hay partida; se crea primero con esas medidas.
+// Copies the current save, writes the new one and, if anything fails, goes back to the old one.
+// `create`: there is no save here yet; it is created first with those dimensions.
 static PlStatus restore(uint64_t tid, SsGameState *g, const char *pack, const uint8_t want[32], const PlFormat *create)
 {
     PlStatus st = plHold(tid);
     if (st != PL_OK) return st;
     if (create) st = plSaveCreate(tid, *create);
-    // Si se apaga justo aqui queda una partida vacia: la proxima vez se baja igual.
+    // If power is lost right here an empty save remains: next time it is downloaded all the same.
     if (st == PL_OK) st = restoreHeld(tid, g, pack, want);
     plRelease();
     return st;
 }
 
-// ---- Servidor ----
+// ---- Server ----
 
 typedef struct { PlFile f; uint32_t off; } FileSink;
 
@@ -239,7 +239,7 @@ static bool writeList(const char *path, const char *header)
     return writeText(path, s_text, (uint32_t)(h + n));
 }
 
-// Une la lista de esta consola con la de la cuenta y trae la ultima version de cada juego.
+// Merges this console's list with the account's and gets the latest version of each game.
 static SsResult syncList(void)
 {
     char header[24];
@@ -249,12 +249,12 @@ static SsResult syncList(void)
     snprintf(header, sizeof(header), "#%s\n", s_cfg.acct);
 
     if (!readList(SS_SYNCED_FILE, &s_synced, &noSynced)) return SS_ERR_IO;
-    // La lista guardada es de otra cuenta: no sirve para saber que se ha quitado.
+    // The stored list is from another account: it can't tell what has been removed.
     if (noSynced || readText(SS_SYNCED_FILE, s_text, sizeof(s_text), &len) != RD_OK ||
         len < 18 || memcmp(s_text, header, 18) != 0) { s_synced.count = 0; noSynced = true; }
     if (!readList(SS_GAMES_FILE, &s_local, &noLocal)) return SS_ERR_IO;
 
-    // Los nombres ocupan, asi que puede hacer falta mas de una tanda.
+    // Names take up space, so more than one batch may be needed.
     uint32_t add = 0, del = 0;
     while (more) {
         size_t n = 0;
@@ -265,7 +265,7 @@ static SsResult syncList(void)
             if (!k) { more = true; break; }
             n = k;
         }
-        // Si games.txt no existe es que se ha perdido, no que se haya desmarcado todo.
+        // If games.txt doesn't exist it has been lost, it doesn't mean everything was deselected.
         for (; !more && !noLocal && del < s_synced.count; del++) {
             if (ssListContains(&s_local, s_synced.ids[del])) continue;
             size_t k = addOp(n, '-', s_synced.ids[del]);
@@ -284,7 +284,7 @@ static SsResult syncList(void)
         if (!sink.end || sink.bad) return SS_ERR_PROTO;
     }
 
-    // Si el usuario ha tocado la lista mientras tanto, no se pisa: ya se hara luego.
+    // If the user changed the list in the meantime, don't overwrite it: it will be done later.
     uint32_t before = s_local.count;
     bool same = before == s_remoteCount;
     s_synced = s_local;
@@ -320,7 +320,7 @@ static SsResult upload(uint64_t tid, SsGameState *g, uint32_t parent, const char
     plClose(f);
     plDelete(tmp);
     if (r != SS_OK) return r;
-    if (status == 409) { g->status = ST_CONFLICT; return SS_OK; } // otra consola se adelanto
+    if (status == 409) { g->status = ST_CONFLICT; return SS_OK; } // another console got there first
     if (status != 200) return SS_ERR_SERVER;
     g->base = g->remote = parent + 1;
     g->device[0] = '\0';
@@ -331,7 +331,7 @@ static SsResult upload(uint64_t tid, SsGameState *g, uint32_t parent, const char
     return SS_OK;
 }
 
-// Juegos sin abrir en los que ya se ha visto que no se puede: no se baja el paquete otra vez.
+// Unopened games already known to be impossible: don't download the package again.
 static uint64_t s_cant[16];
 static uint32_t s_cantCount;
 
@@ -357,7 +357,7 @@ static SsResult download(uint64_t tid, SsGameState *g, const Remote *rem, const 
     if (r == SS_OK && (!packCheck(tid, tmp, &info) || memcmp(info.digest, rem->digest, 32) != 0)) r = SS_ERR_PROTO;
     if (r == SS_OK) {
         PlFormat f = info.format;
-        // Subida sin medidas: con holgura, que quepa lo que el juego quiera anadir.
+        // Uploaded without dimensions: leave some slack for whatever the game wants to add.
         if (!f.files) f = (PlFormat){info.dirs * 2 + 16, info.files * 2 + 32, false};
         PlStatus st = restore(tid, g, tmp, rem->digest, create ? &f : NULL);
         if (create && st == PL_NOSAVE) s_cant[s_cantCount++ % 16] = tid;
@@ -371,12 +371,12 @@ static SsResult download(uint64_t tid, SsGameState *g, const Remote *rem, const 
             plLight();
         }
     }
-    // Si restore.txt sigue ahi es que aun hace falta este paquete.
+    // If restore.txt is still there, this package is still needed.
     if (!plExists(SS_JOURNAL_FILE)) plDelete(tmp);
     return r;
 }
 
-// Lo que el usuario pidio en la app: "cloud", "local <version>" o "undo".
+// What the user asked for in the app: "cloud", "local <version>" or "undo".
 typedef enum { REQ_NONE, REQ_CLOUD, REQ_LOCAL, REQ_UNDO } Request;
 
 static Request readRequest(const char *path, uint32_t *version)
@@ -401,8 +401,8 @@ static SsResult undo(uint64_t tid, SsGameState *g)
     return st == PL_OK ? SS_OK : st == PL_BUSY ? SS_CANCELLED : SS_ERR_SAVE;
 }
 
-// Partidas ya comprobadas en esta version. Mientras no se abra ninguna aplicacion no
-// pueden cambiar, asi que no hace falta volver a leerlas enteras cada vez.
+// Saves already checked at this version. They can't change while no application is
+// opened, so there is no need to read them in full every time.
 static struct { uint64_t tid; uint32_t version; } s_clean[SS_MAX_GAMES];
 static uint32_t s_cleanCount, s_cleanEpoch;
 
@@ -416,7 +416,7 @@ static bool isClean(uint64_t tid, uint32_t version)
 
 static void markClean(uint64_t tid, uint32_t version, uint32_t epoch)
 {
-    if (epoch != plAppEpoch() || epoch != s_cleanEpoch) return; // se abrio algo mientras tanto
+    if (epoch != plAppEpoch() || epoch != s_cleanEpoch) return; // something was opened in the meantime
     uint32_t i = 0;
     while (i < s_cleanCount && s_clean[i].tid != tid) i++;
     if (i == SS_MAX_GAMES) return;
@@ -457,7 +457,7 @@ static SsResult syncGame(const Remote *rem)
     if (st == PL_NOSAVE) {
         char name[82];
         g.status = rem->version ? ST_NOSAVE : ST_NONE;
-        // El juego esta instalado pero no se ha abierto nunca: se le deja la partida puesta.
+        // The game is installed but has never been opened: leave the save in place for it.
         if (rem->version && plCanWrite() && !cantCreate(tid) && plTitleName(tid, name, sizeof(name))) {
             r = download(tid, &g, rem, tmp, true);
             if (r == SS_ERR_SAVE) g.status = ST_ERROR;
@@ -472,13 +472,13 @@ static SsResult syncGame(const Remote *rem)
 
     bool sameAsCloud = rem->version && memcmp(local.digest, rem->digest, 32) == 0;
     bool untouched = g.base && memcmp(local.digest, g.digest, 32) == 0;
-    // Una partida que se ha quedado vacia puede ser un juego que la ha borrado por un
-    // error. No se sube sola por encima de una buena.
+    // A save that has become empty may be a game that erased it because of an
+    // error. It is never uploaded over a good one on its own.
     bool emptied = local.files == 0 && rem->version;
-    // Y si nunca se ha sincronizado es que el juego solo ha preparado el sitio: aqui no hay
-    // nada que perder ni que subir, diga lo que diga la app.
+    // And if it was never synced, the game has only prepared the space: there is nothing
+    // here to lose or upload, whatever the app says.
     bool blank = local.files == 0 && !g.base;
-    // La respuesta del usuario solo vale para la version que se le enseno.
+    // The user's answer only applies to the version they were shown.
     bool answer = rem->version == seen;
 
     if (sameAsCloud) {
@@ -493,7 +493,7 @@ static SsResult syncGame(const Remote *rem)
         r = upload(tid, &g, rem->version, tmp);
     } else if (blank || (req == REQ_CLOUD && answer) || (g.base && g.base < rem->version && untouched)) {
         g.status = ST_DOWNLOAD;
-        // Sin permiso para escribir no se baja nada: se avisa en la app y ya esta.
+        // Without write permission nothing is downloaded: the app says so and that's it.
         if (plCanWrite()) r = download(tid, &g, rem, tmp, false);
         if (r == SS_ERR_SAVE) g.status = ST_ERROR;
     } else g.status = before.status == ST_NOSAVE || before.status == ST_FRESH ? ST_FRESH : ST_CONFLICT;
@@ -534,8 +534,8 @@ SsResult ssSync(uint64_t only, bool *pending)
         left = true;
         r = one;
         plLog("%08lX: %s", (unsigned long)(uint32_t)s_remote[i].tid, ssResultText(one));
-        // Un fallo de red o una interrupcion afecta a todos; el resto, solo a ese juego.
-        // (Una partida ocupada tambien da SS_CANCELLED, y no debe frenar a las demas.)
+        // A network error or an interruption affects all of them; anything else, only that game.
+        // (A busy save also gives SS_CANCELLED, and must not hold back the others.)
         stop = one == SS_ERR_NET || one == SS_ERR_AUTH || plCancelled();
     }
     ssClose();

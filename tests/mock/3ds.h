@@ -1,4 +1,4 @@
-// Lo justo de libctru para compilar sysmodule/source/main.c en el PC (tests/test_gate.c).
+// Just enough libctru to compile sysmodule/source/main.c on the PC (tests/test_gate.c).
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -24,7 +24,7 @@ extern u64 mockTick; extern u32 mockCmd[64]; extern int mockLocked;
 static inline u64 svcGetSystemTick(void) { return mockTick; }
 static inline u32 *getThreadCommandBuffer(void) { return mockCmd; }
 static inline void LightLock_Init(LightLock *l) { *l = 0; }
-static inline void LightLock_Lock(LightLock *l) { if (*l) __builtin_trap(); *l = 1; } // dos veces = bloqueo mutuo
+static inline void LightLock_Lock(LightLock *l) { if (*l) __builtin_trap(); *l = 1; } // twice = deadlock
 static inline void LightLock_Unlock(LightLock *l) { if (!*l) __builtin_trap(); *l = 0; }
 Result srvInit(void); void srvExit(void); Result fsInit(void); void fsExit(void); void svcExitProcess(void);
 Result svcSignalEvent(Handle h); Result svcCreateEvent(Handle *h, int t); void svcSleepThread(s64 ns);

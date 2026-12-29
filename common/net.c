@@ -18,7 +18,7 @@
 #define TIMEOUT_MS 15000
 #define HOLD_MS    8000
 
-#define SOC_IN_PROGRESS -26 // codigo propio de la 3DS; en otro sitio no sale nunca
+#define SOC_IN_PROGRESS -26 // 3DS-specific code; never shows up anywhere else
 
 #ifndef MSG_NOSIGNAL
 #define MSG_NOSIGNAL 0
@@ -54,7 +54,7 @@ static SsResult waitFor(short what)
 static SsResult dial(const char *host, uint16_t port)
 {
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons(port)};
-    struct hostent *h = gethostbyname(host); // sirve tambien para una IP
+    struct hostent *h = gethostbyname(host); // also works for an IP address
     if (!h || h->h_addrtype != AF_INET || !h->h_addr_list[0]) return failed("dns", h_errno);
     memcpy(&a.sin_addr, h->h_addr_list[0], 4);
     s_fd = socket(AF_INET, SOCK_STREAM, 0);
@@ -67,9 +67,9 @@ static SsResult dial(const char *host, uint16_t port)
     if (r != SS_OK) return r == SS_ERR_NET ? failed("tcp sin respuesta", errno) : r;
     int err = 0;
     socklen_t n = sizeof(err);
-    // En una 3DS, SO_ERROR sigue diciendo "en curso" aunque ya haya conectado.
+    // On a 3DS, SO_ERROR keeps saying "in progress" even once connected.
     if (getsockopt(s_fd, SOL_SOCKET, SO_ERROR, &err, &n) == 0 && err && err != SOC_IN_PROGRESS) return failed("tcp", err);
-    // Por si el aviso de poll llega antes de tiempo.
+    // In case the poll event arrives early.
     for (int t = 0; t < TIMEOUT_MS; t += 20) {
         struct sockaddr_in peer;
         socklen_t len = sizeof(peer);
@@ -108,14 +108,14 @@ static SsResult rawRecv(void *buf, uint32_t cap, uint32_t *got)
 
 // ---- TLS 1.2 (BearSSL) ----
 //
-// Con NET_TLS el certificado NO se valida. Quien garantiza que hablamos con nuestro servidor es la
-// firma de proto.c, con una clave que solo tienen los dos extremos. Validarlo exigiria
-// que la consola tuviera la hora bien puesta y una lista de autoridades al dia, y fallar
-// ahi solo serviria para dejar de sincronizar. TLS da cifrado frente a quien escucha y
-// deja usar servidores que solo admiten HTTPS, como los tuneles de Cloudflare.
+// With NET_TLS the certificate is NOT validated. What proves that we are talking to our server is
+// the proto.c signature, with a key only the two ends have. Validating it would require the
+// console to have the right time and an up-to-date list of authorities, and failing there
+// would achieve nothing but stopping the sync. TLS provides encryption against eavesdroppers
+// and allows servers that only accept HTTPS, such as Cloudflare tunnels.
 //
-// GitHub no firma nada con una clave nuestra: ahi (NET_TLS_CHECK) si se valida, o cualquiera
-// en medio podria quedarse con el permiso.
+// GitHub signs nothing with a key of ours: there (NET_TLS_CHECK) it is validated, or anyone
+// in between could steal the token.
 
 typedef struct {
     const br_x509_class *vtable;
@@ -181,7 +181,7 @@ static bool tlsSetup(const char *host, bool check)
         br_x509_minimal_set_hash(&s_real, br_sha256_ID, &br_sha256_vtable);
         br_x509_minimal_set_hash(&s_real, br_sha384_ID, &br_sha384_vtable);
         br_x509_minimal_set_hash(&s_real, br_sha512_ID, &br_sha512_vtable);
-        // La consola va en hora local: unas horas de error en certificados de meses.
+        // The console runs on local time: a few hours of error on certificates that last months.
         br_x509_minimal_set_time(&s_real, now / 86400 + 719528, now % 86400);
         br_ssl_engine_set_x509(e, &s_real.vtable);
     } else br_ssl_engine_set_x509(e, &s_cert.vtable);
@@ -191,7 +191,7 @@ static bool tlsSetup(const char *host, bool check)
     return br_ssl_client_reset(&s_cc, host, 0);
 }
 
-// Avanza hasta poder enviar o recibir datos. SS_ERR_NET con *closed: cierre ordenado.
+// Moves forward until data can be sent or received. SS_ERR_NET with *closed: orderly close.
 static SsResult tlsRun(unsigned target, bool *closed)
 {
     br_ssl_engine_context *e = &s_cc.eng;
@@ -210,7 +210,7 @@ static SsResult tlsRun(unsigned target, bool *closed)
             continue;
         }
         if (st & target) return SS_OK;
-        if (st & BR_SSL_RECVAPP) return SS_ERR_NET; // nos hablan mientras aun enviamos
+        if (st & BR_SSL_RECVAPP) return SS_ERR_NET; // the other side talks while we are still sending
         if (st & BR_SSL_RECVREC) {
             uint32_t got;
             unsigned char *b = br_ssl_engine_recvrec_buf(e, &len);
@@ -224,7 +224,7 @@ static SsResult tlsRun(unsigned target, bool *closed)
     }
 }
 
-// ---- Lo que usa proto.c ----
+// ---- What proto.c uses ----
 
 bool netIsOpen(void) { return s_fd >= 0; }
 

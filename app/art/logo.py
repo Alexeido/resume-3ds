@@ -1,9 +1,9 @@
-"""El logotipo de Resume: un "play" en la R y una pausa en la u.
+"""The Resume logo: a "play" in the R and a pause in the u.
 
-    python3 logo.py      escribe logo.svg, ui/logo.png y server/logo.svg
+    python3 logo.py      writes logo.svg, ui/logo.png and server/logo.svg
 
-Ya estan guardados: solo hay que ejecutarlo si se cambia algo. Necesita pillow, fonttools y
-shapely. Las letras son Nunito Black (OFL), con la R y la u rehechas."""
+They are already stored: only run it when something changes. Needs pillow, fonttools and
+shapely. The letters are Nunito Black (OFL), with the R and the u redrawn."""
 import math
 from pathlib import Path
 from fontTools.pens.recordingPen import DecomposingRecordingPen
@@ -50,7 +50,7 @@ def letter_r(font):
 
 
 def letter_u():
-    w, mid, low, cut, gap = 172, 128, -12, 150, 32  # palo, hueco, fondo, donde se parte y cuanto
+    w, mid, low, cut, gap = 172, 128, -12, 150, 32  # stem, gap, bottom, where it is split and by how much
     x0, x1 = 42, 42 + 2 * w + mid; cx, ro = (x0 + x1) / 2, (x1 - x0) / 2
     cup = unary_union([box(x0, low + ro, x1, X_HEIGHT), Point(cx, low + ro).buffer(ro, quad_segs=24)]).intersection(box(0, -99, 999, cut))
     bars = unary_union([rounded(box(x, cut + gap, x + w, X_HEIGHT), 46) for x in (x0, x1 - w)])
@@ -58,7 +58,7 @@ def letter_u():
 
 
 def shapes():
-    """(letras, adornos): dos formas de shapely, con la linea base en y = 0 y empezando en x = 0."""
+    """(letters, accents): two shapely shapes, with the baseline at y = 0 and starting at x = 0."""
     font = TTFont(HERE / "Nunito-Black.ttf"); x, main, extra = 0, [], []
     for ch in "Resume":
         g, a, w = letter_r(font) if ch == "R" else letter_u() if ch == "u" else (lambda s: (s[0], None, s[1]))(glyph(font, ch))

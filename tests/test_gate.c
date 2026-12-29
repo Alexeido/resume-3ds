@@ -1,4 +1,4 @@
-// Quien puede tocar cada partida y cuando, con reloj y pm simulados.
+// Who may touch each save and when, with a simulated clock and pm.
 #define main sysmodule_main
 #include "../sysmodule/source/main.c"
 #undef main
@@ -7,7 +7,7 @@
 u64 mockTick = 1000 * SEC;
 u32 mockCmd[64];
 char *fake_heap_start, *fake_heap_end;
-static u64 s_app; // juego abierto segun pm (0: ninguno)
+static u64 s_app; // open game according to pm (0: none)
 static u32 s_pid = 1;
 static u8 s_media = MEDIATYPE_SD;
 static void (*s_during)(void);
@@ -41,7 +41,7 @@ Result srvSubscribe(u32 i) { (void)i; return 0; } Result srvReceiveNotification(
 u64 osGetTime(void) { return 0; } u32 osGetMemRegionFree(int r) { (void)r; return 0; }
 Thread threadCreate(void (*f)(void *), void *a, size_t s, int p, int c, bool d) { (void)f; (void)a; (void)s; (void)p; (void)c; (void)d; return 0; }
 Result threadJoin(Thread t, u64 n) { (void)t; (void)n; return 0; } FS_Path fsMakePath(int t, const void *p) { return (FS_Path){t, 0, p}; }
-// La SD: solo existe games.txt.
+// The SD card: only games.txt exists.
 Result FSUSER_OpenFile(Handle *h, FS_Archive a, FS_Path p, u32 f, u32 at) { (void)a; (void)at; *h = 7; return f == FS_OPEN_READ && !strcmp(p.data, SS_GAMES_FILE) ? 0 : -1; }
 Result FSFILE_Read(Handle h, u32 *g, u64 o, void *b, u32 n) { (void)h; (void)o; (void)n; memcpy(b, "0004000000010100\n0004000000010200\n", 34); *g = 34; return 0; }
 Result FSFILE_Close(Handle h) { (void)h; return 0; } Result FSFILE_Write(Handle h, u32 *g, u64 o, const void *b, u32 n, u32 f) { (void)h; (void)g; (void)o; (void)b; (void)n; (void)f; return 0; }
@@ -52,7 +52,7 @@ Result FSUSER_CloseArchive(FS_Archive a) { (void)a; return 0; }
 
 #define A 0x0004000000010100ULL
 #define B 0x0004000000010200ULL
-#define X 0x0004000000099900ULL // no elegido
+#define X 0x0004000000099900ULL // not selected
 
 static u32 ask(u64 tid)
 {
@@ -63,7 +63,7 @@ static u32 ask(u64 tid)
     assert(mockCmd[1] == 0);
     return mockCmd[2];
 }
-// pm repregunta cada 100 ms; devuelve la ultima respuesta.
+// pm asks again every 100 ms; returns the last answer.
 static u32 askFor(u64 tid, u32 secs)
 {
     u32 r = 1;
@@ -78,22 +78,22 @@ static void normalPre(void)
     assert(gateCanWrite() && !gateCancelled());
     assert(gateTake(A, true));
     assert(ask(A) == 1);
-    // la escritura se alarga mas que el plazo:
-    assert(askFor(A, 30) == 1);     // el juego sigue esperando
+    // the write takes longer than the deadline:
+    assert(askFor(A, 30) == 1);     // the game keeps waiting
     gateDrop();
-    assert(gateCancelled());        // y ya no se empieza nada mas
+    assert(gateCancelled());        // and nothing else gets started
     assert(!gateTake(A, true) && !gateTake(A, false));
 }
 static void slowPre(void)
 {
     assert(askFor(A, 4) == 1);
-    assert(askFor(A, 2) == 0);      // la red no contesta: el juego arranca igual
+    assert(askFor(A, 2) == 0);      // the network doesn't answer: the game starts anyway
     assert(gateCancelled() && !gateTake(A, true) && !gateTake(A, false));
 }
 static void alivePre(void)
 {
     assert(askFor(A, 4) == 1);
-    gateServerAlive();              // contesta: se le deja mas tiempo para bajar la partida
+    gateServerAlive();              // it answers: it gets more time to download the save
     assert(askFor(A, 10) == 1 && !gateCancelled());
     assert(askFor(A, 2) == 0 && gateCancelled());
 }
@@ -101,7 +101,7 @@ static void idleAsked(void)
 {
     assert(gateTake(B, true));
     assert(!gateCancelled());
-    assert(ask(A) == 1);            // piden abrir otro juego: dejar lo que se hacia
+    assert(ask(A) == 1);            // another game is requested: drop what was being done
     assert(gateCancelled());
     gateDrop();
 }
@@ -113,34 +113,34 @@ int main(void)
     g_hook = true;
     reloadList();
 
-    assert(ask(X) == 0);                                  // no elegido: sin espera
+    assert(ask(X) == 0);                                  // not selected: no waiting
     appear(X); assert(g_run.active);
     s_app = 0; refreshRunning("t"); assert(!g_run.active);
 
-    assert(ask(A) == 1);                                  // elegido: espera a que se ponga al dia
+    assert(ask(A) == 1);                                  // selected: waits until it is up to date
     g_pre.state = PRE_RUNNING; doSync(OP_PRE, A); g_pre.state = PRE_DONE;
     assert(ask(A) == 0);
-    assert(!gateTake(A, false) && !gateTake(A, true));    // con permiso para abrirse: intocable
+    assert(!gateTake(A, false) && !gateTake(A, true));    // allowed to open: untouchable
     assert(gateTake(B, false)); gateDrop();
-    appear(A); assert(!gateTake(A, false));               // abierto: intocable
+    appear(A); assert(!gateTake(A, false));               // open: untouchable
     assert(gateTake(B, true)); gateDrop();
     s_app = 0; g_nextSync = mockTick + IDLE_SYNC; refreshRunning("t");
-    assert(g_nextSync <= mockTick + 2 * SEC);             // al cerrar se sincroniza enseguida
+    assert(g_nextSync <= mockTick + 2 * SEC);             // on close it syncs right away
     assert(gateTake(A, false)); gateDrop();
 
     assert(ask(A) == 1); s_during = normalPre; run(); assert(ask(A) == 0); appear(A); s_app = 0; refreshRunning("t");
     mockTick += 100 * SEC;
     assert(ask(A) == 1); s_during = slowPre; run();
-    mockTick += LAUNCH_WINDOW + SEC;                      // no llego a abrirse: vuelve a ser tocable
+    mockTick += LAUNCH_WINDOW + SEC;                      // it never opened: touchable again
     s_during = NULL; assert(gateTake(A, false)); gateDrop();
     assert(ask(A) == 1); s_during = alivePre; run(); s_during = NULL;
     mockTick += LAUNCH_WINDOW + SEC;
 
-    s_result = SS_ERR_NET; doSync(OP_IDLE, 0); s_result = SS_OK; // servidor caido hace nada:
-    assert(ask(A) == 0);                                  // ni se intenta, el juego abre al momento
+    s_result = SS_ERR_NET; doSync(OP_IDLE, 0); s_result = SS_OK; // server down just now:
+    assert(ask(A) == 0);                                  // don't even try, the game opens instantly
     mockTick += DOWN_MEMORY + SEC; assert(ask(A) == 1); g_pre.state = PRE_NONE;
 
-    u32 e = gateEpoch();                                  // que partidas pueden haber cambiado
+    u32 e = gateEpoch();                                  // which saves may have changed
     doSync(OP_IDLE, 0); assert(gateEpoch() == e);
     appear(X); assert(gateEpoch() != e); e = gateEpoch();
     s_app = 0; refreshRunning("t"); assert(gateEpoch() != e); e = gateEpoch();
@@ -148,14 +148,14 @@ int main(void)
     mockTick += LAUNCH_WINDOW + SEC;
 
     s_during = idleAsked; doSync(OP_IDLE, 0); g_pre.state = PRE_NONE;
-    g_hook = false; s_during = idleNoWrite; doSync(OP_IDLE, 0);  // sin el pm modificado solo se lee
+    g_hook = false; s_during = idleNoWrite; doSync(OP_IDLE, 0);  // without the modified pm, read only
     bool app = false;
     mockCmd[0] = IPC_MakeHeader(SS_CMD_APPSYNC, 0, 0); handleCommand(&app);
-    assert(app && g_appSessions == 1 && g_appAsked && gateCanWrite()); // con la app delante, si
+    assert(app && g_appSessions == 1 && g_appAsked && gateCanWrite()); // with the app in the foreground, yes
     g_appSessions = 0; g_appAsked = false;
-    g_hook = true; g_quietUntil = mockTick + SEC; s_during = idleQuiet; doSync(OP_IDLE, 0); // recien encendida
+    g_hook = true; g_quietUntil = mockTick + SEC; s_during = idleQuiet; doSync(OP_IDLE, 0); // just booted
 
-    s_during = NULL; s_media = MEDIATYPE_GAME_CARD; appear(A); // el cartucho no bloquea ni sincroniza
+    s_during = NULL; s_media = MEDIATYPE_GAME_CARD; appear(A); // the cartridge neither blocks nor syncs
     assert(g_run.active && g_run.tid == 0);
     puts("gate: OK");
     return 0;

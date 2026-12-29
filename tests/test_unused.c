@@ -1,5 +1,5 @@
-// plSaveUnused decide si se puede dar formato a una partida: no puede equivocarse.
-// Con ficheros en la linea de comandos, dice de cada uno si esta sin estrenar.
+// plSaveUnused decides whether a save can be formatted: it can't afford to be wrong.
+// With files on the command line, says for each one whether it is unused.
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,7 +21,7 @@ Result FSUSER_OpenFile(Handle *f, FS_Archive a, FS_Path p, u32 flags, u32 attr)
     for (u32 i = 0; i < p.size / 2; i++) s_asked[i] = (char)((const u16 *)p.data)[i];
     s_f = fopen(s_path, "rb");
     *f = 1;
-    return s_f ? 0 : (Result)0xC8804478; // FS no encontrado
+    return s_f ? 0 : (Result)0xC8804478; // FS not found
 }
 Result FSFILE_GetSize(Handle f, u64 *size) { (void)f; fseek(s_f, 0, SEEK_END); *size = (u64)ftell(s_f); return 0; }
 Result FSFILE_Read(Handle f, u32 *got, u64 off, void *b, u32 len) { (void)f; fseek(s_f, (long)off, SEEK_SET); *got = (u32)fread(b, 1, len, s_f); return 0; }
@@ -43,7 +43,7 @@ static bool with(u32 size, int fill, long mark, int value)
 
 int main(int argc, char **argv)
 {
-    for (int i = 1; i < argc; i++) { s_path = argv[i]; printf("%s %s\n", plSaveUnused(1) ? "SIN ESTRENAR" : "partida     ", s_path); }
+    for (int i = 1; i < argc; i++) { s_path = argv[i]; printf("%s %s\n", plSaveUnused(1) ? "UNUSED" : "save  ", s_path); }
     if (argc > 1) return 0;
     char tmp[] = "/tmp/savesync-unused-XXXXXX";
     int fd = mkstemp(tmp);
@@ -59,7 +59,7 @@ int main(int argc, char **argv)
     assert(strcmp(s_asked, "/Nintendo 3DS/ID0/ID1/title/00040000/00125600/data/00000001.sav") == 0);
     assert(!with(0, 0, -1, 0) && !with(40, 0xFF, -1, 0));
     remove(tmp);
-    assert(plSaveUnused(1)); // ni siquiera hay fichero
-    puts("sin estrenar: OK");
+    assert(plSaveUnused(1)); // there isn't even a file
+    puts("unused: OK");
     return 0;
 }

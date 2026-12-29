@@ -1,4 +1,4 @@
-// Dibujo: tarjetas, texto e iconos sobre citro2d.
+// Drawing: cards, text and icons on top of citro2d.
 #pragma once
 #include <3ds.h>
 #include <citro2d.h>
@@ -16,29 +16,29 @@
 #define COL_BAD    RGB(0xC43D2F)
 #define COL_WHITE  RGB(0xFFFFFF)
 
-// Mismo orden que UI_ART en el Makefile.
+// Same order as UI_ART in the Makefile.
 typedef enum { I_DOT, I_CLOUD, I_CHECK, I_WARN, I_UP, I_DOWN, I_STAR, I_CLOCK, I_GEAR, I_SYNC, I_UNDO, I_SERVER,
                I_LINK, I_POWER, I_GAME, I_SPIN, I_BELL, I_CONSOLE, I_PIN, I_CALENDAR, I_QR, I_PEN, I_LOGO, I_COUNT } Icon;
 
 bool uiInit(void);
 void uiExit(void);
-void uiBegin(void);  // deja lista la pantalla de arriba
-void uiBottom(void); // pasa a la de abajo
+void uiBegin(void);  // sets up the top screen
+void uiBottom(void); // moves on to the bottom one
 void uiEnd(void);
 
 void uiRect(float x, float y, float w, float h, u32 color);
 void uiRound(float x, float y, float w, float h, float r, u32 color);
 void uiIcon(Icon i, float x, float y, float size, u32 color);
-void uiLogo(float x, float y); // blanco, a su tamano: 113x22
+void uiLogo(float x, float y); // white, at its own size: 113x22
 void uiSpinner(float cx, float cy, float size, u32 color);
 
-// Dibujos de consolas (designs.h). -1: sin dibujo, sale un icono.
+// Console pictures (designs.h). -1: no picture, an icon is shown.
 void uiConsole(int design, float x, float y, float size);
-void uiConsoleBig(int design, float x, float y); // 232x104, cerrada y abierta
+void uiConsoleBig(int design, float x, float y); // 232x104, closed and open
 int uiDesign(const char *slug);
 
 typedef enum { LEFT, CENTER, RIGHT } Align;
-// Una linea; si no cabe en `max` (0: da igual) se corta con puntos suspensivos.
+// One line; if it does not fit in `max` (0: no limit) it is cut with an ellipsis.
 float uiText(float x, float y, float size, u32 color, Align a, float max, const char *s);
-// Varias lineas.
+// Several lines.
 void uiWrap(float x, float y, float size, u32 color, float width, const char *s);

@@ -1,16 +1,16 @@
-"""Dibuja el icono, el banner, su sonido y los iconos de la app. Necesita Pillow.
-Los resultados estan guardados en esta carpeta: solo hay que ejecutarlo si se cambia algo."""
+"""Draws the icon, the banner, its sound and the app's icons. Needs Pillow.
+The results are stored in this folder: only run it when something changes."""
 import math, struct, wave
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = Path(__file__).resolve().parent
-K = 16  # se dibuja 16 veces mas grande y se reduce, para que los bordes queden suaves
+K = 16  # drawn 16 times larger and scaled down, for smooth edges
 BLUE, DEEP, WHITE = (11, 116, 196, 255), (7, 78, 140, 255), (255, 255, 255, 255)
 
 
 class Pen:
-    """Coordenadas en pixeles finales."""
+    """Coordinates in final pixels."""
 
     def __init__(self, w, h=None, bg=(255, 255, 255, 0)):
         self.size = (w, h or w)
@@ -34,14 +34,14 @@ class Pen:
     def arc(self, x, y, r, a, b, w, c=WHITE):
         self.line([(x + r * math.cos(math.radians(t)), y + r * math.sin(math.radians(t))) for t in range(a, b + 1, 3)], w, c)
 
-    def cloud(self, x, y, s, c=WHITE):  # s = ancho
+    def cloud(self, x, y, s, c=WHITE):  # s = width
         self.disc(x + .24 * s, y + .44 * s, .19 * s, c)
         self.disc(x + .50 * s, y + .30 * s, .27 * s, c)
         self.disc(x + .78 * s, y + .42 * s, .21 * s, c)
         self.box(x + .24 * s, y + .33 * s, .54 * s, .30 * s, .05 * s, c)
 
     def arrow(self, x, y, h, up, w, c=WHITE):
-        """Flecha vertical centrada en x que empieza en y y mide h."""
+        """Vertical arrow centred on x, starting at y, h tall."""
         a, b = (y, y + h) if up else (y + h, y)
         k = h * .42 * (1 if up else -1)
         self.line([(x, a), (x, b)], w, c)
@@ -110,7 +110,7 @@ def ui():
 
 
 def emblem(p, x, y, s):
-    """Nube blanca con una flecha que sube y otra que baja."""
+    """White cloud with one arrow going up and another going down."""
     p.cloud(x, y, s)
     p.arrow(x + .37 * s, y + .22 * s, .30 * s, True, .062 * s, BLUE)
     p.arrow(x + .65 * s, y + .22 * s, .30 * s, False, .062 * s, DEEP)
@@ -124,7 +124,7 @@ def icon():
     p.image().convert("RGB").save(HERE / "icon.png")
 
 
-def banner():  # la imagen plana de antes: ahora se usa el modelo de banner3d.py
+def banner():  # the old flat image: the banner3d.py model is used now
     p = Pen(256, 128)
     p.box(8, 14, 240, 100, 22, BLUE)
     emblem(p, 20, 34, 86)

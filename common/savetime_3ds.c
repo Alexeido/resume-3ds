@@ -1,4 +1,4 @@
-// Lo que se sabe de una partida mirando su fichero en la SD, sin abrirla.
+// What can be known about a save from its file on the SD card, without opening it.
 #include <3ds.h>
 #include <string.h>
 #include "plat.h"
@@ -8,13 +8,13 @@
 
 uint32_t plNow(void) { return (u32)((osGetTime() - MS_1900_1970) / 1000); }
 
-// Ruta en la SD del fichero de una partida. NULL si no se sabe la carpeta de la consola.
+// Path of a save's file on the SD card. NULL if the console's folder is unknown.
 static u16 s_file[0x140];
 
 static bool openSd(uint64_t tid, FS_Archive *sd, FS_Path *file)
 {
     static const char hex[] = "0123456789abcdef", mid[] = "/title/00040000/", tail[] = "/data/00000001.sav";
-    static u32 root; // letras de "/Nintendo 3DS/<id0>/<id1>"
+    static u32 root; // length of "/Nintendo 3DS/<id0>/<id1>"
     if (!root) {
         if (R_FAILED(FSUSER_GetSdmcCtrRootPath((u8 *)s_file, 0x100))) return false;
         while (root < 0xF0 && s_file[root]) root++;
@@ -37,13 +37,13 @@ uint32_t plSaveTime(uint64_t tid)
     if (!openSd(tid, &sd, &file)) return 0;
     Result res = FSUSER_ControlArchive(sd, ARCHIVE_ACTION_GET_TIMESTAMP, (void *)file.data, file.size, &ms, sizeof(ms));
     FSUSER_CloseArchive(sd);
-    // Una fecha imposible (reloj sin poner, SD sin fechas) es peor que ninguna.
+    // An impossible date (clock not set, SD card without dates) is worse than none.
     u32 t = (u32)(ms / 1000) + UNIX_2000, now = plNow();
     return R_SUCCEEDED(res) && ms && t > 1300000000u && t <= now + 86400 ? t : 0;
 }
 
-// Al instalar un juego, la consola reserva el fichero de su partida: 32 bytes de cabecera y
-// el resto con el mismo valor (FF o 00). Una partida de verdad va cifrada y no es asi nunca.
+// When a game is installed, the console reserves its save file: a 32-byte header and the
+// rest filled with one value (FF or 00). A real save is encrypted and never looks like that.
 bool plSaveUnused(uint64_t tid)
 {
     static u8 b[4096];
@@ -55,11 +55,11 @@ bool plSaveUnused(uint64_t tid)
     Result res = FSUSER_OpenFile(&f, sd, file, FS_OPEN_READ, 0);
     if (R_FAILED(res)) {
         FSUSER_CloseArchive(sd);
-        return R_SUMMARY(res) == RS_NOTFOUND; // ni hueco: tampoco hay nada que perder
+        return R_SUMMARY(res) == RS_NOTFOUND; // not even a slot: nothing to lose either
     }
     bool same = R_SUCCEEDED(FSFILE_GetSize(f, &size)) && size > 64;
     int fill = -1;
-    // Los primeros 64 KB enteros, luego una muestra cada 64 KB, y el final.
+    // The first 64 KB in full, then a sample every 64 KB, and the end.
     for (u64 off = 0; same && off < size; off += off < 0x10000 ? sizeof(b) : 0x10000) {
         for (int end = 0; same && end < (off == 0 ? 2 : 1); end++) {
             u64 at = end && size > sizeof(b) ? size - sizeof(b) : off;

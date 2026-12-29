@@ -6,7 +6,7 @@
 #include "net.h"
 #include "pack.h"
 
-// Lo recibido y aun sin leer es s_in[s_at..s_end).
+// What has been received and not read yet is s_in[s_at..s_end).
 static char s_in[2048];
 static uint32_t s_at, s_end;
 static struct { bool chunked, crlf, done, toEnd; uint32_t left; } s_body;
@@ -18,7 +18,7 @@ static SsResult fill(void)
     return r == SS_OK && s_end == 0 ? SS_ERR_NET : r;
 }
 
-// Una linea sin el fin de linea. Las demasiado largas se cortan: ninguna nuestra lo es.
+// One line without its line ending. Lines that are too long get cut: none of ours are.
 static SsResult readLine(char *out, uint32_t cap)
 {
     uint32_t n = 0;
@@ -58,8 +58,8 @@ SsResult httpHead(Head *h)
         r = readLine(line, sizeof(line));
         if (r != SS_OK) return r;
         if (line[0] == '\0') {
-            // GitHub rechaza un permiso caducado sin decir cuanto mide la respuesta: acaba al
-            // cerrarse la conexion. Solo se admite en los errores; un dato a medias pareceria entero.
+            // GitHub rejects an expired token without saying how long the response is: it ends when the
+            // connection closes. Only accepted for errors; partial data would look complete.
             s_body.toEnd = !haveLen && !h->chunked;
             if (s_body.toEnd) {
                 if (h->status < 400) return SS_ERR_PROTO;
@@ -89,7 +89,7 @@ SsResult httpBody(const void **data, uint32_t *got)
     SsResult r;
     *got = 0;
     if (s_body.done) return SS_OK;
-    if (s_body.crlf) { // el salto de linea que cierra el trozo anterior
+    if (s_body.crlf) { // the line break that closes the previous chunk
         r = readLine(line, sizeof(line));
         if (r != SS_OK) return r;
         s_body.crlf = false;

@@ -1,9 +1,9 @@
-"""El modelo 3D animado que se ve en la pantalla de arriba del menu HOME.
+"""The animated 3D model shown on the top screen of the HOME menu.
 
-    python3 banner3d.py CARPETA_DE_PYCGFX [VISTA_PREVIA.png]
+    python3 banner3d.py PYCGFX_FOLDER [PREVIEW.png]
 
-Escribe banner.cgfx, que ya esta guardado aqui: solo hay que ejecutarlo si se cambia algo.
-Necesita Python 3.12, numpy, pillow, fonttools, shapely, mapbox_earcut, gltflib y el conversor
+Writes banner.cgfx, which is already stored here: only run it when something changes.
+Needs Python 3.12, numpy, pillow, fonttools, shapely, mapbox_earcut, gltflib and the converter
 https://github.com/skyfloogle/pycgfx (MIT)."""
 import json, math, struct, sys, tempfile
 from pathlib import Path
@@ -11,10 +11,10 @@ import mapbox_earcut, numpy as np
 import logo
 
 HERE = Path(__file__).resolve().parent
-LOOP = 8.0  # segundos que tarda en repetirse
+LOOP = 8.0  # seconds until it repeats
 TAU = math.tau
 
-# color, luz propia, aspereza (menos es mas brillante)
+# colour, own light, roughness (lower is shinier)
 MATS = {
     "white": ((.95, .97, 1), 0, .35), "blue": ((.04, .46, .80), 0, .3), "deep": ((.03, .27, .52), 0, .35),
     "rim": ((.30, .70, .98), .12, .3), "gold": ((.86, .66, .22), 0, .2), "black": ((.13, .14, .18), 0, .2),
@@ -22,7 +22,7 @@ MATS = {
 }
 
 
-# ---- Mallas: (puntos, normales, triangulos) ----
+# ---- Meshes: (points, normals, triangles) ----
 
 def join(*ms):
     p, n, t, k = [], [], [], 0
@@ -41,7 +41,7 @@ def rot(axis, deg):
 
 
 def lathe(profile, n=48):
-    """Gira un perfil (radio, altura) alrededor de Z. Cada tramo lleva su normal: aristas vivas."""
+    """Spins a (radius, height) profile around Z. Each segment has its own normal: sharp edges."""
     a = np.arange(n + 1) * TAU / n
     ring = np.stack([np.cos(a), np.sin(a), 0 * a], 1)
     out = []
@@ -58,7 +58,7 @@ def lathe(profile, n=48):
 
 
 def extrude(rings, z0, z1, bevel=0.0):
-    """Levanta un contorno plano (el primero por fuera, los demas agujeros) de z0 a z1."""
+    """Raises a flat outline (the first ring is the outside, the rest are holes) from z0 to z1."""
     fixed = []
     for i, r in enumerate(rings):
         r = np.asarray(r, float)
@@ -91,7 +91,7 @@ def round_rect(w, h, r, n=4):
     return [(x + r * math.cos(math.radians(a + 90 * i / n)), y + r * math.sin(math.radians(a + 90 * i / n))) for x, y, a in c for i in range(n + 1)]
 
 
-# ---- Piezas. Lo que gira se hace con el eje Z hacia arriba: ver NODES ----
+# ---- Parts. Whatever spins is built with the Z axis up: see NODES ----
 
 def curved_arrow(a0, a1, r0, r1, head):
     a = np.radians(np.linspace(a0, a1, 19)); h = math.radians(a1 + head); m = (r0 + r1) / 2; w = (r1 - r0) * 1.05
@@ -100,18 +100,18 @@ def curved_arrow(a0, a1, r0, r1, head):
 
 
 def console(at, side):
-    """Una 3DS abierta que mira hacia fuera de la plataforma."""
+    """An open 3DS facing away from the platform."""
     body = extrude([round_rect(3.1, 1.75, .28)], 0, .26, .06)
-    back = (body[0] * [1, 1, -1] + [0, 0, .26], body[1] * [1, 1, -1], body[2][:, ::-1])  # la misma, con el bisel hacia abajo
+    back = (body[0] * [1, 1, -1] + [0, 0, .26], body[1] * [1, 1, -1], body[2][:, ::-1])  # the same one, with the bevel facing down
     screen = lambda w, h: extrude([round_rect(w, h, .06, 1)], .24, .29)
-    # La tapa gira sobre la bisagra, que esta en y = +0.875.
+    # The lid turns on the hinge, which is at y = +0.875.
     up = lambda m: move(move(m, by=(0, .875, 0)), rot("x", 62), (0, .875, .13))
     place = lambda m: move(m, rot("z", at + 90) * 1.12, (side * math.cos(math.radians(at)), side * math.sin(math.radians(at)), .14))
     return place(join(body, up(body), up(back))), place(join(screen(1.5, 1.05), up(screen(2.5, 1.2))))
 
 
 def cloud(s=9.4, detail=4):
-    """Las mismas bolas que la nube del icono, fundidas. Es convexa vista desde el centro."""
+    """The same balls as the cloud in the icon, merged. It is convex as seen from the centre."""
     balls = [(.24, .19, .19), (.50, .33, .27), (.78, .21, .21)]
     def sdf(p):
         q = p * [1, 1, 1.3]
@@ -149,11 +149,11 @@ def straight_arrow(x, up, s=9.4):
     h = (y1 - y0) / 2
     ring = [[(x * s + a, (y0 + y1) / 2 + k * b * h) for a, b in pts]]
     front = extrude(ring, 0, .235 * s, .05)
-    return join(front, (front[0] * [1, 1, -1], front[1] * [1, 1, -1], front[2][:, ::-1]))  # y por detras
+    return join(front, (front[0] * [1, 1, -1], front[1] * [1, 1, -1], front[2][:, ::-1]))  # and from behind
 
 
 def title(size, depth, bevel=.045):
-    """El logotipo de logo.py en relieve, centrado; `size` es el alto de la R."""
+    """The logo from logo.py in relief, centred; `size` is the height of the R."""
     k, out = size / 705, []
     main, extra = logo.shapes()
     for shape, d in ((main, depth), (extra, depth + .12)):
@@ -163,7 +163,7 @@ def title(size, depth, bevel=.045):
 
 
 def parts():
-    up = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])  # de "Y arriba" a "Z arriba"
+    up = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])  # from "Y up" to "Z up"
     a, b = console(0, 3.75), console(180, 3.75)
     arrows = join(*(extrude(curved_arrow(k + 14, k + 128, 5.75, 7.05, 26), .1, .62, .1) for k in (0, 180)))
     out = {
@@ -176,15 +176,15 @@ def parts():
     return {k: v if k == "Title" else [(mat, (m[0] * .88, m[1], m[2])) for mat, m in v] for k, v in out.items()}
 
 
-# Un hueso por fila: nombre, padre, posicion, giro (eje, grados). El conversor solo sabe dar
-# vueltas enteras sobre Z, asi que lo que gira cuelga de otro que pone Z hacia arriba.
+# One bone per row: name, parent, position, rotation (axis, degrees). The converter can only do
+# full turns around Z, so whatever spins hangs from another bone that points Z up.
 NODES = [("Tilt", None, (0, -.6, 0), ("x", -70)), ("Base", "Tilt", (0, 0, 0), None), ("Turn", "Tilt", (0, 0, 0), None),
          ("CloudMove", None, (0, 4.7, .5), None), ("CloudUp", "CloudMove", (0, 0, 0), ("x", -90)), ("CloudSpin", "CloudUp", (0, 0, 0), None),
          ("Title", None, (0, -7.0, 6.5), ("x", -8))]
 
 
 def pose(t):
-    """Lo que se mueve en el segundo t: giro de la plataforma y de la nube (grados), y altura."""
+    """What moves at second t: rotation of the platform and the cloud (degrees), and height."""
     k = min(1, max(0, (t - 5.0) / 2.4)); ease = k * k * k * (k * (6 * k - 15) + 10)
     return 360 * t / LOOP, 14 * math.sin(TAU * t * 2 / LOOP) + 360 * ease, 4.7 + .4 * math.sin(TAU * t * 2 / LOOP + 1)
 
@@ -228,7 +228,7 @@ def glb(path):
     return tris
 
 
-LIGHT = np.array([.35, -.55, -.76]) / np.linalg.norm([.35, -.55, -.76])  # hacia donde va la luz
+LIGHT = np.array([.35, -.55, -.76]) / np.linalg.norm([.35, -.55, -.76])  # where the light goes
 AMBIENT = .42
 
 
@@ -248,7 +248,7 @@ def convert(tool, src):
 
 
 def preview(out, times=(0, 1.3, 2.6, 5.7, 6.2, 7), k=2):
-    """Lo mismo que hara la consola, calculado aqui: camara del menu HOME y luz del modelo."""
+    """The same thing the console will do, computed here: HOME menu camera and model light."""
     from PIL import Image
     ps, sheet = parts(), Image.new("RGB", (400 * 3, 240 * 2))
     for f, t in enumerate(times):
@@ -290,5 +290,5 @@ if __name__ == "__main__":
         n = glb(Path(tmp) / "banner.glb")
         data = convert(sys.argv[1], Path(tmp) / "banner.glb")
     (HERE / "banner.cgfx").write_bytes(data)
-    print(f"banner.cgfx: {len(data)} bytes, {n} triangulos")
+    print(f"banner.cgfx: {len(data)} bytes, {n} triangles")
     if len(sys.argv) > 2: preview(sys.argv[2])

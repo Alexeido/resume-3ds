@@ -1,4 +1,4 @@
-"""El QR que ensena la web, leido por el mismo lector que lleva la app. Uso: test_qr.py build/qr_read"""
+"""The QR code shown on the web, read by the same reader the app has. Usage: test_qr.py build/qr_read"""
 import random, subprocess, sys
 from pathlib import Path
 
@@ -12,9 +12,9 @@ texts = ["savesync:" + "".join(rnd.choice("abcdefghijklmnopqrstuvwxyz0123456789-
 
 
 def frame(m):
-    """Lo que veria la camara: el codigo centrado, algo girado, sobre fondo gris y con ruido."""
+    """What the camera would see: the code centred, slightly rotated, on a noisy grey background."""
     n = len(m) + 8
-    real = len(m) <= 41  # un nombre de servidor no da para mas; los mayores, sin ruido
+    real = len(m) <= 41  # a server name can't get any longer; the largest ones, without noise
     k, tilt = (210 / n, rnd.uniform(-.08, .08)) if real else (max(1, 240 // n), 0)
     noise = 18 if real else 0
     out = bytearray()
@@ -32,12 +32,12 @@ def frame(m):
 
 codes = [qr.matrix(t) for t in texts]
 sizes = [len(m) for m in codes]
-TRIES = 3  # la camara da muchos fotogramas: basta con que se lea en uno, y nunca mal
+TRIES = 3  # the camera gives many frames: reading it in one is enough, and never wrongly
 got = subprocess.run([sys.argv[1]], input=b"".join(frame(m) for m in codes for _ in range(TRIES)),
                      capture_output=True, check=True).stdout.decode("latin1").split("\n")[:-1]
 assert len(got) == len(texts) * TRIES
 for i, t in enumerate(texts):
     seen = set(got[i * TRIES:(i + 1) * TRIES]) - {"-"}
     assert seen == {t}, (sizes[i], t, seen)
-assert len(set(sizes)) == 9, sorted(set(sizes))  # de la version 2 a la 10
-print(f"qr: OK ({len(texts)} codigos, de {min(sizes)} a {max(sizes)} cuadros)")
+assert len(set(sizes)) == 9, sorted(set(sizes))  # from version 2 to 10
+print(f"qr: OK ({len(texts)} codes, from {min(sizes)} to {max(sizes)} modules)")

@@ -1,5 +1,5 @@
-"""Un GitHub de mentira con lo que usa common/github.c, tan estricto como el de verdad segun su
-documentacion: https://docs.github.com/en/rest y la mutacion createCommitOnBranch de GraphQL."""
+"""A fake GitHub with what common/github.c uses, as strict as the real one according to its
+documentation: https://docs.github.com/en/rest and GraphQL's createCommitOnBranch mutation."""
 import base64, hashlib, json, re, secrets, sys, threading, time
 from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -33,11 +33,11 @@ class GitHub(ThreadingHTTPServer):
         self.port, self.lock, self.requests = self.server_port, threading.RLock(), []
         self.access, self.refresh, self.pending = set(), set(), {}
         self.expiring, self.waits, self.deny, self.interval = True, 1, None, 5
-        self.before = None      # before(ruta): para meterse en medio; devuelve un codigo, "cortar" o "tragar"
+        self.before = None      # before(path): to step in halfway; returns a status, "cut" or "swallow"
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
     def handle_error(self, request, client_address):
-        if not isinstance(sys.exc_info()[1], ConnectionError):  # las consolas que se apagan cortan sin avisar
+        if not isinstance(sys.exc_info()[1], ConnectionError):  # consoles that lose power drop the connection without warning
             super().handle_error(request, client_address)
 
     def grant(self, whole=False):
@@ -58,7 +58,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def reply(self, status, body, kind="application/json; charset=utf-8", chunk=False, close=False):
         data = body if isinstance(body, bytes) else body.encode() if isinstance(body, str) else json.dumps(body).encode()
-        if self.swallow:  # se ha hecho, pero la respuesta no llega
+        if self.swallow:  # it was done, but the response never arrives
             self.close_connection = True
             self.connection.close()
             return
@@ -89,11 +89,11 @@ class Handler(BaseHTTPRequestHandler):
         with gh.lock:
             gh.requests.append(f"{self.command} {self.path}")
             act = gh.before and gh.before(f"{self.command} {self.path}")
-            if act == "cortar":
+            if act == "cut":
                 self.close_connection = True
                 self.connection.close()
                 return
-            self.swallow = act == "tragar"
+            self.swallow = act == "swallow"
             if isinstance(act, int):
                 return self.reply(act, {"message": "no"})
             if not self.headers.get("User-Agent"):
@@ -103,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.login(url.path, {k: v[0] for k, v in parse_qs(body.decode()).items()})
             token = re.fullmatch(r"Bearer (\S+)", self.headers.get("Authorization", ""))
             if not token or token[1] not in gh.access:
-                return self.reply(401, {"message": "Bad credentials", "status": "401"}, close=True)  # asi contesta el de verdad: sin longitud
+                return self.reply(401, {"message": "Bad credentials", "status": "401"}, close=True)  # this is how the real one answers: without a length
             self.whole = token[1].startswith("gho_")
             self.api(url, body)
 
@@ -123,7 +123,7 @@ class Handler(BaseHTTPRequestHandler):
         if form["grant_type"] == "refresh_token":
             if form["refresh_token"] not in gh.refresh:
                 return self.reply(200, {"error": "bad_refresh_token", "error_description": "The refresh token passed is incorrect or expired."})
-            gh.refresh.discard(form["refresh_token"])  # solo sirve una vez
+            gh.refresh.discard(form["refresh_token"])  # only works once
             return self.reply(200, gh.grant(whole))
         assert form["grant_type"] == "urn:ietf:params:oauth:grant-type:device_code"
         if form["device_code"] not in gh.pending:
@@ -213,7 +213,7 @@ class Handler(BaseHTTPRequestHandler):
         paths = [c["path"] for c in change["additions"] + change["deletions"]]
         assert paths and len(paths) == len(set(paths)), paths
         for c in change["deletions"]:
-            assert c["path"] in files, "borrar lo que no existe es un error: " + c["path"]
+            assert c["path"] in files, "deleting something that does not exist is an error: " + c["path"]
             del files[c["path"]]
         for c in change["additions"]:
             files[c["path"]] = base64.b64decode(c["contents"], validate=True)

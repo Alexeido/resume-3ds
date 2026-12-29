@@ -1,8 +1,8 @@
-// Resume - reloj. Sysmodule aparte: al encender espera a la wifi, pregunta la hora
-// a internet (NTP), la pone con el horario de la ciudad elegida y se cierra.
+// Resume - clock. A separate sysmodule: at boot it waits for Wi-Fi, asks the internet for
+// the time (NTP), sets it to the chosen city's time and exits.
 //
-// No cambia la hora con un juego abierto. La app puede pedirlo en el momento dejando el
-// fichero SS_CLOCK_NOW, porque ella tambien cuenta como aplicacion abierta.
+// It never changes the time while a game is open. The app can ask for it right away by leaving
+// the SS_CLOCK_NOW file, because the app itself counts as an open application.
 #include <3ds.h>
 #include <arpa/inet.h>
 #include <errno.h>
@@ -25,11 +25,11 @@
 #define MS_1900_2000 3155673600000LL
 #define UNIX_2000    946684800LL
 #define UNIX_1900    2208988800u
-#define SANE_AFTER   1767225600u // 1-1-2026: antes de eso la respuesta esta mal
-#define TOLERANCE_MS 10000 // hay juegos que castigan cambiar la hora: por unos segundos no merece la pena
+#define SANE_AFTER   1767225600u // 2026-01-01: anything earlier means the response is wrong
+#define TOLERANCE_MS 10000 // some games punish clock changes: not worth it for a few seconds
 #define GIVE_UP_S    (6 * 3600)
 
-u32 __stacksize__ = 0x4000; // libctru la saca de este monton: tiene que sobrar sitio
+u32 __stacksize__ = 0x4000; // libctru takes it from this heap: there must be room to spare
 static u8 g_heap[0x8000] __attribute__((aligned(16)));
 void __system_allocateHeaps(void)
 {
@@ -66,7 +66,7 @@ static void writeFile(const char *p, const char *text)
 
 static bool registered(const char *name)
 {
-#ifdef SS_EMU // el emulador no implementa esta consulta
+#ifdef SS_EMU // the emulator doesn't implement this query
     (void)name;
     return true;
 #endif
@@ -81,23 +81,23 @@ static bool online(void)
     Result res = ACU_GetStatus(&st);
     if (R_SUCCEEDED(res)) res = ACU_GetWifiStatus(&wifi);
     acExit();
-    return R_SUCCEEDED(res) && wifi && st != 1; // como lo mira Rosalina
+    return R_SUCCEEDED(res) && wifi && st != 1; // the way Rosalina checks it
 }
 
-// true tambien si pm no contesta: ante la duda, no se toca la hora.
+// also true if pm doesn't answer: when in doubt, leave the time alone.
 static bool appRunning(void)
 {
     Handle pm;
     if (R_FAILED(srvGetServiceHandle(&pm, "pm:dbg"))) return true;
     u32 *cmd = getThreadCommandBuffer();
-    cmd[0] = IPC_MakeHeader(0x100, 0, 0); // extension de Luma: que aplicacion hay abierta
+    cmd[0] = IPC_MakeHeader(0x100, 0, 0); // Luma extension: which application is open
     Result res = svcSendSyncRequest(pm);
     if (R_SUCCEEDED(res)) res = (Result)cmd[1];
     svcCloseHandle(pm);
     return R_SUCCEEDED(res) || R_SUMMARY(res) != RS_NOTFOUND;
 }
 
-// Milisegundos UTC desde 1970 en el momento `tick`.
+// UTC milliseconds since 1970 at the moment `tick`.
 static bool askTime(const char *host, s64 *utcMs, u64 *tick)
 {
     u32 pkt[12] = {0};
@@ -108,8 +108,8 @@ static bool askTime(const char *host, s64 *utcMs, u64 *tick)
     int fd = socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0) return false;
     u64 sent = svcGetSystemTick();
-    pkt[0] = htonl(0x23000000); // version 4, cliente
-    pkt[10] = (u32)sent;        // vuelve en la respuesta: asi se sabe que es la nuestra
+    pkt[0] = htonl(0x23000000); // version 4, client
+    pkt[10] = (u32)sent;        // comes back in the response: that's how we know it is ours
     pkt[11] = (u32)(sent >> 32) ^ 0x53415645;
     u32 want[2] = {pkt[10], pkt[11]};
     bool ok = false;
@@ -118,7 +118,7 @@ static bool askTime(const char *host, s64 *utcMs, u64 *tick)
         if (poll(&p, 1, 3000) > 0 && recv(fd, pkt, sizeof(pkt), 0) == sizeof(pkt)) {
             u32 first = ntohl(pkt[0]), stratum = first >> 16 & 0xFF;
             *tick = svcGetSystemTick();
-            u32 secs = ntohl(pkt[10]) - UNIX_1900; // sigue valiendo cuando el contador da la vuelta en 2036
+            u32 secs = ntohl(pkt[10]) - UNIX_1900; // still valid when the counter wraps around in 2036
             ok = (first >> 24 & 7) == 4 && first >> 30 != 3 && stratum >= 1 && stratum <= 15 &&
                  pkt[6] == want[0] && pkt[7] == want[1] && secs > SANE_AFTER;
             *utcMs = (s64)secs * 1000 + (s64)(((u64)ntohl(pkt[11]) * 1000) >> 32) +
@@ -129,8 +129,8 @@ static bool askTime(const char *host, s64 *utcMs, u64 *tick)
     return ok;
 }
 
-// Hay wifis que cortan NTP. La cabecera Date de una pagina web tiene un segundo de error: sobra.
-// Solo vale si contesta 204: otra cosa es la pagina de entrada de una wifi publica.
+// Some Wi-Fi networks block NTP. The Date header of a web page is off by a second: good enough.
+// Only valid if it answers 204: anything else is the login page of a public Wi-Fi.
 static bool askWeb(s64 *utcMs, u64 *tick)
 {
     static const char req[] = "GET /generate_204 HTTP/1.1\r\nHost: connectivitycheck.gstatic.com\r\nConnection: close\r\n\r\n";
@@ -148,7 +148,7 @@ static bool askWeb(s64 *utcMs, u64 *tick)
     connect(fd, (struct sockaddr *)&a, sizeof(a));
     struct pollfd p = {.fd = fd, .events = POLLOUT};
     bool up = poll(&p, 1, 4000) > 0;
-    for (int i = 0; up && i < 100; i++) { // como en common/net.c
+    for (int i = 0; up && i < 100; i++) { // same as in common/net.c
         struct sockaddr_in peer;
         socklen_t len = sizeof(peer);
         if (getpeername(fd, (struct sockaddr *)&peer, &len) == 0 || errno != ENOTCONN) break;
@@ -192,7 +192,7 @@ static void setTime(int city, s64 utcMs, u64 tick, s64 tolerance)
     char text[64];
     Result res = 0;
     utcMs += (s64)((svcGetSystemTick() - tick) * 1000 / SYSCLOCK_ARM11);
-    s64 local = utcMs + (s64)tzOffset(city, utcMs / 1000) * 1000 - UNIX_2000 * 1000; // desde el 2000
+    s64 local = utcMs + (s64)tzOffset(city, utcMs / 1000) * 1000 - UNIX_2000 * 1000; // since 2000
     s64 off = local - ((s64)osGetTime() - MS_1900_2000);
     if (off > tolerance || off < -tolerance) {
         res = ptmSysmInit();
@@ -206,7 +206,7 @@ static void setTime(int city, s64 utcMs, u64 tick, s64 tolerance)
             ptmSysmExit();
         }
     }
-    // Hora local, segundos que iba mal (en positivo, atrasada) y si se pudo cambiar.
+    // Local time, how many seconds it was off (positive: behind) and whether it could be changed.
     snprintf(text, sizeof(text), "%lu %ld %08lX\n", (u32)(local / 1000 + UNIX_2000), (s32)(off / 1000), (u32)res);
     writeFile(SS_CLOCK_LAST, text);
 }
@@ -233,7 +233,7 @@ int main(void)
     Result res = -1;
     if (R_FAILED(srvEnableNotification(&sem))) return 0;
     srvSetBlockingPolicy(true);
-    for (int i = 0; i < 20 && R_FAILED(res); i++) { // al encender, la SD puede no estar aun
+    for (int i = 0; i < 20 && R_FAILED(res); i++) { // at boot, the SD card may not be there yet
         if (i && quitting(sem, 500 * 1000 * 1000LL)) return 0;
         res = FSUSER_OpenArchive(&s_sd, ARCHIVE_SDMC, fsMakePath(PATH_EMPTY, ""));
     }
@@ -245,11 +245,11 @@ int main(void)
     int city = tzFind(zone);
 
     u64 start = svcGetSystemTick();
-    int why = 0; // 1: no hay wifi; 2: nadie da la hora
+    int why = 0; // 1: no Wi-Fi; 2: nobody gives the time
     while (city >= 0 && (svcGetSystemTick() - start) / SYSCLOCK_ARM11 < (asked ? 20u : GIVE_UP_S)) {
         s64 utc;
         u64 tick;
-        // Si ya estaba esperando a la wifi, la app no puede lanzar otro: se atiende aqui.
+        // If it was already waiting for Wi-Fi, the app can't launch another one: handle it here.
         if (takeRequest()) { asked = true; start = svcGetSystemTick(); }
         if (asked || !appRunning()) {
             why = 1;
@@ -264,7 +264,7 @@ int main(void)
         }
         if (quitting(sem, 2 * 1000 * 1000 * 1000LL)) break;
     }
-    if (asked && why) writeFile(SS_CLOCK_LAST, why == 1 ? "0 1 0\n" : "0 2 0\n"); // la app lo explica
+    if (asked && why) writeFile(SS_CLOCK_LAST, why == 1 ? "0 1 0\n" : "0 2 0\n"); // the app explains it
     FSUSER_CloseArchive(s_sd);
     return 0;
 }

@@ -1,5 +1,5 @@
-"""Varias consolas simuladas (el mismo motor en C que lleva el sysmodule) contra el
-servidor real, por la red. Uso: test_sync.py build/simcon"""
+"""Several simulated consoles (the same C engine the sysmodule has) against the
+real server, over the network. Usage: test_sync.py build/simcon"""
 import http.client, os, re, shutil, socket, sqlite3, struct, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -75,7 +75,7 @@ class Console:
     def state(self, tid):
         p = self.sd / "state" / (tid + ".txt")
         f = p.read_text().split() if p.exists() else None
-        return (f[4], int(f[2]), int(f[5])) if f else None  # estado, base, nube
+        return (f[4], int(f[2]), int(f[5])) if f else None  # state, base, cloud
 
     def ask(self, tid, what):
         (self.sd / "req" / (tid + ".txt")).write_text(what)
@@ -95,7 +95,7 @@ class Srv:
                                   stdout=subprocess.PIPE, stderr=open(TMP / "server.log", "a"), text=True)
         while True:
             line = self.p.stdout.readline()
-            assert line, "el servidor no arranco"
+            assert line, "the server did not start"
             if "Tunel" in line:
                 self.tunnel = int(line.rsplit(":", 1)[1])
             if "Escuchando" in line:
@@ -116,29 +116,29 @@ def scenarios(srv, data):
     code = cli(data, "code", "ana")
     x, y, z = Console("salon"), Console("viaje"), Console("tercera")
     eq(x.sync(), NOT_PAIRED)
-    eq(x.run("pair", srv.addr, "ABCD-EFGH-JKLM", "x"), AUTH, "codigo falso")
+    eq(x.run("pair", srv.addr, "ABCD-EFGH-JKLM", "x"), AUTH, "made-up code")
     x.pair("http://" + srv.addr + "/", code.lower())
-    eq(y.run("pair", srv.addr, code, "y"), AUTH, "el codigo vale una vez")
+    eq(y.run("pair", srv.addr, code, "y"), AUTH, "the code works once")
     y.pair(srv.addr, cli(data, "code", "ana"))
     z.pair(srv.addr, cli(data, "code", "ana"))
     eq(x.sync(), OK)
 
-    # Marcado sin partida, o con el sitio recien preparado y vacio: ni error ni nada que subir.
+    # Selected without a save, or with the space just prepared and empty: no error and nothing to upload.
     x.select(A); eq(x.sync(), OK, x.out); eq(x.state(A), None)
     x.write(A, {}); eq(x.sync(), OK, x.out); eq(x.state(A), None)
 
-    # Subir desde una y bajar en otra que ya tenia partida: primero pregunta.
+    # Upload from one and download on another that already had a save: it asks first.
     x.select(A); x.write(A, V1, secure=0x1234)
     eq(x.sync(), OK, x.out); eq(x.state(A), ("O", 1, 1))
-    eq(y.sync(SIM_NOFORMAT=1, SIM_TRACE=1), OK); eq(y.selected(), [A], "marcar en una marca en todas"); eq(y.state(A)[0], "N")
-    assert "AVISO 1" in y.out and "LUZ" not in y.out, y.out
-    eq(y.sync(SIM_NOFORMAT=1, SIM_TRACE=1), OK); assert "AVISO" not in y.out, y.out
-    # Juego instalado y sin abrir nunca: la partida queda puesta sin preguntar, con las medidas
-    # de la consola que la subio si se saben. Si no esta instalado, no se crea nada.
+    eq(y.sync(SIM_NOFORMAT=1, SIM_TRACE=1), OK); eq(y.selected(), [A], "selecting on one selects on all"); eq(y.state(A)[0], "N")
+    assert "NEWS 1" in y.out and "LIGHT" not in y.out, y.out
+    eq(y.sync(SIM_NOFORMAT=1, SIM_TRACE=1), OK); assert "NEWS" not in y.out, y.out
+    # Game installed and never opened: the save is put in place without asking, with the dimensions
+    # of the console that uploaded it if known. If it isn't installed, nothing is created.
     eq(z.sync(SIM_MISSING=A), OK); eq(z.state(A)[0], "N"); assert not (z.root / "saves" / A).exists()
     eq(z.sync(SIM_READONLY=1), OK); eq(z.state(A)[0], "N"); assert not (z.root / "saves" / A).exists()
     eq(z.sync(), OK, z.out); eq((z.read(A), z.secure(A)), (V1, 0x1234)); eq(z.state(A), ("O", 1, 1))
-    eq((z.root / "format" / A).read_text(), "20 38 0", "sin medidas, con holgura")
+    eq((z.root / "format" / A).read_text(), "20 38 0", "no dimensions, some slack")
     (z.root / "format" / A).write_text("5 77 1"); z.write(A, V1, secure=0x1234)
     y.write(A, {"main": b"recien creada"}, secure=0x9)
     eq(y.sync(), OK); eq(y.state(A), ("F", 0, 1)); eq(y.read(A), {"main": b"recien creada"})
@@ -147,34 +147,34 @@ def scenarios(srv, data):
     eq(len(list((y.sd / "backups").iterdir())), 1)
     eq(list((y.sd / "tmp").iterdir()), []); eq(list((y.sd / "req").iterdir()), [])
 
-    # Ida y vuelta normal, sin preguntar.
+    # Normal round trip, without asking.
     y.write(A, V2); eq(y.sync(), OK); eq(y.state(A), ("O", 2, 2))
-    eq(x.sync(), OK); eq(x.read(A), V2); eq(x.secure(A), None, "sin valor seguro se borra el local")
-    eq(x.sync(), OK); eq(x.state(A), ("O", 2, 2)); eq(x.out, "", "sin cambios no hace nada")
+    eq(x.sync(), OK); eq(x.read(A), V2); eq(x.secure(A), None, "without a secure value the local one is removed")
+    eq(x.sync(), OK); eq(x.state(A), ("O", 2, 2)); eq(x.out, "", "no changes, does nothing")
 
-    # Las dos cambian sin conexion: conflicto, y nadie pierde nada.
+    # Both change while offline: conflict, and nobody loses anything.
     x.write(A, {"main": b"de x"}); y.write(A, {"main": b"de y"})
     eq(x.sync(SIM_OFFLINE=1), OFFLINE + PEND)
     eq(x.sync(), OK); eq(y.sync(), OK); eq(y.state(A), ("C", 2, 3)); eq(y.read(A), {"main": b"de y"})
-    y.ask(A, "local 2"); eq(y.sync(), OK); eq(y.state(A)[0], "C", "respuesta a una version que ya no es la ultima")
+    y.ask(A, "local 2"); eq(y.sync(), OK); eq(y.state(A)[0], "C", "answer to a version that is no longer the latest")
     y.ask(A, "local 3"); eq(y.sync(), OK); eq(y.state(A), ("O", 4, 4))
     eq(x.sync(), OK); eq(x.read(A), {"main": b"de y"})
 
-    # Deshacer: vuelve lo que habia antes de la descarga y se sube como version nueva.
+    # Undo: what was there before the download comes back and is uploaded as a new version.
     x.ask(A, "undo"); eq(x.sync(), OK, x.out); eq(x.read(A), {"main": b"de x"}); eq(x.state(A), ("O", 5, 5))
     eq(y.sync(), OK); eq(y.read(A), {"main": b"de x"})
 
-    # Un juego que vacia su partida no arrasa la de la nube.
+    # A game that empties its save doesn't wipe out the cloud one.
     y.write(A, {}); eq(y.sync(), OK); eq(y.state(A), ("C", 5, 5))
     y.ask(A, "cloud 5"); eq(y.sync(), OK); eq(y.read(A), {"main": b"de x"})
 
-    # Juego abierto: no se toca. Luego si.
+    # Game open: hands off. Afterwards, yes.
     x.write(A, V1); eq(x.sync(), OK)
     eq(y.sync(SIM_READONLY=1), OK); eq(y.state(A)[0], "D"); eq(y.read(A), {"main": b"de x"})
     eq(y.sync(SIM_BUSY=A), CANCEL + PEND); eq(y.read(A), {"main": b"de x"})
     eq(y.sync(), OK); eq(y.read(A), V1)
 
-    # Vacia y sin sincronizar nunca: baja sin preguntar, aunque se pida dejar la de aqui.
+    # Empty and never synced: downloads without asking, even if told to keep the local one.
     for ask in (None, "local"):
         shutil.rmtree(z.root / "saves" / A, ignore_errors=True); shutil.rmtree(z.sd / "state", ignore_errors=True); (z.sd / "state").mkdir()
         eq(z.sync(SIM_NOFORMAT=1), OK); eq(z.state(A)[0], "N"); z.write(A, {})
@@ -182,33 +182,33 @@ def scenarios(srv, data):
         if ask: z.ask(A, f"local {v}")
         eq(z.sync(), OK, z.out); eq(z.read(A), V1); eq(z.state(A), ("O", v, v)); eq(list((z.sd / "req").iterdir()), [])
 
-    # Lista de juegos.
+    # Game list.
     y.select(A, B); eq(y.sync(), OK); eq(x.sync(), OK); eq(x.selected(), sorted([A, B]))
-    x.select(B); eq(x.sync(), OK); eq(y.sync(), OK); eq(y.selected(), [B], "desmarcar llega a todas")
-    (x.sd / "games.txt").unlink(); eq(x.sync(), OK); eq(x.selected(), [B], "perder la lista no desmarca")
+    x.select(B); eq(x.sync(), OK); eq(y.sync(), OK); eq(y.selected(), [B], "deselecting reaches all of them")
+    (x.sd / "games.txt").unlink(); eq(x.sync(), OK); eq(x.selected(), [B], "losing the list does not deselect")
     many = [f"00040000{0x100 * i:08X}" for i in range(1, 251)]
     x.select(B, *many); eq(x.sync(), OK, x.out); eq(y.sync(), OK); eq(len(y.selected()), 251)
     x.select(A, B); eq(x.sync(), OK); eq(y.sync(), OK); eq(y.selected(), sorted([A, B]))
 
-    # Reinicio del servidor y partida de 5 MB.
+    # Server restart and a 5 MB save.
     big = {"f": os.urandom(5_000_000)}
     port = srv.port
     x.write(B, big); srv.stop()
-    eq(x.sync(), NET + PEND, "servidor caido")
+    eq(x.sync(), NET + PEND, "server down")
     srv = Srv(data, port); eq(x.sync(), OK)
     y.write(B, {"f": b"0"}); y.sync(); y.ask(B, "cloud 1"); eq(y.sync(), OK); eq(y.read(B), big)
 
-    # Otro usuario no ve nada de esta cuenta.
+    # Another user sees nothing of this account.
     cli(data, "adduser", "otro", stdin="contrasena2\n")
     o = Console("otro"); o.pair(srv.addr, cli(data, "code", "otro"))
     o.select(A); o.write(A, {"main": b"otro"}); eq(o.sync(), OK); eq(o.state(A), ("O", 1, 1)); eq(o.selected(), [A])
-    # Y emparejar una consola con otra cuenta no reutiliza versiones de la anterior.
+    # And pairing a console with another account doesn't reuse the previous one's versions.
     x.pair(srv.addr, cli(data, "code", "otro")); eq(x.sync(), OK); eq(x.state(A), ("C", 0, 1))
     return srv, x, y, z
 
 
 def faults(srv, data):
-    """Apagon y fallo en cada escritura de una descarga, con la partida sin commit atomico."""
+    """Power cut and failure on every write of a download, with the save lacking an atomic commit."""
     new, old = V2, V1
     src, dst = Console("origen"), Console("destino")
     cli(data, "adduser", "fallos", stdin="contrasena3\n")
@@ -228,15 +228,15 @@ def faults(srv, data):
         r = c.sync(**{kind: i})
         if kind == "SIM_CRASH":
             assert r == 77, (i, r, c.out)
-            # Antes de poder jugar se repara, aunque no haya red.
+            # Before it can be played it gets repaired, even without a network.
             c.sync(SIM_OFFLINE=1)
-        else:  # el mando sigue encendido: el propio proceso tiene que dejarlo entero
+        else:  # the console is still on: the process itself has to leave it whole
             if (c.sd / "restore.txt").exists():
                 c.run("recover")
         got = (c.read(C), c.secure(C))
-        assert got in ((old, 1), (new, 2)), f"{kind} {i}: partida mezclada {list(got[0])} {got[1]}\n{c.out}"
+        assert got in ((old, 1), (new, 2)), f"{kind} {i}: mixed save {list(got[0])} {got[1]}\n{c.out}"
         c.sync()
-        if c.state(C)[0] == "C":  # se perdio el estado: pregunta, pero no elige sola
+        if c.state(C)[0] == "C":  # the state was lost: it asks, but doesn't choose on its own
             c.ask(C, "cloud 2"); c.sync()
         assert (c.read(C), c.secure(C)) == (new, 2), f"{kind} {i}: {c.state(C)} {c.out}"
         assert c.state(C) == ("O", 2, 2), (kind, i, c.state(C))
@@ -246,15 +246,15 @@ def faults(srv, data):
     jobs = [(k, i) for k in ("SIM_CRASH", "SIM_FAIL") for i in range(1, n + 1)]
     with ThreadPoolExecutor(4) as ex:
         eq(sum(ex.map(one, jobs)), len(jobs))
-    eq(src.sync(), OK); eq(src.state(C), ("O", 2, 2), "ningun fallo subio nada")
+    eq(src.sync(), OK); eq(src.state(C), ("O", 2, 2), "no failure uploaded anything")
 
-    # Lo mismo creando la partida en una consola donde el juego no se ha abierto nunca.
+    # The same while creating the save on a console where the game has never been opened.
     (src.root / "format").mkdir(exist_ok=True); (src.root / "format" / C).write_text("5 77 1")
     src.write(C, {**new, "mas": b"z" * 9000}, 3); eq(src.sync(), OK); want = (src.read(C), 3)
     shutil.rmtree(dst.root / "saves" / C); shutil.rmtree(dst.sd / "state"); (dst.sd / "state").mkdir()
     probe = TMP / "probe2"; shutil.copytree(dst.root, probe)
     p = Console("probe2", probe); eq(p.sync(SIM_COUNT=TMP / "n"), OK, p.out); eq((p.read(C), p.secure(C)), want)
-    eq((probe / "format" / C).read_text(), "5 77 1", "las medidas viajan con la partida")
+    eq((probe / "format" / C).read_text(), "5 77 1", "the dimensions travel with the save")
     n = int((TMP / "n").read_text())
 
     def born(job):
@@ -272,19 +272,19 @@ def faults(srv, data):
     more = [(k, i) for k in ("SIM_CRASH", "SIM_FAIL") for i in range(1, n + 1)]
     with ThreadPoolExecutor(4) as ex:
         eq(sum(ex.map(born, more)), len(more))
-    eq(src.sync(), OK); eq(src.state(C), ("O", 3, 3), "ningun fallo subio nada")
+    eq(src.sync(), OK); eq(src.state(C), ("O", 3, 3), "no failure uploaded anything")
     return len(jobs) + len(more)
 
 
 def via(c, port, scheme="http"):
-    """Cambia la direccion del servidor sin volver a emparejar."""
+    """The server address changes without pairing again."""
     f = (c.sd / "server.txt").read_text().split(" ")
     f[1:4] = [scheme, "127.0.0.1", str(port)]
     (c.sd / "server.txt").write_text(" ".join(f))
 
 
 def attacker(srv, y):
-    """Un intermediario que cambia bytes: la consola no debe aceptar nada alterado."""
+    """A middleman that changes bytes: the console must not accept anything altered."""
     before, results, memory = y.read(B), [], {}
 
     def tamper(mode):
@@ -313,10 +313,10 @@ def attacker(srv, y):
         if mode == "replay":
             eq(got, OK); got = y.sync() % 100
         results.append(got); px.close()
-    eq(results, [PROTO, PROTO, NET, PROTO, REDIRECT, NET], "manipulacion")
+    eq(results, [PROTO, PROTO, NET, PROTO, REDIRECT, NET], "tampering")
     eq(y.read(B), before)
     via(y, srv.port)
-    # Clave incorrecta: el servidor la rechaza.
+    # Wrong key: the server rejects it.
     good = (y.sd / "server.txt").read_text()
     bad = good.strip()[:-1] + ("0" if good.strip()[-1] != "0" else "1")
     (y.sd / "server.txt").write_text(bad + "\n"); eq(y.sync() % 100, AUTH)
@@ -324,7 +324,7 @@ def attacker(srv, y):
 
 
 def tunnel(srv, data):
-    """Como a traves de Cloudflare: TLS, respuestas a trozos y conexiones que se cierran."""
+    """As through Cloudflare: TLS, chunked responses and connections that get closed."""
     certs = [make_cert(TMP, "ec"), make_cert(TMP, "rsa")]
     cli(data, "adduser", "tunel", stdin="contrasena4\n")
     a, b = Console("tunel-a"), Console("tunel-b")
@@ -334,20 +334,20 @@ def tunnel(srv, data):
     big = {"main": os.urandom(900_000), "b": b"z" * 50_000}
     a.select(C); a.write(C, big, 7)
     before = ec.connections
-    eq(a.sync(), OK, a.out); eq(a.state(C), ("O", 1, 1)); eq(ec.connections - before, 1, "una sola conexion")
+    eq(a.sync(), OK, a.out); eq(a.state(C), ("O", 1, 1)); eq(ec.connections - before, 1, "a single connection")
     b.write(C, V1); b.sync(); b.ask(C, "cloud 1"); eq(b.sync(), OK, b.out); eq((b.read(C), b.secure(C)), (big, 7))
     b.write(C, V2); eq(b.sync(), OK, b.out); eq(a.sync(), OK, a.out); eq(a.read(C), V2)
-    via(a, ec.port, "http"); eq(a.sync() % 100, NET, "http contra un puerto https")
-    via(a, srv.port); eq(a.sync(), OK, "cambiar de direccion no pierde la identidad")
-    # Segunda vuelta sin abrir ningun juego: no se vuelven a leer las partidas.
-    eq(a.sync(SIM_TRACE=1), OK); once = a.out.count("LEE")
-    eq(a.sync(SIM_TRACE=1, SIM_AGAIN=1), OK); eq((once, a.out.count("LEE")), (1, 1))
+    via(a, ec.port, "http"); eq(a.sync() % 100, NET, "http against an https port")
+    via(a, srv.port); eq(a.sync(), OK, "changing the address does not lose the identity")
+    # Second pass without opening any game: the saves aren't read again.
+    eq(a.sync(SIM_TRACE=1), OK); once = a.out.count("READ")
+    eq(a.sync(SIM_TRACE=1, SIM_AGAIN=1), OK); eq((once, a.out.count("READ")), (1, 1))
     ec.close(); rsa.close()
     return a, b
 
 
 def history(srv, data, a, b):
-    """Volver a una partida anterior desde la consola, y fijar para que no caduque."""
+    """Go back to a previous save from the console, and pin it so that it doesn't expire."""
     def api(c, method, path):
         eq(c.run("api", method, path), OK, c.out)
         status, _, body = c.out.partition("\n")
@@ -357,9 +357,9 @@ def history(srv, data, a, b):
     eq((st, [l[0] for l in lines[:-1]], lines[-2]), (200, ["2", "1", "end"], ["end"]))
     eq([bytes.fromhex(l[4]).decode() for l in lines[:2]], ["tunel-b", "tunel-a"])
     eq(api(a, "POST", f"/v1/pin/{C}/1?on=1")[0], 200)
-    eq(api(a, "POST", f"/v1/restore/{C}/1?parent=1")[0], 409, "la lista estaba vieja")
-    eq(api(a, "POST", f"/v1/restore/{C}/2?parent=2")[0], 400, "ya es la actual")
-    # Con cambios sin subir en la consola: se quedan en la copia de la SD.
+    eq(api(a, "POST", f"/v1/restore/{C}/1?parent=1")[0], 409, "the list was out of date")
+    eq(api(a, "POST", f"/v1/restore/{C}/2?parent=2")[0], 400, "it is already the current one")
+    # With changes not uploaded on the console: they stay in the backup on the SD card.
     a.write(C, {"main": b"sin subir"})
     eq(api(a, "POST", f"/v1/restore/{C}/1?parent=2"), (200, "3\n"))
     a.ask(C, "cloud 3"); eq(a.sync(), OK, a.out); eq(len(a.read(C)["main"]), 900_000); eq(a.secure(C), 7)
@@ -375,7 +375,7 @@ def history(srv, data, a, b):
 
 
 def account(srv, data, a, b):
-    """Lo que la app sabe de la cuenta: consolas con dibujo, juegos de otras, iconos y fechas."""
+    """What the app knows about the account: consoles with a picture, others' games, icons and dates."""
     def api(c, method, path, body=b""):
         f = TMP / "cuerpo"; f.write_bytes(body)
         r = subprocess.run([SIM, "api", method, path, f], env={**os.environ, "SIM_ROOT": str(c.root)}, capture_output=True, timeout=30)
@@ -387,14 +387,14 @@ def account(srv, data, a, b):
     eq(api(b, "POST", "/v1/me", f"{hx('Azul')} new2dsxl-turquesa".encode())[0], 200)
     for bad in (b"zz new3ds", b"616e61 <svg>", b"616e61", b""):
         eq(api(a, "POST", "/v1/me", bad)[0], 400)
-    # a tiene Majora instalado y sin marcar; b lo ve, aunque no lo tenga.
+    # a has Majora installed and not selected; b sees it, although it doesn't have it.
     eq(api(a, "POST", "/v1/library", f"{M} 1 {hx('Majora')}\n{C} 1 {hx('Juego C')}\n".encode())[0], 200)
     eq(api(b, "POST", "/v1/library", f"{N} 0 {hx('Pokémon X')}\n".encode())[0], 200)
     eq(api(b, "POST", "/v1/library", b"0004001000021000 1 61\n")[0], 400)
     icon = lambda t, k: struct.pack("<Q", int(t, 16)) + bytes([k, k + 1]) * 2304
     eq(api(a, "POST", "/v1/icons", icon(M, 1) + icon(C, 9))[0], 200)
     eq(api(a, "POST", "/v1/icons", icon(M, 1)[:-1])[0], 400)
-    eq(api(a, "POST", "/v1/icons", icon("0004000000999900", 1))[0], 400, "icono de un juego que nadie tiene")
+    eq(api(a, "POST", "/v1/icons", icon("0004000000999900", 1))[0], 400, "icon of a game nobody has")
     eq(api(b, "POST", "/v1/icons/get", f"{M} {N} {C}".encode()), (200, icon(M, 1) + icon(C, 9)))
     lines = [l.split() for l in api(b, "GET", "/v1/overview")[1].decode().split("\n")]
     eq(lines[-2], ["end"]); eq([len(l) for l in lines if l and l[0] in "dg"], [5, 5, 13, 13, 13])
@@ -402,7 +402,7 @@ def account(srv, data, a, b):
     g = {l[1]: l[2:] for l in lines if l and l[0] == "g"}
     eq((g[M][0], g[M][1], g[M][2], g[M][9], g[M][10]), ("0", "1", "0", "0", hx("Majora")))
     eq((g[N][1], g[N][9], g[C][0], g[C][8]), ("0", "1", "1", "new3dsxl-majora"))
-    # b lo marca sin tenerlo; a lo sube con la fecha de la partida.
+    # b selects it without having it; a uploads it with the save's date.
     b.select(C, M); eq(b.sync(), OK, b.out)
     a.write(M, {"main": b"tres dias"}); eq(a.sync(SIM_TIME=1790000000), OK, a.out); eq(a.state(M), ("O", 1, 1))
     lines = [l.split() for l in api(b, "GET", "/v1/overview")[1].decode().split("\n")]
@@ -410,20 +410,20 @@ def account(srv, data, a, b):
     eq((g[M][0], g[M][2], g[M][4], g[M][8]), ("1", "1", "1790000000", "new3dsxl-majora"))
     h = api(b, "GET", f"/v1/history/{M}")[1].decode().split()
     eq((h[5], h[6]), ("new3dsxl-majora", "1790000000"))
-    # Primera vez en b: elegir ya, sin pasar antes por el conflicto.
+    # First time on b: choose right away, without going through the conflict first.
     b.write(M, {"main": b"vieja de b"}); b.ask(M, "cloud 1"); eq(b.sync(SIM_TRACE=1), OK, b.out)
-    eq(b.read(M), {"main": b"tres dias"}); assert "LUZ" in b.out and "AVISO" not in b.out, b.out
+    eq(b.read(M), {"main": b"tres dias"}); assert "LIGHT" in b.out and "NEWS" not in b.out, b.out
     b.write(M, {"main": b"principal"}); eq(b.sync(), OK); eq(a.sync(), OK, a.out); eq(a.read(M), {"main": b"principal"})
-    # Subir y bajar: luz y ningun aviso. Sin cambios, nada. Conflicto: un aviso, una sola vez.
-    def seen(c): eq(c.sync(SIM_TRACE=1), OK, c.out); return [l for l in c.out.split("\n") if l.startswith(("LUZ", "AVISO"))]
-    a.write(M, {"main": b"luz"}); eq(seen(a), ["LUZ"]); eq(seen(a), []); eq(seen(b), ["LUZ"]); eq(seen(b), [])
-    a.write(M, {"main": b"una"}); b.write(M, {"main": b"otra"}); eq(seen(a), ["LUZ"])
-    eq(seen(b), ["AVISO 0"]); eq(b.state(M)[0], "C"); eq(seen(b), [])
-    b.ask(M, f"cloud {b.state(M)[2]}"); eq(seen(b), ["LUZ"]); eq(b.read(M), {"main": b"una"})
+    # Upload and download: light and no notification. No changes, nothing. Conflict: one notification, only once.
+    def seen(c): eq(c.sync(SIM_TRACE=1), OK, c.out); return [l for l in c.out.split("\n") if l.startswith(("LIGHT", "NEWS"))]
+    a.write(M, {"main": b"luz"}); eq(seen(a), ["LIGHT"]); eq(seen(a), []); eq(seen(b), ["LIGHT"]); eq(seen(b), [])
+    a.write(M, {"main": b"una"}); b.write(M, {"main": b"otra"}); eq(seen(a), ["LIGHT"])
+    eq(seen(b), ["NEWS 0"]); eq(b.state(M)[0], "C"); eq(seen(b), [])
+    b.ask(M, f"cloud {b.state(M)[2]}"); eq(seen(b), ["LIGHT"]); eq(b.read(M), {"main": b"una"})
 
 
 def upgrade(srv, data, a, b):
-    """Una base de datos de la version anterior sigue valiendo."""
+    """A database from the previous version is still valid."""
     srv.stop()
     db = sqlite3.connect(data / "savesync.db")
     for t, cols in (("versions", ("dev_id", "design", "saved")), ("devices", ("design",))):
@@ -464,7 +464,7 @@ def web(srv, y):
     code = re.search(rb'class="code">([^<]+)<', page)[1].decode()
     want = server.qr.svg(f"savesync:saves.ejemplo.com#{code.replace('-', '')}").encode()
     assert want in page and b"<strong>saves.ejemplo.com</strong>" in page
-    # Desde el propio PC no se sabe que direccion vale para la consola, salvo que haya tunel o se diga.
+    # From the PC itself there is no telling which address works for the console, unless there is a tunnel or it is set.
     eq(server.public_address("localhost:8380"), ""); eq(server.public_address("192.168.1.5:8380"), "192.168.1.5")
     server._quick[:] = time.time(), "a-b.trycloudflare.com"
     eq(server.public_address("localhost:8380"), "a-b.trycloudflare.com"); eq(server.public_address("192.168.1.5:8380"), "a-b.trycloudflare.com")
@@ -474,7 +474,7 @@ def web(srv, y):
     w = Console("web <b>x"); w.pair(srv.addr, code)
     page = go("GET", "/", cookie=ck)[1]
     assert b"web &lt;b&gt;x" in page and b"<b>x" not in page
-    # Volver a una version antigua crea una nueva, y las consolas la reciben.
+    # Going back to an old version creates a new one, and the consoles receive it.
     old = y.read(A); y.select(A, B); y.write(A, {"main": b"mala"}); eq(y.sync(), OK)
     v = y.state(A)[1]
     eq(go("POST", "/volver", {"csrf": csrf, "tid": A, "v": v - 1}, ck)[0], 303)
@@ -484,18 +484,18 @@ def web(srv, y):
     eq(go("POST", "/fijar", {"csrf": csrf, "tid": A, "v": 1, "on": 1}, ck)[0], 303)
     eq(go("GET", f"/icono/{A}", cookie=ck)[0], 404); eq(go("GET", f"/icono/{A}")[0], 303)
     assert b"Soltar" in go("GET", f"/juego/{A}", cookie=ck)[1]
-    # Revocar.
+    # Revoke.
     dev = (y.sd / "server.txt").read_text().split()[4]
-    eq(go("POST", "/revocar", {"csrf": csrf, "id": dev}, ck)[0], 303); eq(y.sync(SIM_TRACE=1) % 100, AUTH); eq(y.out.count("AVISO 2"), 1)
+    eq(go("POST", "/revocar", {"csrf": csrf, "id": dev}, ck)[0], 303); eq(y.sync(SIM_TRACE=1) % 100, AUTH); eq(y.out.count("NEWS 2"), 1)
     eq(go("POST", "/salir", {"csrf": csrf}, ck)[0], 303); eq(go("GET", f"/juego/{A}", cookie=ck)[0], 303)
-    # Por el tunel cuenta la IP real de cada uno; en el puerto normal no se puede fingir.
+    # Through the tunnel each visitor's real IP address counts; on the normal port it can't be faked.
     def bad(n, port=None, **h):
         return 429 in [go("POST", "/entrar", {"user": "ana", "pw": "mala"}, port=port, **h)[0] for _ in range(n)]
     eq(bad(12, srv.tunnel, CF_Connecting_IP="203.0.113.5"), True)
     st, _, ck = go("POST", "/entrar", {"user": "ana", "pw": "contrasena1"}, port=srv.tunnel,
                    CF_Connecting_IP="203.0.113.6", X_Forwarded_Proto="https"); eq((st, "Secure" in ck), (303, True))
     assert bad(12, CF_Connecting_IP="203.0.113.7") and bad(1, CF_Connecting_IP="203.0.113.8")
-    # Un cuerpo sin leer no se puede colar como otra peticion en la misma conexion.
+    # An unread body can't be slipped in as another request on the same connection.
     with socket.create_connection(("127.0.0.1", srv.port)) as c:
         c.settimeout(5)
         c.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nContent-Length: 40\r\n\r\nGET /salud HTTP/1.1\r\nHost: x\r\n\r\n       ")
@@ -520,7 +520,7 @@ try:
     srv = upgrade(srv, data, a, b)
     web(srv, y)
     assert "ERROR" not in (TMP / "server.log").read_text(), (TMP / "server.log").read_text()[-3000:]
-    print(f"sync: OK ({passed} comprobaciones, {n} apagones y fallos simulados, {time.time() - t0:.0f} s)")
+    print(f"sync: OK ({passed} checks, {n} simulated power cuts and failures, {time.time() - t0:.0f} s)")
 finally:
     if srv:
         srv.stop()

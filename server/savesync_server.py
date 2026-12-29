@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Servidor de Resume. Solo usa la biblioteca estandar de Python (3.9+).
+"""The Resume server. Only uses Python's standard library (3.9+).
 
-  savesync_server.py adduser NOMBRE     crea un usuario (pide la contrasena)
-  savesync_server.py passwd NOMBRE      cambia la contrasena
-  savesync_server.py code NOMBRE        genera un codigo para emparejar una consola
+  savesync_server.py adduser NAME       creates a user (asks for the password)
+  savesync_server.py passwd NAME        changes the password
+  savesync_server.py code NAME          generates a code to pair a console
   savesync_server.py serve [--host 0.0.0.0] [--port 8380] [--tunnel-port 8381]
 
-Los datos van en --data (o SAVESYNC_DATA), por defecto ./data.
+Data goes in --data (or SAVESYNC_DATA), ./data by default.
 
-Protocolo de las consolas: HTTP con cada peticion y cada respuesta firmadas con
-HMAC-SHA256. La clave de la consola nunca viaja: ambos lados la derivan del codigo
-de emparejamiento. El cifrado lo pone el tunel (HTTPS); en la red local va en claro,
-y quien la escuche puede ver las partidas, pero no suplantar a nadie ni alterarlas.
+Console protocol: HTTP with every request and every response signed with
+HMAC-SHA256. The console's key never travels: both sides derive it from the pairing
+code. Encryption is up to the tunnel (HTTPS); on the local network it is in the clear,
+and an eavesdropper can see the saves, but not impersonate anyone or alter them.
 
---tunnel-port es un segundo puerto solo para cloudflared. Ahi, y solo ahi, se cree la
-cabecera CF-Connecting-IP: en el otro cualquiera podria inventarsela.
+--tunnel-port is a second port just for cloudflared. There, and only there, the
+CF-Connecting-IP header is trusted: on the other one anybody could make it up.
 """
 import argparse
 import calendar
@@ -46,12 +46,12 @@ MAX_SAVE = 64 * 1024 * 1024
 MAX_SMALL = 128 * 1024
 MAX_GAMES = 256
 MAX_ICONS = 256 * 1024
-KEEP_VERSIONS = 30  # ademas de las fijadas, que no caducan
+KEEP_VERSIONS = 30  # plus the pinned ones, which never expire
 MAX_PINNED = 50
 MAX_LIBRARY = 1500
 ICON_REC = 8 + 48 * 48 * 2
 DESIGN_RE = re.compile(r"[a-z0-9-]{1,30}\Z")
-try:  # los dibujos de las consolas; sin el fichero el panel funciona igual, sin dibujos
+try:  # the console pictures; without the file the panel works just the same, minus the pictures
     DESIGNS = json.loads(Path(__file__).with_name("consoles.json").read_text())
 except OSError:
     DESIGNS = {}
@@ -62,7 +62,7 @@ except OSError:
 CODE_TTL = 15 * 60
 NONCE_TTL = 15 * 60
 WEB_TTL = 12 * 3600
-CODE_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # sin 0/O ni 1/I
+CODE_CHARS = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"  # no 0/O or 1/I
 TID_RE = re.compile(r"00040000[0-9A-F]{8}\Z")
 
 SCHEMA = """
@@ -109,12 +109,12 @@ def clean_name(s, limit):
 
 
 def local(t):
-    """Segundos desde 1970 en hora local. 0 sigue siendo 0: no se sabe."""
+    """Seconds since 1970 in local time. 0 stays 0: unknown."""
     return calendar.timegm(time.localtime(t)) if t else 0
 
 
 def icon_png(data):
-    """Icono de la 3DS (RGB565 en bloques de 8x8 y orden Morton) a PNG."""
+    """3DS icon (RGB565 in 8x8 blocks, Morton order) to PNG."""
     px = struct.unpack("<2304H", data)
     rows = bytearray()
     for y in range(48):
@@ -129,7 +129,7 @@ def icon_png(data):
 
 
 def pack_digest(data, tid):
-    """Valida la estructura de un paquete y devuelve su huella (ver common/pack.c)."""
+    """Validates a package's structure and returns its fingerprint (see common/pack.c)."""
     if len(data) < 32 or data[:4] != b"SSPK" or struct.unpack_from("<I", data, 4)[0] != 1:
         raise ValueError("cabecera")
     if "%016X" % struct.unpack_from("<Q", data, 8)[0] != tid:
@@ -178,7 +178,7 @@ class Store:
         with self.lock, self.db:
             return self.db.execute(sql, args).rowcount
 
-    # ---- usuarios y consolas ----
+    # ---- users and consoles ----
 
     def add_user(self, name, pw):
         self.run("INSERT INTO users(name,pw,acct) VALUES(?,?,?)", name, hash_password(pw), secrets.token_hex(8))
@@ -210,7 +210,7 @@ class Store:
         self.run("UPDATE devices SET name=?, design=? WHERE id=?", name, design, dev_id)
 
     def set_library(self, dev, text):
-        """Lo que tiene instalado una consola: "TITLEID 0|1 nombre_en_hex" por linea."""
+        """What a console has installed: "TITLEID 0|1 name_in_hex" per line."""
         rows = []
         for line in text.splitlines()[:MAX_LIBRARY]:
             tid, has, name_hex = line.split(" ")
@@ -225,7 +225,7 @@ class Store:
                                 "name=CASE name WHEN '' THEN excluded.name ELSE name END", (dev["user_id"], tid, name))
 
     def put_icons(self, user_id, data):
-        """Paquetes de Title ID (8 bytes) + icono de 48x48 en RGB565, tal cual esta en la consola."""
+        """Bundles of Title ID (8 bytes) + 48x48 RGB565 icon, just as it is on the console."""
         if not data or len(data) % ICON_REC:
             raise Reject(400, "iconos")
         with self.lock, self.db:
@@ -244,7 +244,7 @@ class Store:
         return b"".join(out)
 
     def overview(self, user_id):
-        """Todo lo que la app ensena de la cuenta: consolas y juegos, instalados aqui o no."""
+        """Everything the app shows about the account: consoles and games, installed here or not."""
         hx = lambda s: (s or "").encode().hex() or "-"
         devices = self.all("SELECT * FROM devices WHERE user_id=? ORDER BY created, rowid", user_id)
         out = [f"t {local(time.time())}\n"]
@@ -262,7 +262,7 @@ class Store:
                        f"{','.join(where.get(g['tid'], [])) or '-'} {hx(g['name'])}\n")
         return "".join(out) + "end\n"
 
-    # ---- partidas ----
+    # ---- saves ----
 
     def blob(self, user_id, tid, version):
         return self.root / "saves" / str(user_id) / tid / f"{version:08d}.sspk"
@@ -300,7 +300,7 @@ class Store:
         return "".join(out) + "end\n"
 
     def put_save(self, user_id, tid, parent, digest, data, device, dev_id="", design="", saved=0):
-        """Anade una version solo si `parent` sigue siendo la ultima. None = conflicto."""
+        """Adds a version only if `parent` is still the latest. None = conflict."""
         try:
             real = pack_digest(data, tid)
         except (ValueError, struct.error):
@@ -342,7 +342,7 @@ class Store:
         return data
 
     def promote(self, user_id, tid, version, dev=None, parent=None):
-        """Vuelve a una version antigua creando una nueva, sin borrar nada. None = conflicto."""
+        """Goes back to an old version by creating a new one, deleting nothing. None = conflict."""
         with self.lock:
             data = self.get_save(user_id, tid, version)
             last = self.one("SELECT MAX(version) v FROM versions WHERE user_id=? AND tid=?", user_id, tid)["v"]
@@ -363,19 +363,19 @@ class Store:
                 raise Reject(404, "no existe")
 
     def history(self, user_id, tid):
-        # El dibujo, el que tenga ahora la consola; si ya no existe, el que tenia entonces.
+        # The console's current picture; if the console is gone, the one it had back then.
         return self.all("""SELECT v.version, v.created, v.size, v.pinned, v.device, v.saved, COALESCE(NULLIF(d.design,''), v.design) design
             FROM versions v LEFT JOIN devices d ON d.id=v.dev_id WHERE v.user_id=? AND v.tid=? ORDER BY v.version DESC""", user_id, tid)
 
     def history_text(self, user_id, tid):
-        # La consola no sabe de zonas horarias: se le manda ya la hora local.
+        # The console knows nothing about time zones: it is sent the local time.
         out = [f"{v['version']} {local(v['created'])} {v['size']} {v['pinned']} {v['device'].encode().hex() or '-'} "
                f"{v['design'] or '-'} {v['saved']}\n" for v in self.history(user_id, tid)[:MAX_PINNED + KEEP_VERSIONS]]
         return "".join(out) + "end\n"
 
 
 class Limiter:
-    """Frena intentos repetidos de contrasena o de codigo por IP."""
+    """Slows down repeated password or code attempts per IP address."""
 
     def __init__(self, limit=10, window=300):
         self.limit, self.window, self.hits, self.lock = limit, window, {}, threading.Lock()
@@ -405,10 +405,10 @@ _quick = [0, ""]
 
 
 def quick_tunnel():
-    """La direccion del tunel de prueba de Cloudflare, que cambia sola. "" si no hay."""
+    """The address of the Cloudflare test tunnel, which changes on its own. "" if there is none."""
     if time.time() - _quick[0] > 20:
         try:
-            with urlopen(f"http://{os.environ.get('SAVESYNC_QUICK', 'rapido:20241')}/quicktunnel", timeout=2) as r:
+            with urlopen(f"http://{os.environ.get('SAVESYNC_QUICK', 'quick:20241')}/quicktunnel", timeout=2) as r:
                 host = json.load(r).get("hostname", "")
         except (OSError, ValueError, AttributeError):
             host = ""
@@ -417,7 +417,7 @@ def quick_tunnel():
 
 
 def public_address(host=""):
-    """Lo que tiene que usar la consola. host: por donde ha entrado quien mira la web."""
+    """What the console has to use. host: how whoever is looking at the web page got in."""
     fixed = os.environ.get("SAVESYNC_URL", "").strip().rstrip("/")
     if fixed:
         return fixed.removeprefix("https://")
@@ -432,7 +432,7 @@ def public_address(host=""):
 
 
 def pair_text(addr, code):
-    """Lo que lleva el QR (ver pollScan en app/source/main.c)."""
+    """What the QR code carries (see pollScan in app/source/main.c)."""
     return f"savesync:{addr}#{code}"
 
 
@@ -443,7 +443,7 @@ class Server(ThreadingHTTPServer):
         super().__init__(addr, Handler)
         self.store = store
         self.tunnel = shared is not None
-        # Los dos puertos comparten sesiones y limites.
+        # Both ports share sessions and limits.
         self.nonces, self.web, self.state_lock, self.limiter, self.pw_lock = \
             shared.shared() if shared else ({}, {}, threading.Lock(), Limiter(), threading.Semaphore(2))
 
@@ -455,7 +455,7 @@ class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "SaveSync"
     sys_version = ""
-    timeout = 120  # mas que los 90 s que cloudflared guarda una conexion
+    timeout = 120  # more than the 90 s cloudflared keeps a connection
 
     def log_message(self, fmt, *args):
         line = (fmt % args).encode("ascii", "backslashreplace").decode()
@@ -474,7 +474,7 @@ class Handler(BaseHTTPRequestHandler):
     def store(self):
         return self.server.store
 
-    # ---- comun ----
+    # ---- shared ----
 
     def body(self, limit):
         try:
@@ -497,7 +497,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
-        # Si no se ha leido el cuerpo, lo que queda en la conexion no es otra peticion.
+        # If the body hasn't been read, what remains in the connection is not another request.
         if self.pending or self.close_connection:
             self.close_connection = True
             self.send_header("Connection", "close")
@@ -518,7 +518,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(e.status, e.text + "\n")
         except (ConnectionError, TimeoutError):
             self.close_connection = True
-        except Exception as e:  # noqa: BLE001 - una peticion rota no debe tumbar nada
+        except Exception as e:  # noqa: BLE001 - a broken request must not bring anything down
             self.log_message("ERROR %r", e)
             self.close_connection = True
             try:
@@ -528,7 +528,7 @@ class Handler(BaseHTTPRequestHandler):
 
     do_GET = do_POST = handle_any
 
-    # ---- consolas ----
+    # ---- consoles ----
 
     def api(self):
         ip = self.ip
@@ -573,7 +573,7 @@ class Handler(BaseHTTPRequestHandler):
         want = mac(dev["key"], "Q", nonce["cn"], sn, count, self.command, self.path, sha).hexdigest()
         if not hmac.compare_digest(want, h.get("X-SS-MAC", "")):
             raise Reject(401, "firma")
-        with self.server.state_lock:  # cada numero sirve una sola vez
+        with self.server.state_lock:  # each number works only once
             if count <= nonce["count"]:
                 raise Reject(401, "repetida")
             nonce["count"] = count
@@ -649,7 +649,7 @@ class Handler(BaseHTTPRequestHandler):
             return 200, f"{user['name'].encode().hex()} {dev['name'].encode().hex()}\n".encode()
         raise Reject(404, "no existe")
 
-    # ---- panel web ----
+    # ---- web panel ----
 
     def session(self):
         c = SimpleCookie(self.headers.get("Cookie", ""))
@@ -711,8 +711,8 @@ class Handler(BaseHTTPRequestHandler):
         ip = self.ip
         self.server.limiter.check(ip)
         user = self.store.one("SELECT * FROM users WHERE name=?", form.get("user", ""))
-        # Con un usuario inexistente se calcula igual, para no revelar cuales existen.
-        with self.server.pw_lock:  # comprobar una contrasena gasta 16 MB: de dos en dos
+        # With a user that doesn't exist it is computed all the same, so as not to reveal which ones do.
+        with self.server.pw_lock:  # checking a password takes 16 MB: two at a time
             ok = check_password(form.get("pw", "")[:1024], user["pw"] if user else DUMMY_PW)
         if not user or not ok:
             self.server.limiter.fail(ip)
@@ -775,7 +775,7 @@ class Handler(BaseHTTPRequestHandler):
         icons = {r["tid"] for r in self.store.all("SELECT tid FROM icons WHERE user_id=?", s["user"])}
         for g in self.store.games(s["user"]):
             if not g["selected"] and not g["version"]:
-                continue  # solo instalado en alguna consola
+                continue  # only installed on some console
             name = f'<a href="/juego/{g["tid"]}">{e(g["name"] or g["tid"])}</a>'
             pic = f'<img src="/icono/{g["tid"]}" alt="" width="40" height="40">' if g["tid"] in icons else ""
             last = f"{when(g['created'])}<small>{e(g['device'])}</small>" if g["version"] else "Sin partida aún"

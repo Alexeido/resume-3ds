@@ -1,48 +1,50 @@
-# Guardar las partidas en GitHub
+# Saving to GitHub
 
-No hay que montar nada: la consola habla directamente con GitHub. Hay dos formas.
+There is nothing to set up: the console talks directly to GitHub. There are two ways.
 
-**GitHub automático.** Escaneas el QR con el móvil, entras en tu cuenta y escribes el código.
-La app crea sola un repositorio privado, `partidas-3ds`, y no hay que hacer nada más. A cambio,
-el permiso vale para **todos tus repositorios** (leer y cambiar, no borrar) y se guarda en la SD.
+**Automatic GitHub** (*GitHub automático*). Scan the QR code with your phone, sign in to your account
+and type the code. The app creates a private repository, `partidas-3ds`, on its own, and there is
+nothing else to do. In exchange, the access covers **all your repositories** (read and change, not
+delete) and is stored on the SD card.
 
-**GitHub, un repositorio.** Un poco más largo, pero el permiso es solo para ese repositorio:
+**GitHub, one repository** (*GitHub, un repositorio*). It takes a little longer, but the access is
+only for that repository:
 
-1. En la app elige **GitHub, un repositorio**. Sale un QR y un código: escanéalo con el móvil, entra en tu
-   cuenta y escribe el código.
-2. Con los otros dos QR, crea un repositorio **privado** y dale permiso a Resume solo en ese
-   (*Only select repositories*). La app no acepta repositorios públicos.
-3. En las demás consolas basta con el código: el repositorio ya aparece.
+1. In the app, choose **GitHub, un repositorio**. It shows a QR code and a code: scan it with your
+   phone, sign in to your account and type the code.
+2. With the other two QR codes, create a **private** repository and give Resume access to that one
+   only (*Only select repositories*). The app doesn't accept public repositories.
+3. On your other consoles the code is enough: the repository already shows up.
 
-Cada partida es un commit, con el juego y la consola en el mensaje. Si dos consolas guardan a
-la vez, GitHub rechaza la segunda y la consola vuelve a mirar: no se pierde nada. En el
-repositorio, `index.txt` tiene la última partida de cada juego, `history/` las versiones,
-`saves/` las partidas, y `library.txt` e `icons/` los juegos de cada consola.
+Each save is a commit, with the game and the console in the message. If two consoles save at the
+same time, GitHub rejects the second one and the console checks again: nothing is lost. In the
+repository, `index.txt` has the latest save of each game, `history/` the versions, `saves/` the
+saves, and `library.txt` and `icons/` the games on each console.
 
-Hay que saber que:
+Keep in mind that:
 
-- **El permiso se guarda en la SD** (`/3ds/SaveSync/github.txt`). Quien tenga la SD puede leer y
-  cambiar ese repositorio (con el automático, todos los tuyos). Se retira en GitHub → Settings → Applications.
-- Las partidas van sin cifrar dentro del repositorio.
-- Se guardan 30 versiones de cada juego y las fijadas (hasta 50). Las que se quitan siguen en el
-  historial de git, así que el repositorio solo crece. Si algún día pesa demasiado, crea otro.
-- La consola debe tener bien la fecha, o no podrá comprobar que habla con GitHub.
-- Al pasar de un servidor a GitHub, o al revés, no se copia el historial. Cada consola sube lo
-  que tiene y, si no coincide, pregunta.
+- **The access token is stored on the SD card** (`/3ds/SaveSync/github.txt`). Whoever has the SD card
+  can read and change that repository (with the automatic option, all of yours). You can revoke it in
+  GitHub → Settings → Applications.
+- Saves are not encrypted inside the repository.
+- 30 versions of each game are kept, plus the pinned ones (up to 50). The ones that are removed stay
+  in the git history, so the repository only grows. If it ever gets too big, create another one.
+- The console's date must be right, or it won't be able to check that it is talking to GitHub.
+- Moving from a server to GitHub, or the other way round, doesn't copy the history. Each console
+  uploads what it has and asks if it doesn't match.
 
-## Para quien compile la app
+## If you build the app
 
-Hay que registrar la app en GitHub, una vez para todos los que usen ese `.cia`. No hacen falta
-secretos ni claves. Lo que se deje vacío en `github.mk` no sale en la app.
+The app has to be registered with GitHub, once for everybody using that `.cia`. No secrets or keys
+are needed. Whatever is left empty in `github.mk` doesn't show up in the app.
 
-Para *GitHub automático*, una *OAuth App*: Settings → Developer settings → OAuth Apps → New OAuth
-App, con cualquier nombre y direcciones, y **Enable Device Flow** marcado. Su *Client ID* va en
-`GH_OAUTH_ID`.
+For *Automatic GitHub*, an *OAuth App*: Settings → Developer settings → OAuth Apps → New OAuth App,
+with any name and URLs, and **Enable Device Flow** ticked. Its *Client ID* goes in `GH_OAUTH_ID`.
 
-Para *GitHub, un repositorio*, una *GitHub App*:
+For *GitHub, one repository*, a *GitHub App*:
 
-1. En GitHub → Settings → Developer settings → GitHub Apps → New GitHub App: cualquier nombre y
-   página, sin *Webhook*, permiso de repositorio **Contents: Read and write**, y *Any account*
-   si la van a usar otras personas.
-2. Marca **Enable Device Flow**.
-3. Pon el *Client ID* y el nombre que sale en su dirección en `github.mk`, y compila.
+1. In GitHub → Settings → Developer settings → GitHub Apps → New GitHub App: any name and homepage,
+   no *Webhook*, repository permission **Contents: Read and write**, and *Any account* if other
+   people are going to use it.
+2. Tick **Enable Device Flow**.
+3. Put the *Client ID* and the name that appears in its URL in `github.mk`, and build.

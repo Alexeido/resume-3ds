@@ -3,7 +3,7 @@
 #include <string.h>
 #include "designs.h"
 
-#define Z 0.5f // todo a la misma altura: lo ultimo que se dibuja queda encima
+#define Z 0.5f // everything at the same depth: the last thing drawn is on top
 
 static C3D_RenderTarget *s_top, *s_bot;
 static C2D_TextBuf s_buf;
@@ -69,7 +69,7 @@ void uiConsoleBig(int d, float x, float y)
     if (d != s_bigFor && d >= 0 && d < DESIGN_COUNT) {
         char path[64];
         snprintf(path, sizeof(path), "romfs:/c/%s.t3x", g_designs[d].slug);
-        if (s_big) C2D_SpriteSheetFree(s_big); // el fotograma anterior ya esta acabado: ver uiBegin
+        if (s_big) C2D_SpriteSheetFree(s_big); // the previous frame is already finished: see uiBegin
         s_big = C2D_SpriteSheetLoad(path);
         s_bigFor = d;
     }
@@ -118,11 +118,11 @@ float uiText(float x, float y, float size, u32 color, Align a, float max, const 
     if (max > 0 && w > max) {
         size_t n = strlen(s);
         if (n > sizeof(cut) - 4) n = sizeof(cut) - 4;
-        // Primero a ojo y luego de letra en letra, para no llenar el buffer de texto.
+        // First a guess, then letter by letter, so as not to fill the text buffer.
         n = n * max / w + 2 < n ? (size_t)(n * max / w) + 2 : n;
         do {
             if (n) n--;
-            while (n && ((u8)s[n] & 0xC0) == 0x80) n--; // sin partir una letra UTF-8
+            while (n && ((u8)s[n] & 0xC0) == 0x80) n--; // without splitting a UTF-8 character
             memcpy(cut, s, n);
             strcpy(cut + n, "...");
             w = width(cut, size, &t);

@@ -7,13 +7,13 @@
 #include "tz.h"
 
 #define PM_PRODUCT_PREFIX "SAVESYNC-PM"
-#define STUCK_MS 20000 // sin noticias del modulo
+#define STUCK_MS 20000 // no news from the module
 
 bool g_running, g_autoOn;
-static __thread char *s_msg; // por hilo: arrancar el modulo va en el suyo
+static __thread char *s_msg; // per thread: starting the module has its own
 static __thread size_t s_cap;
 
-extern Result lumaControlService(u32 op, Handle *out, const char *name); // svc 0xB0 de Luma
+extern Result lumaControlService(u32 op, Handle *out, const char *name); // Luma's svc 0xB0
 
 static void say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void say(const char *fmt, ...)
@@ -38,7 +38,7 @@ static u8 *readAll(const char *path, size_t *len)
     return b;
 }
 
-// 1 = copiado, 0 = ya era igual, -1 = error
+// 1 = copied, 0 = was already the same, -1 = error
 static int installFile(const char *from, const char *to)
 {
     size_t a, b;
@@ -62,14 +62,14 @@ bool moduleRunning(void)
         Handle p;
         s64 tid = 0;
         if (R_FAILED(svcOpenProcess(&p, pids[i]))) continue;
-        Result res = svcGetProcessInfo(&tid, p, 0x10001); // extension de Luma: Title ID
+        Result res = svcGetProcessInfo(&tid, p, 0x10001); // Luma extension: Title ID
         svcCloseHandle(p);
         if (R_SUCCEEDED(res) && (u64)tid == SS_MODULE_TID) return true;
     }
     return false;
 }
 
-// El pm que corresponde al Luma que esta funcionando; NULL si no hay.
+// The pm that matches the running Luma; NULL if there is none.
 static const char *pmForLuma(u32 v[3])
 {
     static const struct { u8 major, minor; const char *path; } all[] = {{13, 4, "romfs:/pm-13.4.cxi"}, {13, 5, "romfs:/pm-13.5.cxi"}};
@@ -83,19 +83,19 @@ static const char *pmForLuma(u32 v[3])
     return NULL;
 }
 
-// 0 = no hay, 1 = es el nuestro, 2 = es de otro proyecto
+// 0 = none, 1 = ours, 2 = from another project
 static int installedPm(void)
 {
     char code[16] = {0};
     FILE *f = fopen(SD(SS_PM_CXI), "rb");
     if (!f) return 0;
-    fseek(f, 0x150, SEEK_SET); // product code de la cabecera NCCH
+    fseek(f, 0x150, SEEK_SET); // product code in the NCCH header
     size_t n = fread(code, 1, sizeof(code), f);
     fclose(f);
     return n == sizeof(code) && memcmp(code, PM_PRODUCT_PREFIX, strlen(PM_PRODUCT_PREFIX)) == 0 ? 1 : 2;
 }
 
-// Pone al dia el pm nuestro, si esta puesto. 1 si ha cambiado.
+// Brings our pm up to date, if it is in place. 1 if it changed.
 static int updatePm(void)
 {
     u32 v[3];
@@ -223,19 +223,19 @@ bool moduleStart(char *msg, size_t cap)
     return R_SUCCEEDED(res);
 }
 
-// ---- Hablar con el modulo ----
+// ---- Talking to the module ----
 
 typedef struct {
     ModReply reply;
-    volatile u32 beats;          // sube con cada paso: si se para, es que algo no contesta
+    volatile u32 beats;          // goes up with each step: if it stops, something is not answering
     volatile bool over, leave;
     const char *volatile step;
-    u32 seen;                    // lo lleva modulePoll
+    u32 seen;                    // driven by modulePoll
     u64 seenAt;
 } Run;
 static Run *s_run;
 
-// Los pasos quedan en la SD: si la consola se para entera, ahi se ve en cual.
+// The steps are kept on the SD card: if the whole console freezes, they show where.
 static void step(Run *r, const char *what)
 {
     FILE *f = fopen(SD(SS_DIR "/modulo.txt"), r->beats ? "a" : "w");
@@ -268,7 +268,7 @@ static void talk(Run *r)
         if (!moduleStart(m->msg, sizeof(m->msg))) return;
     } else say("Ya estaba funcionando.");
     step(r, "conectar");
-    for (int i = 0; i < 80 && R_FAILED(svcConnectToPort(&port, SS_PORT)); i++) { // recien arrancado tarda un poco
+    for (int i = 0; i < 80 && R_FAILED(svcConnectToPort(&port, SS_PORT)); i++) { // it takes a moment after starting
         port = 0;
         r->beats++;
         svcSleepThread(100 * 1000 * 1000LL);
@@ -281,7 +281,7 @@ static void talk(Run *r)
         step(r, "pedir la vuelta");
         m->ok = call(port, SS_CMD_APPSYNC, NULL);
         step(r, "sincronizar");
-        while (m->ok && !r->leave) { // mientras la sesion siga abierta, puede escribir partidas
+        while (m->ok && !r->leave) { // while the session stays open, it can write saves
             svcSleepThread(200 * 1000 * 1000LL);
             m->ok = call(port, SS_CMD_STATUS, st);
             r->beats++;
@@ -335,7 +335,7 @@ ModState modulePoll(ModReply *out)
     if (osGetTime() - r->seenAt < STUCK_MS) return MOD_BUSY;
     *out = (ModReply){.sync = r->reply.sync};
     snprintf(out->msg, sizeof(out->msg), "El módulo no contesta (al %s). Reinicia la consola y mira /3ds/SaveSync/log.txt.", r->step ? r->step : "empezar");
-    s_run = NULL; // el hilo sigue esperando con el suyo: no se puede liberar
+    s_run = NULL; // the thread is still waiting with its own: it can't be freed
     return MOD_STUCK;
 }
 

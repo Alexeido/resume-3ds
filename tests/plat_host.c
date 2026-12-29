@@ -1,11 +1,11 @@
-// Consola simulada: la SD es la carpeta SIM_ROOT, y cada partida SIM_ROOT/saves/<TID>/.
-// Las escrituras van directas a la partida, sin commit atomico: el peor caso.
-//   SIM_CRASH=n  apagon justo antes de la escritura n
-//   SIM_FAIL=n   falla solo la escritura n
-//   SIM_TIME=n   fecha de las partidas
-//   SIM_NOFORMAT la consola no deja crear partidas; SIM_MISSING=<TID> no instalado
-//   SIM_GITHUB=puerto  GitHub de mentira en 127.0.0.1 (tests/fake_github.py)
-//   SIM_OFFLINE, SIM_BUSY=<TID>, SIM_COUNT=fichero (guarda cuantas escrituras hubo)
+// Simulated console: the SD card is the SIM_ROOT folder, and each save SIM_ROOT/saves/<TID>/.
+// Writes go straight to the save, without an atomic commit: the worst case.
+//   SIM_CRASH=n  power cut right before write n
+//   SIM_FAIL=n   only write n fails
+//   SIM_TIME=n   date of the saves
+//   SIM_NOFORMAT the console won't create saves; SIM_MISSING=<TID> not installed
+//   SIM_GITHUB=port  fake GitHub at 127.0.0.1 (tests/fake_github.py)
+//   SIM_OFFLINE, SIM_BUSY=<TID>, SIM_COUNT=file (stores how many writes there were)
 #include <dirent.h>
 #include <errno.h>
 #include <stdarg.h>
@@ -46,7 +46,7 @@ static const char *inSave(uint64_t tid, const uint16_t *p16)
     char t[17];
     ssFormatTid(tid, t);
     int n = snprintf(b, sizeof(b), "%s/saves/%s", getenv("SIM_ROOT"), t);
-    for (; p16 && *p16; p16++) { // basta con el plano basico
+    for (; p16 && *p16; p16++) { // the basic plane is enough
         unsigned c = *p16;
         if (c < 0x80) b[n++] = (char)c;
         else if (c < 0x800) { b[n++] = (char)(0xC0 | c >> 6); b[n++] = (char)(0x80 | (c & 63)); }
@@ -81,7 +81,7 @@ bool plClose(PlFile f) { return fclose((FILE *)f) == 0; }
 bool plDelete(const char *path) { return step() && unlink(sd(path)) == 0; }
 bool plRename(const char *a, const char *b)
 {
-    // Como en la 3DS: borrar y renombrar son dos pasos.
+    // As on the 3DS: deleting and renaming are two steps.
     if (!step()) return false;
     unlink(sd(b));
     return step() && rename(sd(a), sd(b)) == 0;
@@ -102,11 +102,11 @@ void plRelease(void) { if (!s_held) abort(); s_held = 0; }
 PlStatus plSaveOpen(uint64_t tid, bool write, PlSave *s)
 {
     char t[17];
-    if ((write || plExists(SS_JOURNAL_FILE)) && s_held != tid) abort(); // escribir siempre con reserva
+    if ((write || plExists(SS_JOURNAL_FILE)) && s_held != tid) abort(); // always write with a reservation
     ssFormatTid(tid, t);
     if (getenv("SIM_BUSY") && strcmp(getenv("SIM_BUSY"), t) == 0) return PL_BUSY;
     if (access(inSave(tid, NULL), F_OK) != 0) return PL_NOSAVE;
-    if (getenv("SIM_TRACE")) puts("LEE");
+    if (getenv("SIM_TRACE")) puts("READ");
     *s = tid;
     return PL_OK;
 }
@@ -250,7 +250,7 @@ void plLog(const char *fmt, ...)
     putchar('\n');
 }
 
-uint32_t plNow(void) { return (uint32_t)time(NULL) + (uint32_t)env("SIM_CLOCK"); } // SIM_CLOCK: segundos que va adelantada
+uint32_t plNow(void) { return (uint32_t)time(NULL) + (uint32_t)env("SIM_CLOCK"); } // SIM_CLOCK: how many seconds it runs ahead
 uint32_t plSaveTime(uint64_t tid) { (void)tid; return (uint32_t)env("SIM_TIME"); }
-void plNews(uint64_t tid, PlNewsKind kind) { (void)tid; if (getenv("SIM_TRACE")) printf("AVISO %d\n", kind); }
-void plLight(void) { if (getenv("SIM_TRACE")) puts("LUZ"); }
+void plNews(uint64_t tid, PlNewsKind kind) { (void)tid; if (getenv("SIM_TRACE")) printf("NEWS %d\n", kind); }
+void plLight(void) { if (getenv("SIM_TRACE")) puts("LIGHT"); }

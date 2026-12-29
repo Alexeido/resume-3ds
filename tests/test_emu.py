@@ -1,6 +1,6 @@
-"""El motor compilado para la 3DS, en el emulador Azahar, contra el servidor real.
-Uso: test_emu.py FRONTEND azahar_libretro.so build/emu_engine.3dsx build/simcon
-(FRONTEND es tests/emu_frontend.c compilado; el nucleo se baja de las versiones de Azahar)"""
+"""The engine built for the 3DS, in the Azahar emulator, against the real server.
+Usage: test_emu.py FRONTEND azahar_libretro.so build/emu_engine.3dsx build/simcon
+(FRONTEND is tests/emu_frontend.c compiled; the core comes from Azahar's releases)"""
 import os, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
@@ -49,9 +49,9 @@ class Emu:
                            capture_output=True, text=True, errors="replace", timeout=50)
         text = out.read_text() if out.exists() else ""
         self.log = r.stderr
-        assert r.returncode == 0 and "FIN " in text, (self.name, cmd, r.returncode, text, r.stderr[-1500:])
-        end = text.split("FIN ")[1].split()
-        assert end[2] == "0", "una partida quedo reservada"
+        assert r.returncode == 0 and "END " in text, (self.name, cmd, r.returncode, text, r.stderr[-1500:])
+        end = text.split("END ")[1].split()
+        assert end[2] == "0", "a save was left reserved"
         Emu.stack = max(Emu.stack, int(end[3]))
         print(f"  {self.name}: {cmd.split()[0]} -> {text.strip()!r}")
         return int(end[0]), end[1] == "1"
@@ -62,7 +62,7 @@ class Emu:
 
 
 def clock(zone):
-    """El otro modulo: pregunta la hora a internet y la pone."""
+    """The other module: asks the internet for the time and sets it."""
     root = TMP / "reloj" / zone.replace("/", "-")
     app = root / "Azahar/sdmc/3ds/SaveSync"
     app.mkdir(parents=True)
@@ -76,7 +76,7 @@ def clock(zone):
     want = now + datetime.now(ZoneInfo(zone)).utcoffset().total_seconds()
     assert int(res, 16) == 0 and -45 < int(local) - want < 3, (zone, local, off, res, want)
     assert not (app / "clock.now").exists()
-    print(f"  reloj: {zone}: iba {off} s mal, puesto en hora")
+    print(f"  clock: {zone}: it was {off} s off, now set")
 
 
 def cli(*a, stdin=""):
@@ -86,7 +86,7 @@ def cli(*a, stdin=""):
 
 
 def module():
-    """El modulo de sincronizacion entero (tests/emu_module.c): que arranque, conteste y acabe."""
+    """The whole sync module (tests/emu_module.c): it must start, answer and exit."""
     root = TMP / "modulo"
     sd = root / "Azahar/sdmc"
     (sd / "3ds/SaveSync").mkdir(parents=True)
@@ -94,14 +94,14 @@ def module():
                        capture_output=True, text=True, errors="replace", timeout=50)
     assert (sd / "emu.out").exists(), r.stderr[-1500:]
     end = dict(w.split("=") for w in (sd / "emu.out").read_text().split()[1:])
-    assert end["conectado"] == end["vueltas"] == end["acabado"] == "1" and int(end["respuestas"]) > 0, end
+    assert end["connected"] == end["passes"] == end["over"] == "1" and int(end["answers"]) > 0, end
     log = (sd / "3ds/SaveSync/log.txt").read_text()
     assert "iniciado" in log and "falta emparejar" in log and "detenido" in log, log
-    print("  modulo entero: arranca, contesta y acaba")
+    print("  whole module: starts, answers and exits")
 
 
 def github():
-    """El mismo motor guardando en GitHub, sin servidor: una consola emulada y una del PC."""
+    """The same engine saving to GitHub, without a server: one emulated console and one on the PC."""
     gh = GitHub(Repo("ana/partidas-3ds"))
     x, pc = Emu("github"), TMP / "github-pc"
     for d in ("3ds/SaveSync/" + d for d in DIRS):
@@ -115,7 +115,7 @@ def github():
     assert sim(pc, "sync") == 0
     fill(x.save, {"main": b"nueva"})
     (x.app / "games.txt").write_text(A + "\n"); (x.app / "req" / (A + ".txt")).write_text("cloud 1")
-    gh.access.clear()  # y de paso renueva el permiso
+    gh.access.clear()  # and it renews the token along the way
     assert x.run("sync") == (0, False) and x.run("sync") == (0, False)
     if x.state()[0] == "C":
         (x.app / "req" / (A + ".txt")).write_text("cloud 1"); assert x.run("sync")[0] == 0
@@ -127,13 +127,13 @@ def github():
 
 
 def real_github():
-    """Contra github.com, con un permiso inventado: comprueba el certificado y contesta que no."""
+    """Against github.com, with a made-up token: checks the certificate and gets a no."""
     x = Emu("github-real")
     (x.app / "server.txt").write_text("GH1 nadie/nada main 0123456789abcdef 0123456789abcdef\n")
     (x.app / "github.txt").write_text("Iv23prueba ghu_inventado ghr_inventado\n")
     r = x.run("sync")[0]
     assert r % 100 in (2, 3, 4), r
-    print("  github.com: " + ("certificado bueno" if r % 100 == 4 else "SIN INTERNET, no se ha probado"))
+    print("  github.com: " + ("good certificate" if r % 100 == 4 else "NO INTERNET, not tested"))
 
 
 with ThreadPoolExecutor(5) as pool:
@@ -150,7 +150,7 @@ try:
                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     tunnel, port = (int(srv.stdout.readline().strip().rsplit(":", 1)[1]) for _ in range(2))
     addr = f"127.0.0.1:{port}"
-    # salon va por HTTP en la red local; viaje, por TLS y a trozos, como por un tunel.
+    # salon uses HTTP on the local network; viaje, chunked TLS, as through a tunnel.
     tls = Proxy(tunnel, chunked, make_cert(TMP, "ec"))
     where = {"salon": addr, "viaje": f"https://127.0.0.1:{tls.port}"}
     x, y = Emu("salon"), Emu("viaje")
@@ -158,7 +158,7 @@ try:
     with ThreadPoolExecutor(2) as ex:
         assert list(ex.map(lambda t: t[0].run(f"pair {where[t[0].name]} {t[1]} {t[0].name}"), zip((x, y), codes))) == [(0, False)] * 2
 
-    # Una tercera consola, del PC, sube una partida con valor seguro.
+    # A third console, on the PC, uploads a save with a secure value.
     pc = TMP / "pc"
     for d in DIRS:
         (pc / "3ds/SaveSync" / d).mkdir(parents=True)
@@ -170,7 +170,7 @@ try:
     fill(pc / "saves" / A, V1); (pc / "secure" / A).write_text("1234abcd5678")
     assert sim("sync").returncode == 0
 
-    # salon no tiene partida; viaje tiene otra: pregunta y elige la nube.
+    # salon has no save; viaje has a different one: it asks and picks the cloud.
     fill(y.save, {"main": b"nueva"})
     with ThreadPoolExecutor(2) as ex:
         assert list(ex.map(lambda e: e.run("sync"), (x, y))) == [(0, False)] * 2
@@ -179,18 +179,18 @@ try:
     (y.app / "req" / (A + ".txt")).write_text("cloud 1")
     assert y.run("sync") == (0, False)
     assert tree(y.save) == V1 and y.state() == ("O", 1, 1)
-    # El emulador no guarda el valor seguro, pero deja ver que se le pide bien.
+    # The emulator doesn't store the secure value, but it shows that it is requested correctly.
     assert "value=0x00001234abcd5678 secure_value_slot=0x00001000 unqiue_id=0x00000101 title_variation=0x00" in y.log
     assert len(list((y.app / "backups").iterdir())) == 1 and not list((y.app / "tmp").iterdir())
     assert not (y.app / "restore.txt").exists()
 
-    # Se juega en viaje; el PC lo recibe.
+    # Played on viaje; the PC receives it.
     fill(y.save, V2)
     assert y.run("sync") == (0, False) and y.state() == ("O", 2, 2)
     assert sim("sync").returncode == 0
     assert tree(pc / "saves" / A) == V2
 
-    # Una escritura a medias se termina en la siguiente vuelta.
+    # A write left halfway is finished on the next pass.
     blob = next((TMP / "data/saves").rglob("00000001.sspk"))
     shutil.copy(blob, y.app / "tmp/corte.sspk")
     (y.app / "restore.txt").write_text(f"{A} /3ds/SaveSync/tmp/corte.sspk\n")
@@ -198,7 +198,7 @@ try:
     assert y.run("sync")[0] == 0
     assert tree(y.save) == V1 and not (y.app / "restore.txt").exists()
     assert 0 < Emu.stack < 0x5000, Emu.stack
-    print(f"emulador: OK (pila del motor: {Emu.stack} de {0x6000} bytes)")
+    print(f"emulator: OK (engine stack: {Emu.stack} of {0x6000} bytes)")
 finally:
     if srv:
         srv.terminate()

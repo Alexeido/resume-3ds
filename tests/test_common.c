@@ -8,7 +8,7 @@
 
 int main(int argc, char **argv)
 {
-    if (argc == 2 && !strcmp(argv[1], "tz")) { // cada linea: zona y hora UTC -> diferencia
+    if (argc == 2 && !strcmp(argv[1], "tz")) { // each line: zone and UTC time -> offset
         char zone[64];
         long long t;
         while (scanf("%63s %lld", zone, &t) == 2) printf("%d\n", tzFind(zone) < 0 ? 1 : (int)tzOffset(tzFind(zone), t));
@@ -18,8 +18,8 @@ int main(int argc, char **argv)
     static SsGameList l, m;
     static char buf[SS_GAMES_MAX_BYTES];
     const char *t = "# elegidos\r\n0004000000055D00\r\n  0004000000055d00  # repetido\n"
-                    "0004001000022400\n"      // camara (sistema): fuera
-                    "0004000E00055D00\n"      // actualizacion: fuera
+                    "0004001000022400\n"      // camera (system): left out
+                    "0004000E00055D00\n"      // update: left out
                     "basura\n00040000\n\n000400000011C400";
     ssListParse(&l, t, strlen(t));
     assert(l.count == 2);
@@ -38,12 +38,12 @@ int main(int argc, char **argv)
     l.count = 0;
     for (uint64_t i = 0; i < SS_MAX_GAMES; i++) assert(ssListAdd(&l, 0x0004000000000000ULL + i));
     assert(!ssListAdd(&l, 0x0004000000FFFF00ULL));
-    assert(ssListAdd(&l, 0x0004000000000000ULL));       // ya estaba
+    assert(ssListAdd(&l, 0x0004000000000000ULL));       // it was already there
     n = ssListFormat(&l, buf, sizeof buf);
     assert(n == SS_MAX_GAMES * SS_LINE_LEN && n <= SS_GAMES_MAX_BYTES);
     ssListParse(&m, "", 0);
     assert(m.count == 0);
-    // Vectores oficiales: FIPS 180-2 y RFC 4231 (casos 2 y 6).
+    // Official vectors: FIPS 180-2 and RFC 4231 (cases 2 and 6).
     uint8_t h[32], key[131];
     char hex[65];
     Sha256 c;
@@ -59,7 +59,7 @@ int main(int argc, char **argv)
     memset(key, 0xaa, sizeof key);
     hmacSha256(key, 131, "Test Using Larger Than Block-Size Key - Hash Key First", 54, h); toHex(h, 32, hex);
     assert(!strcmp(hex, "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"));
-    // Direcciones: lo que se teclea -> como se conecta -> como se vuelve a ensenar.
+    // Addresses: what is typed -> how it connects -> how it is shown again.
     static const struct { const char *in, *host, *back; int port, tls; } ad[] = {
         {"192.168.1.10", "192.168.1.10", "192.168.1.10", 8380, 0},
         {"192.168.1.10:9000", "192.168.1.10", "192.168.1.10:9000", 9000, 0},

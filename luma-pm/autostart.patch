@@ -19,7 +19,7 @@ index 9a391e6..5c30dcf 100644
      return res;
  }
  
-+// 3DS Save Sync: before starting an SD game, let the "SaveSync" module bring its save up
++// Resume: before starting an SD game, let the "SaveSync" module bring its save up
 +// to date. Runs on the task runner thread, so pm keeps answering meanwhile. If the module
 +// is missing, dies or takes too long, the game starts anyway.
 +static void saveSyncBeforeLaunch(const FS_ProgramInfo *programInfo)
@@ -61,7 +61,7 @@ index 9a391e6..5c30dcf 100644
          programInfo.programId = OS_KernelConfig->ns_tid;
          TRY(launchTitleImplWrapper(NULL, NULL, &programInfo, &programInfo, PMLAUNCHFLAG_LOAD_DEPENDENCIES));
 +
-+        // 3DS Save Sync: launch /luma/sysmodules/00040130005A5C02.cxi (sync) and
++        // Resume: launch /luma/sysmodules/00040130005A5C02.cxi (sync) and
 +        // 00040130005A5E02.cxi (clock) if present.
 +        // Not fatal: if they are missing or broken the console must still boot.
 +        if (OS_KernelConfig->kernel_syscore_ver == 2) {
@@ -81,7 +81,7 @@ index 53338b4..a47f8be 100644
              cmdbuf[2] = IPC_Desc_MoveHandles(1);
              cmdbuf[3] = debug;
              break;
-+        case 0x5353: // 3DS Save Sync: tells the module that this pm asks before launching games
++        case 0x5353: // Resume: tells the module that this pm asks before launching games
 +            cmdbuf[0] = IPC_MakeHeader(0x5353, 2, 0);
 +            cmdbuf[1] = 0;
 +            cmdbuf[2] = 0x5353;

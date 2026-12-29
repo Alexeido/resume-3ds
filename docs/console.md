@@ -1,0 +1,106 @@
+# On the console
+
+The app is only in Spanish for now, so its buttons are quoted as they appear, with a translation.
+
+1. Back up your SD card.
+2. In Luma's settings (hold SELECT at boot), turn on "Enable loading external FIRMs and modules".
+3. Install `build/Resume.cia` with FBI, or copy `build/Resume.3dsx` to `/3ds/` and open it
+   from the Homebrew Launcher. They are the same app: one is enough.
+4. With your own server, press "Emparejar una consola" (Pair a console) on its web page: it shows a
+   QR code with the address and the code below it.
+5. The app guides you: GitHub or server (scan the QR code or type it in), console name, picture,
+   which games to sync and, if a game has a save both here and in the cloud, which one to keep.
+6. Once you trust it, turn on *Ajustes → Arranque automático* (Settings → Autostart) and reboot.
+
+The list also shows games that are only on other consoles, with a cloud in the corner. You can
+select them too: if you install them here later, the save downloads on its own, without having to
+open the game first.
+
+The address can be a domain (uses HTTPS) or an IP address on your network (uses HTTP and port
+8380). Use `http://`, `https://` or `:port` to change that.
+
+Without autostart, the module uploads saves for as long as it stays alive, but only **downloads**
+with the app open (Y button): without the modified `pm` there is no safe way to keep a game from
+opening in the middle of a write.
+
+## At boot
+
+About 20 seconds after turning the console on, if there is Wi-Fi, everything pending is downloaded
+without opening any game. It checks again when you open a game, just in case. This needs autostart.
+
+## Light and notifications
+
+Every time a save is uploaded or downloaded, the notification light pulses **purple** three times.
+If another light was pending (SpotPass, StreetPass), it goes off until the next notification.
+
+The HOME menu notifications only show what you have to sort out yourself: a conflict between two
+saves, a save that couldn't be put in place, or the console losing access to GitHub or your server.
+The notification carries the Resume icon if the `.cia` is installed.
+
+The app opens on **Novedades** (News) if other consoles have uploaded something since last time.
+
+## Clock
+
+*Ajustes → Reloj* (Settings → Clock): choose a city. At boot, once there is Wi-Fi and no game open,
+it gets the time from the internet (NTP), including daylight saving, and corrects the console if it
+is more than 10 seconds off. "Poner en hora ahora" (Set the time now) does it right away. Keep in
+mind that:
+
+- If you turn the console on and open a game straight away, the time is corrected when you close it.
+- To a game, a large correction looks like changing the time by hand. If the console lost its time,
+  let it be corrected before opening Animal Crossing.
+- It needs autostart to do this on its own.
+
+## Which save is recommended
+
+The dates on which each save was written are compared, and the newest one is recommended. If a date
+is unknown, the app says so and preselects the cloud one. The date depends on the clock being right
+when the game was saved. The save you don't choose isn't lost: it stays in the history or in the
+backup on the SD card.
+
+## What it does with each save
+
+| Situation | What happens |
+|---|---|
+| Only changed here | It is uploaded |
+| Only changed in the cloud | The local one is backed up and the cloud one is downloaded |
+| Both changed, or it is the first time on this console | The app asks |
+| The game suddenly lost its save | It asks; nothing is uploaded over the good one |
+| The game has never been opened on this console | The save is created and the cloud one is downloaded. If that isn't possible, it tells you: open the game once |
+| The local one is empty and was never synced | The cloud one is downloaded without asking |
+| No save here or in the cloud | Nothing: it will be uploaded when there is one |
+
+## History
+
+Open a game with A → *Historial de partidas* (Save history). A goes back to that save on every
+console; X pins it with a star. The last 30 are kept, plus up to 50 pinned ones per game, which
+never expire. Going back deletes nothing: the save you had stays in the history. The server's web
+page can do the same, and download them too.
+
+Every download first makes a backup in `/3ds/SaveSync/backups` (last 5 per game; "Deshacer la última
+descarga", Undo the last download).
+
+## Waiting times
+
+- Turning on the console and opening games you haven't selected never waits for anything.
+- Without Wi-Fi there is no waiting: the save is uploaded when it comes back.
+- When you open a selected game, the server has 5 seconds to answer. If it does, there are up to 15
+  in total to download the save; if not, the game starts anyway, and for two minutes it isn't even tried.
+- It only waits longer if the save was already being written: stopping there would break it.
+- With a game open, the module doesn't use the network.
+
+On an Old 3DS, games that reboot the console when opened may start before there is Wi-Fi: for those,
+what counts is what was synced before opening them.
+
+## If the console won't boot
+
+Put the SD card in a PC and delete `/luma/sysmodules/pm.cxi`,
+`/luma/sysmodules/00040130005A5C02.cxi` and `/luma/sysmodules/00040130005A5E02.cxi`. To disable only
+the sync module, create an empty file `/3ds/SaveSync/disabled`.
+
+**Turn autostart off before updating Luma**: each `pm.cxi` only works with its own version (13.4 or
+13.5). Update, then turn it on again from the app, which installs the right one.
+
+The log is in `/3ds/SaveSync/log.txt`. The app's connection errors are in `/3ds/SaveSync/red.txt`, and
+its exchanges with the module in `modulo.txt`. `server.txt` contains the console's key: don't share it.
+If you lose the SD card, remove the console from the web page.

@@ -1,8 +1,8 @@
-// El modulo de sincronizacion entero, tal cual, como .3dsx: mismo arranque, mismo monton
-// de memoria y mismos hilos. Otro hilo hace de app: se conecta al puerto y pide una vuelta.
-// Lo maneja tests/test_emu.py. Escribe sdmc:/emu.out.
+// The whole sync module, as is, as a .3dsx: same startup, same heap
+// and same threads. Another thread plays the app: it connects to the port and asks for a pass.
+// Driven by tests/test_emu.py. Writes sdmc:/emu.out.
 #include <3ds.h>
-// El emulador no tiene puertos con nombre: se le da uno anonimo y se guarda el otro extremo.
+// The emulator has no named ports: it gets an anonymous one and the other end is kept.
 static volatile Handle s_door;
 static Result testPort(Handle *server, Handle *client, const char *name, s32 max)
 {
@@ -17,11 +17,11 @@ static Result testPort(Handle *server, Handle *client, const char *name, s32 max
 #include "../sysmodule/source/main.c"
 #undef main
 
-static u8 s_stack[0x2000] __attribute__((aligned(8))); // fuera del monton, que es lo que se prueba
-static u32 s_state[4]; // conectado, vueltas, ultimo resultado, respuestas
+static u8 s_stack[0x2000] __attribute__((aligned(8))); // outside the heap, which is what is being tested
+static u32 s_state[4]; // connected, passes, last result, responses
 static volatile bool s_over;
 
-// Sin libctru: este hilo no tiene lo que ella prepara en los suyos.
+// Without libctru: this thread lacks what libctru sets up in its own.
 static void client(void *arg)
 {
     (void)arg;
@@ -41,7 +41,7 @@ static void client(void *arg)
             if (!cmd[2] && cmd[3]) break;
         }
     g_quit = true;
-    svcCloseHandle(port); // despierta al hilo que atiende el puerto
+    svcCloseHandle(port); // wakes up the thread that serves the port
     s_over = true;
     svcExitThread();
 }
@@ -57,7 +57,7 @@ int main(void)
     Handle f;
     u32 done;
     FSUSER_OpenArchive(&sd, ARCHIVE_SDMC, fsMakePath(PATH_EMPTY, ""));
-    int n = sniprintf(text, sizeof(text), "FIN conectado=%lu vueltas=%lu resultado=%lu respuestas=%lu acabado=%d\n",
+    int n = sniprintf(text, sizeof(text), "END connected=%lu passes=%lu result=%lu answers=%lu over=%d\n",
                       s_state[0], s_state[1], s_state[2], s_state[3], s_over);
     if (R_SUCCEEDED(FSUSER_OpenFile(&f, sd, fsMakePath(PATH_ASCII, "/emu.out"), FS_OPEN_WRITE | FS_OPEN_CREATE, 0))) {
         FSFILE_Write(f, &done, 0, text, n, FS_WRITE_FLUSH);

@@ -24,17 +24,17 @@ static volatile bool s_done;
 static char s_small[16384];
 char g_overview[192 * 1024];
 u32 g_overviewLen;
-// Donde va a parar la respuesta en curso.
+// Where the response in progress goes.
 static char *s_reply = s_small;
 static u32 s_len, s_cap = sizeof(s_small);
 
-// Lo que piden common/proto.c y common/net.c.
+// What common/proto.c and common/net.c need.
 uint8_t g_io[16384];
 static volatile bool s_cancel;
 bool plCancelled(void) { return s_cancel; }
 void plServerAlive(void) {}
 
-// Ficheros: solo los usa common/github.c para el permiso. Rutas sin "sdmc:".
+// Files: only common/github.c uses them, for the token. Paths without "sdmc:".
 static FILE *sdOpen(const char *path, const char *mode)
 {
     char p[96];
@@ -59,7 +59,7 @@ bool plRename(const char *from, const char *to)
     char a[96], b[96];
     snprintf(a, sizeof(a), "sdmc:%s", from);
     snprintf(b, sizeof(b), "sdmc:%s", to);
-    remove(b); // en la SD, rename no sustituye
+    remove(b); // on the SD card, rename does not replace
     return rename(a, b) == 0;
 }
 void plLog(const char *fmt, ...)
@@ -122,7 +122,7 @@ static SsResult getHistory(SsSession *s, const char *tid, int *status)
     return ssWord(&p, end, w, sizeof(w)) && strcmp(w, "end") == 0 ? SS_OK : SS_ERR_PROTO;
 }
 
-// ---- Iconos: los de aqui que el servidor no tiene, y los de juegos de otras consolas ----
+// ---- Icons: ours that the server lacks, and those of games on other consoles ----
 
 #define REC (8 + ICON_BYTES)
 #define UP_BATCH 14
@@ -164,7 +164,7 @@ static void syncIcons(SsSession *s, const char *library)
     for (const char *p = g_overview; ok && p && *p; p = strchr(p, '\n'), p = p ? p + 1 : NULL) {
         char tid[17];
         u64 id;
-        if (p[0] != 'g' || strlen(p) < 24) continue; // "g TID marcado icono ..."
+        if (p[0] != 'g' || strlen(p) < 24) continue; // "g TID selected icon ..."
         memcpy(tid, p + 2, 16);
         tid[16] = '\0';
         bool has = p[21] == '1', mine = strstr(library, tid) != NULL;
@@ -205,7 +205,7 @@ static SsResult overview(SsSession *s, Job *j)
     if (j->status != 200) return SS_ERR_SERVER;
     g_overviewLen = s_len;
     writeAtomic(SD(SS_CLOUD_FILE), g_overview, g_overviewLen);
-    syncIcons(s, j->library); // si falla, solo se ven peor: ya se hara
+    syncIcons(s, j->library); // if it fails they just look worse: it will be done some other time
     return SS_OK;
 }
 
@@ -221,7 +221,7 @@ static SsResult findRepos(Job *j)
     return ghRepos(g_ghRepos, GH_REPOS, &g_ghRepoCount);
 }
 
-// Pide un codigo y espera a que se escriba en la web. status: 200, 403 (ha dicho que no) o 408.
+// Asks for a code and waits until it is typed on the web. status: 200, 403 (user said no) or 408.
 static SsResult ghLogin(Job *j)
 {
     static GhLogin l;
@@ -236,7 +236,7 @@ static SsResult ghLogin(Job *j)
         for (u32 i = 0; i < l.interval * 10 && !s_cancel; i++) svcSleepThread(100 * 1000 * 1000LL);
         if (s_cancel) return SS_CANCELLED;
         r = ghLoginPoll(&l, &a);
-        // Un corte suelto mientras se busca el movil no es motivo para empezar de nuevo.
+        // A one-off drop while the user reaches for the phone is no reason to start over.
         if (r == SS_ERR_NET && ++lost < 6) continue;
         if (r != SS_OK) return r;
         lost = 0;
@@ -291,11 +291,11 @@ static SsResult work(Job *j)
     }
 }
 
-// ---- La wifi ----
+// ---- Wi-Fi ----
 //
-// Con una aplicacion abierta la consola puede no estar conectada aunque el menu HOME diga
-// que hay internet: el menu se conecta por su cuenta. Aqui se pide, y se mantiene abierta
-// mientras dure la app; asi le sirve tambien a los modulos.
+// With an application open the console may be offline even if the HOME menu says there is
+// internet: the menu connects on its own. Here we ask for it, and keep it open for as long
+// as the app runs, which also helps the modules.
 
 static bool s_ac;
 static u32 s_status, s_wifi, s_acError;
@@ -310,12 +310,12 @@ static bool goOnline(void)
     if (s_ac) {
         ACU_GetStatus(&s_status);
         if (R_SUCCEEDED(ACU_GetWifiStatus(&s_wifi)) && s_wifi) return true;
-        acExit(); // se ha perdido: otra sesion y a pedirla de nuevo
+        acExit(); // lost: new session, and ask for it again
         s_ac = false;
     }
     s_acResult = acInit();
     if (R_FAILED(s_acResult)) return false;
-    s_ac = true; // aunque ya este conectada se pide igual: si no, la consola puede soltarla
+    s_ac = true; // ask even if already connected: otherwise the console may drop it
     memset(&cfg, 0, sizeof(cfg));
     s_acResult = ACU_CreateDefaultConfig(&cfg);
     if (R_FAILED(s_acResult)) return false;
@@ -331,7 +331,7 @@ static bool goOnline(void)
     svcCloseHandle(done);
     ACU_GetStatus(&s_status);
     bool ok = R_SUCCEEDED(ACU_GetWifiStatus(&s_wifi)) && s_wifi;
-    if (!ok) { acExit(); s_ac = false; } // el proximo intento, de cero
+    if (!ok) { acExit(); s_ac = false; } // next attempt, from scratch
     return ok;
 }
 
@@ -341,8 +341,8 @@ void netRelease(void)
     s_ac = false;
 }
 
-// Que contesta una pagina que siempre da 204 y nada mas: si da otra cosa, es la de
-// entrada de una wifi publica.
+// What a page that always gives an empty 204 replies: anything else is the
+// login page of a public Wi-Fi.
 static int plainWeb(char *step, size_t cap)
 {
     static const char host[] = "connectivitycheck.gstatic.com";
@@ -358,7 +358,7 @@ static int plainWeb(char *step, size_t cap)
     return code;
 }
 
-// Por que no ha ido, en una frase, y con detalle en red.txt.
+// Why it did not work, in one sentence, with the details in red.txt.
 static void explain(Job *j)
 {
     char step[48], web[48] = "";
@@ -389,8 +389,8 @@ static void explain(Job *j)
 static void run(void *arg)
 {
     (void)arg;
-    srvSetBlockingPolicy(true); // si un servicio no esta, fallar en vez de esperar
-#ifdef SS_EMU // GitHub de mentira en el PC: "puerto"
+    srvSetBlockingPolicy(true); // if a service is missing, fail instead of waiting
+#ifdef SS_EMU // Fake GitHub on the PC: "port"
     FILE *fake = fopen("sdmc:/github.txt", "r");
     int port;
     if (fake && fscanf(fake, "%d", &port) == 1) { g_ghApi = g_ghWeb = "127.0.0.1"; g_ghPort = (u16)port; g_ghKind = NET_PLAIN; }

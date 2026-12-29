@@ -1,4 +1,4 @@
-name: Pruebas
+name: Tests
 on:
   push:
     branches: [main]
@@ -6,13 +6,13 @@ on:
 permissions:
   contents: read
 jobs:
-  pruebas:
+  tests:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: make -j3 test
-  compilar:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

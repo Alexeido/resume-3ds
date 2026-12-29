@@ -1,6 +1,6 @@
-"""Codigos QR sin dependencias: texto de hasta 213 bytes, correccion de errores M."""
+"""QR codes without dependencies: text up to 213 bytes, error correction level M."""
 
-# version: (correccion por bloque, [(bloques, datos por bloque)...], centros de alineacion)
+# version: (correction per block, [(blocks, data per block)...], alignment centres)
 VERSIONS = {
     1: (10, [(1, 16)], []), 2: (16, [(1, 28)], [6, 18]), 3: (26, [(1, 44)], [6, 22]), 4: (18, [(2, 32)], [6, 26]),
     5: (24, [(2, 43)], [6, 30]), 6: (16, [(4, 27)], [6, 34]), 7: (18, [(4, 31)], [6, 22, 38]),
@@ -71,7 +71,7 @@ def _penalty(m):
 
 
 def matrix(text):
-    """Filas de 0 y 1 (1: negro), sin el margen blanco."""
+    """Rows of 0 and 1 (1: black), without the white margin."""
     data = text.encode()
     fits = [v for v, (_, g, _) in VERSIONS.items() if sum(n * k for n, k in g) >= len(data) + (2 if v < 10 else 3)]
     if not fits:
@@ -98,8 +98,8 @@ def matrix(text):
     for i in range(8, n - 8):
         grid[6][i] = grid[i][6] = int(i % 2 == 0)
 
-    def marks(mask):  # que mascara y que version son
-        f = _bch(mask, 0x537, 10) ^ 0x5412  # el nivel M es 00
+    def marks(mask):  # which mask and which version they are
+        f = _bch(mask, 0x537, 10) ^ 0x5412  # level M is 00
         for i in range(15):
             bit = f >> i & 1
             put(8, i if i < 6 else i + 1 if i < 8 else n - 15 + i, bit)
@@ -131,7 +131,7 @@ def matrix(text):
 
 def svg(text):
     m = matrix(text)
-    n = len(m) + 8  # 4 cuadros de margen por lado, que es lo que pide la norma
+    n = len(m) + 8  # 4 modules of margin on each side, as the standard requires
     d = "".join(f"M{x + 4} {y + 4}h1v1h-1z" for y, row in enumerate(m) for x, c in enumerate(row) if c)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {n} {n}" shape-rendering="crispEdges" role="img" '
             f'aria-label="Código QR"><rect width="{n}" height="{n}" fill="#fff"/><path d="{d}" fill="#000"/></svg>')
