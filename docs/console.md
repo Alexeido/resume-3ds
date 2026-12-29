@@ -4,7 +4,7 @@ The app is only in Spanish for now, so its buttons are quoted as they appear, wi
 
 1. Back up your SD card.
 2. In Luma's settings (hold SELECT at boot), turn on "Enable loading external FIRMs and modules".
-3. Install `build/Resume.cia` with FBI, or copy `build/Resume.3dsx` to `/3ds/` and open it
+3. Install `Resume.cia` with FBI, or copy `Resume.3dsx` to `/3ds/` and open it
    from the Homebrew Launcher. They are the same app: one is enough.
 4. With your own server, press "Emparejar una consola" (Pair a console) on its web page: it shows a
    QR code with the address and the code below it.

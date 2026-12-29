@@ -44,22 +44,23 @@ The app and the server's web panel are only in Spanish for now.
 | **Your own server** | Keep a PC or a Raspberry Pi running | Only your server |
 
 The GitHub options don't show up in the app until whoever builds it
-[registers it with GitHub](docs/github.md#if-you-build-the-app). In this repository that hasn't been
-done yet.
+[registers it with GitHub](docs/github.md#if-you-build-the-app). That hasn't been done yet, so for
+now the released files only work with your own server.
 
 ## Getting started
 
-Building it requires Docker and an internet connection:
-
-    git clone https://github.com/Alexeido/resume-3ds
-    cd resume-3ds
-    ./build.sh
+Download `Resume.cia` or `Resume.3dsx` from
+[Releases](https://github.com/Alexeido/resume-3ds/releases). You only need one of them; the `.cia`
+is recommended, because it adds the HOME menu icon.
 
 1. Back up your SD card.
 2. In Luma's settings (hold SELECT at boot), turn on *Enable loading external FIRMs and modules*.
-3. Install `build/Resume.cia` with FBI, or copy `build/Resume.3dsx` to `/3ds/`.
+3. Install `Resume.cia` with FBI, or copy `Resume.3dsx` to `/3ds/`.
 4. Open Resume and follow the steps.
 5. Once you trust it, turn on *Ajustes → Arranque automático* (Settings → Autostart) and reboot.
+
+To build it yourself you need Docker and an internet connection: `./build.sh` leaves both files in
+`build/`.
 
 > [!IMPORTANT]
 > Turn autostart off **before updating Luma**. If the console won't boot,
@@ -87,6 +88,8 @@ Building it requires Docker and an internet connection:
 <p align="center"><img src="docs/banner3d.png" alt="Resume in the HOME menu, in 3D" width="600"></p>
 
 ## Third-party licences
+
+Full texts in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 
 - [BearSSL](https://www.bearssl.org/), by Thomas Pornin: MIT.
 - [quirc](https://github.com/dlbeer/quirc), by Daniel Beer, to read QR codes: ISC.

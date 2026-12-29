@@ -11,6 +11,8 @@ server's files and the repository's), so that updating never loses anything.
     python3 app/art/banner3d.py PYCGFX_FOLDER preview.png   # 3D model for the HOME menu
     python3 app/art/consoles.py   # console pictures, for the app and the web
 
+The version number is `VERSION` in the `Makefile`; releases are tagged `v` plus that number.
+
 If Docker Desktop isn't running, use `DOCKER_CONTEXT=default ./build.sh`.
 
 With GitHub, the console validates the certificate: the authorities it trusts are in
