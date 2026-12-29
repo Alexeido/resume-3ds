@@ -1,0 +1,75 @@
+// Lo que se sabe de una partida mirando su fichero en la SD, sin abrirla.
+#include <3ds.h>
+#include <string.h>
+#include "plat.h"
+
+#define UNIX_2000 946684800u
+#define MS_1900_1970 2208988800000ULL
+
+uint32_t plNow(void) { return (u32)((osGetTime() - MS_1900_1970) / 1000); }
+
+// Ruta en la SD del fichero de una partida. NULL si no se sabe la carpeta de la consola.
+static u16 s_file[0x140];
+
+static bool openSd(uint64_t tid, FS_Archive *sd, FS_Path *file)
+{
+    static const char hex[] = "0123456789abcdef", mid[] = "/title/00040000/", tail[] = "/data/00000001.sav";
+    static u32 root; // letras de "/Nintendo 3DS/<id0>/<id1>"
+    if (!root) {
+        if (R_FAILED(FSUSER_GetSdmcCtrRootPath((u8 *)s_file, 0x100))) return false;
+        while (root < 0xF0 && s_file[root]) root++;
+        if (root < 10 || root == 0xF0) { root = 0; return false; }
+    }
+    u16 *o = s_file + root;
+    for (const char *c = mid; *c; c++) *o++ = (u16)*c;
+    for (int i = 28; i >= 0; i -= 4) *o++ = (u16)hex[(u32)tid >> i & 15];
+    for (const char *c = tail; *c; c++) *o++ = (u16)*c;
+    *o++ = 0;
+    *file = (FS_Path){PATH_UTF16, (u32)((u8 *)o - (u8 *)s_file), s_file};
+    return R_SUCCEEDED(FSUSER_OpenArchive(sd, ARCHIVE_SDMC, fsMakePath(PATH_EMPTY, "")));
+}
+
+uint32_t plSaveTime(uint64_t tid)
+{
+    FS_Archive sd;
+    FS_Path file;
+    u64 ms = 0;
+    if (!openSd(tid, &sd, &file)) return 0;
+    Result res = FSUSER_ControlArchive(sd, ARCHIVE_ACTION_GET_TIMESTAMP, (void *)file.data, file.size, &ms, sizeof(ms));
+    FSUSER_CloseArchive(sd);
+    // Una fecha imposible (reloj sin poner, SD sin fechas) es peor que ninguna.
+    u32 t = (u32)(ms / 1000) + UNIX_2000, now = plNow();
+    return R_SUCCEEDED(res) && ms && t > 1300000000u && t <= now + 86400 ? t : 0;
+}
+
+// Al instalar un juego, la consola reserva el fichero de su partida: 32 bytes de cabecera y
+// el resto con el mismo valor (FF o 00). Una partida de verdad va cifrada y no es asi nunca.
+bool plSaveUnused(uint64_t tid)
+{
+    static u8 b[4096];
+    FS_Archive sd;
+    FS_Path file;
+    Handle f;
+    u64 size = 0;
+    if (!openSd(tid, &sd, &file)) return false;
+    Result res = FSUSER_OpenFile(&f, sd, file, FS_OPEN_READ, 0);
+    if (R_FAILED(res)) {
+        FSUSER_CloseArchive(sd);
+        return R_SUMMARY(res) == RS_NOTFOUND; // ni hueco: tampoco hay nada que perder
+    }
+    bool same = R_SUCCEEDED(FSFILE_GetSize(f, &size)) && size > 64;
+    int fill = -1;
+    // Los primeros 64 KB enteros, luego una muestra cada 64 KB, y el final.
+    for (u64 off = 0; same && off < size; off += off < 0x10000 ? sizeof(b) : 0x10000) {
+        for (int end = 0; same && end < (off == 0 ? 2 : 1); end++) {
+            u64 at = end && size > sizeof(b) ? size - sizeof(b) : off;
+            u32 got = 0, i = at < 32 ? 32 - (u32)at : 0;
+            same = R_SUCCEEDED(FSFILE_Read(f, &got, at, b, sizeof(b))) && got > i;
+            if (same && fill < 0) { fill = b[i]; same = fill == 0 || fill == 0xFF; }
+            for (; same && i < got; i++) same = b[i] == fill;
+        }
+    }
+    FSFILE_Close(f);
+    FSUSER_CloseArchive(sd);
+    return same;
+}

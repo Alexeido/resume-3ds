@@ -1,0 +1,351 @@
+"""Varias consolas simuladas sincronizando por un repositorio de GitHub (de mentira, ver
+fake_github.py), sin servidor. Uso: test_github.py build/simcon_gh"""
+import os, re, shutil, subprocess, sys, tempfile, time, traceback
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from fake_github import GitHub, Repo
+
+SIM = str(Path(sys.argv[1]).resolve())
+A, B, C = "0004000000055D00", "000400000011C400", "00040000001B5000"
+OK, NOT_PAIRED, OFFLINE, NET, AUTH, PROTO, IO, SRV, CANCEL, SAVE = range(10)
+TMP = Path(tempfile.mkdtemp(prefix="savesync-gh-"))
+REPO = "ana/partidas-3ds"
+passed = 0
+hx = lambda s: s.encode().hex()
+
+
+def eq(got, want, what=""):
+    global passed
+    assert got == want, f"{what}: {got!r} != {want!r}"
+    passed += 1
+
+
+class Console:
+    def __init__(self, gh, name):
+        self.gh, self.name, self.root = gh, name, TMP / f"{gh.port}-{name}"
+        self.sd = self.root / "3ds/SaveSync"
+        for d in ("state", "req", "backups", "tmp"):
+            (self.sd / d).mkdir(parents=True, exist_ok=True)
+        for d in ("saves", "secure"):
+            (self.root / d).mkdir(exist_ok=True)
+
+    def raw(self, *args, **env):
+        e = {"SIM_ROOT": str(self.root), "PATH": os.environ["PATH"], "SIM_GITHUB": str(self.gh.port), "SIM_TRACE": "1",
+             **{k: str(v) for k, v in env.items()}}
+        r = subprocess.run([SIM, *args], env=e, capture_output=True, timeout=60)
+        self.out = (r.stdout + r.stderr).decode(errors="replace")
+        assert "Sanitizer" not in self.out and "runtime error" not in self.out, self.out
+        return r
+
+    def run(self, *args, **env):
+        return self.raw(*args, **env).returncode
+
+    def join(self, *repo, want=OK, **env):
+        eq(self.run("github", self.name, *repo, **env), want, self.out)
+
+    def sync(self, **env):
+        return self.run("sync", **env)
+
+    def ok(self, **env):
+        eq(self.sync(**env), OK, self.out)
+
+    def api(self, method, path, body=None, want=200, **env):
+        f = self.root / "body"
+        if body is not None:
+            f.write_bytes(body if isinstance(body, bytes) else body.encode())
+        r = self.raw("api", method, path, *([str(f)] if body is not None else []), **env)
+        eq(r.returncode, OK, self.out)
+        status, _, data = r.stdout.partition(b"\n")
+        eq(int(status), want, (path, data[:200]))
+        return data
+
+    def select(self, *tids):
+        (self.sd / "games.txt").write_text("".join(t + "\n" for t in tids))
+
+    def selected(self):
+        return sorted((self.sd / "games.txt").read_text().split())
+
+    def write(self, tid, data):
+        shutil.rmtree(self.root / "saves" / tid, ignore_errors=True)
+        (self.root / "saves" / tid / "sub").mkdir(parents=True)
+        (self.root / "saves" / tid / "main").write_bytes(data)
+        (self.root / "saves" / tid / "sub/b").write_bytes(data[::-1])
+
+    def read(self, tid):
+        p = self.root / "saves" / tid / "main"
+        return p.read_bytes() if p.exists() else None
+
+    def state(self, tid):
+        p = self.sd / "state" / (tid + ".txt")
+        f = p.read_text().split() if p.exists() else None
+        return (f[4], int(f[2]), int(f[5])) if f else None
+
+    def ask(self, tid, what):
+        (self.sd / "req" / (tid + ".txt")).write_text(what)
+
+    def tokens(self):
+        return (self.sd / "github.txt").read_text().split()
+
+
+def world(*repos):
+    gh = GitHub(*(repos or [Repo(REPO)]))
+    return gh, gh.repos[repos[0].name if repos else REPO], Console(gh, "Salón"), Console(gh, "Viaje")
+
+
+def basics():
+    gh, repo, x, y = world()
+    eq(x.sync(), NOT_PAIRED)
+    x.join(); y.join()
+    assert f"REPO {REPO} main 1" in x.out, x.out
+    eq(sorted(repo.files), ["README.md", "index.txt"]); assert "privado" in repo.files["README.md"].decode()
+    index = repo.files["index.txt"].decode().split("\n")
+    eq([l.split()[3] for l in index if l.startswith("d ")], ["Salón", "Viaje"])
+    cfg = (x.sd / "server.txt").read_text().split()
+    eq((cfg[0], cfg[1], cfg[2], cfg[4]), ("GH1", REPO, "main", index[0].split()[2]))
+    # Volver a entrar en el mismo sitio no crea otra consola.
+    x.join(); eq((x.sd / "server.txt").read_text().split(), cfg); eq(repo.files["index.txt"].decode().count("\nd "), 2)
+
+    # Subir, bajar, conflicto: lo mismo que contra el servidor.
+    x.select(A); x.write(A, b"uno" * 30000); x.ok(); eq(x.state(A), ("O", 1, 1)); assert "LUZ" in x.out
+    eq(sorted(repo.files), ["README.md", f"history/{A}.txt", "index.txt", f"saves/{A}/00001.sspk"])
+    y.ok(); eq((y.read(A), y.state(A), y.selected()), (b"uno" * 30000, ("O", 1, 1), [A]))
+    n = len(gh.requests); y.ok(); eq(len(gh.requests) - n, 2, "sin cambios bastan dos preguntas")
+    commits = len(repo.log)
+    y.write(A, b"dos"); y.ok(); eq(y.state(A), ("O", 2, 2)); eq(len(repo.log), commits + 1, "una partida, un commit")
+    x.ok(); eq(x.read(A), b"dos")
+    x.write(A, b"de x"); y.write(A, b"de y"); x.ok(); y.ok(); eq(y.state(A)[0], "C"); assert "AVISO 0" in y.out
+    y.ask(A, "local 3"); y.ok(); eq(y.state(A), ("O", 4, 4)); x.ok(); eq(x.read(A), b"de y")
+    y.write(A, b"otra"); y.ok(); x.write(A, b"mia"); x.ok(); x.ask(A, "cloud 5"); x.ok(); eq((x.read(A), x.state(A)), (b"otra", ("O", 5, 5)))
+    # Tamanos que dejan el base64 con y sin relleno, y uno grande.
+    for i in (1, 2, 3, 1535, 1536, 1537, 700_001):
+        d = os.urandom(i); x.write(A, d); x.ok(); y.ok(); eq(y.read(A), d, i)
+    # Quitar un juego en una lo quita en todas.
+    x.select(); x.ok(); y.ok(); eq(y.selected(), [])
+    gh.shutdown()
+
+
+def tokens():
+    gh, repo, x, y = world()
+    x.join(); y.join(); x.select(A); x.write(A, b"uno"); x.ok()
+    first = x.tokens(); eq(first[0], "Iv23prueba")
+    # Caduca a las 8 horas: se renueva solo, incluso a mitad de una vuelta, y se guarda.
+    gh.access.clear(); x.ok(); second = x.tokens(); assert second[1:] != first[1:]; assert second[1] in gh.access
+    y.ok(); eq(y.read(A), b"uno")
+    x.write(A, b"dos"); n = [0]
+    def expire(path):
+        n[0] += path.startswith("POST /graphql")
+        if n[0] == 1: gh.access.clear(); n[0] = 2
+    gh.before = expire; x.ok(); gh.before = None; eq(x.state(A), ("O", 2, 2)); eq(repo.log[-1].endswith("desde Salón"), True)
+    # El modulo y la app a la vez: solo a uno le vale la renovacion, y ninguno se queda fuera.
+    for _ in range(4):
+        gh.access.clear()
+        with ThreadPoolExecutor(3) as ex:
+            eq(list(ex.map(lambda i: subprocess.run([SIM, "api", "GET", "/v1/whoami"], capture_output=True,
+               env={"SIM_ROOT": str(x.root), "SIM_GITHUB": str(gh.port)}).returncode, range(3))), [OK] * 3)
+    # Se abre un juego en cualquier momento de la renovacion: el permiso, que solo se da una vez, no se pierde.
+    cut = 0
+    for i in range(1, 40):
+        gh.access.clear(); cut += x.sync(SIM_CANCEL=i) != OK; gh.access.clear(); x.ok()
+    assert cut > 5, cut
+    # Sin renovacion posible: se avisa, y al entrar otra vez sigue siendo la misma consola.
+    gh.access.clear(); gh.refresh.clear(); eq(x.sync() % 100, AUTH); assert "AVISO 2" in x.out
+    cfg = (x.sd / "server.txt").read_text(); x.join(); eq((x.sd / "server.txt").read_text(), cfg); x.ok(); eq(x.state(A), ("O", 2, 2))
+    # Una aplicacion con permisos que no caducan.
+    gh.expiring = False; x.join(); eq(x.tokens()[2], "-"); x.ok(); gh.access.clear(); eq(x.sync() % 100, AUTH)
+    # La SD no deja guardar el permiso nuevo: esta vuelta termina bien.
+    gh.expiring = True; y.join(); gh.access.clear(); y.write(A, b"tres"); y.ask(A, "local 2"); eq(y.sync(SIM_FAIL=1) % 100 in (OK, IO), True)
+    # Nadie contesta, o el usuario dice que no.
+    gh.deny = "access_denied"; x.join(want=43); gh.deny = "expired_token"; x.join(want=42); gh.deny = None
+    # El permiso no aparece nunca en los registros ni en otro fichero.
+    for f in x.sd.rglob("*"):
+        if f.is_file() and f.name != "github.txt": assert b"ghu_" not in f.read_bytes() and b"ghr_" not in f.read_bytes(), f
+    gh.shutdown()
+
+
+def races():
+    gh, repo, x, y = world()
+    x.join(); y.join(); x.select(A); x.write(A, b"base"); x.ok(); y.ok()
+    # Otra consola guarda otra cosa entre la lectura y el commit: se rehace y no se pierde nada.
+    y.write(B, b"de y"); y.select(A, B); state = {"hecho": False}
+    def meddle(path):
+        if path.startswith("POST /graphql") and not state["hecho"]:
+            state["hecho"] = True; gh.before = None
+            y.ok()
+    x.write(A, b"nueva"); gh.lock = __import__("contextlib").nullcontext()
+    gh.before = meddle; x.ok(); eq(state["hecho"], True); eq(x.state(A), ("O", 2, 2)); y.ok(); eq(y.read(A), b"nueva")
+    x.ok(); eq((x.read(B), x.selected()), (b"de y", [A, B]))
+    # Las dos suben el MISMO juego a la vez: gana una y la otra pregunta.
+    state["hecho"] = False; x.write(A, b"x gana?"); y.write(A, b"y gana")
+    gh.before = meddle; x.ok(); eq((x.state(A)[0], y.state(A)[0]), ("C", "O")); eq(repo.files[f"history/{A}.txt"].decode().count("v "), 3)
+    x.ok(); x.ask(A, f"cloud {x.state(A)[2]}"); x.ok(); eq(x.read(A), b"y gana")
+    # Se corta antes o despues de guardarse. En ningun caso sale dos veces ni como conflicto.
+    for how in ("cortar", "tragar"):
+        left = [1]
+        def once(path):
+            if path.startswith("POST /graphql") and left[0]: left[0] -= 1; return how
+        v = x.state(A)[1]; n = len(repo.log); x.write(A, how.encode()); gh.before = once; x.ok(); gh.before = None
+        eq((x.state(A), len(repo.log)), (("O", v + 1, v + 1), n + 1), how); y.ok(); eq(y.read(A), how.encode())
+    # GitHub contesta con lo de antes justo despues de guardar: no cuenta como cambio.
+    x.write(A, b"fin"); x.ok(SIM_AGAIN=1); eq(x.out.count("LUZ"), 1)
+    # Caido, saturado o sin acceso.
+    def always(code): return lambda path: code
+    for code, want in ((502, NET), (503, NET), (403, SRV), (429, SRV), (404, AUTH)):
+        gh.before = always(code); eq(x.sync() % 100, want, code)
+    gh.before = None; repo.granted = False; eq(x.sync() % 100, AUTH); assert "AVISO 2" in x.out; repo.granted = True; x.ok()
+    # Apagones a mitad de la descarga, uno por cada escritura en la SD.
+    y.ok(); y.write(A, b"larga" * 9000); y.ok(); eq(y.state(A)[0], "O"); count = x.root / "count"; keep = x.root.with_suffix(".bak"); shutil.copytree(x.root, keep)
+    x.ok(SIM_COUNT=count); total = int(count.read_text()); asked = 0
+    for i in range(1, total + 1):
+        shutil.rmtree(x.root); shutil.copytree(keep, x.root)
+        eq(x.sync(SIM_CRASH=i), 77, i); x.sync(); x.ok()
+        if x.state(A)[0] == "C":  # se perdio el estado: pregunta, pero no elige sola ni toca la partida
+            asked += 1; eq(x.read(A), b"fin", i); x.ask(A, f"cloud {x.state(A)[2]}"); x.ok()
+        eq((x.read(A) == b"larga" * 9000, x.state(A)[0]), (True, "O"), (i, x.out))
+    assert asked < 4, asked
+    # Borran el repositorio y lo hacen de nuevo: sus numeros no son los de antes.
+    gh.repos[REPO] = Repo(REPO); eq(x.sync() % 100, AUTH); old = (x.sd / "server.txt").read_text()
+    x.join(); assert (x.sd / "server.txt").read_text() != old; x.ok(); eq(x.state(A), ("O", 1, 1))
+    gh.shutdown(); return total
+
+
+def account():
+    gh, repo, x, y = world()
+    for c, d in ((x, "new3dsxl-majora"), (y, "new2dsxl-black")):
+        c.join(); eq(c.api("POST", "/v1/me", f"{hx('La ' + c.name)} {d}"), b"")
+    n = len(repo.log); x.api("POST", "/v1/me", f"{hx('La Salón')} new3dsxl-majora"); eq(len(repo.log), n, "sin cambios no hay commit")
+    lib = f"{A} 1 {hx('Zelda')}\n{B} 0 {hx('Mario')}\n"
+    x.api("POST", "/v1/library", lib); n = len(repo.log); x.api("POST", "/v1/library", lib); eq(len(repo.log), n)
+    y.api("POST", "/v1/library", f"{B} 1 {hx('Mario')}\n{C} 0 {hx('Kirby + 100% ñ-Ñ')}\n")
+    icon = {t: os.urandom(4608) for t in (A, B)}
+    pack = lambda *t: b"".join(int(i, 16).to_bytes(8, "little") + icon[i] for i in t)
+    x.api("POST", "/v1/icons", pack(A, B)); eq(repo.files[f"icons/{A}.bin"], icon[A])
+    eq(y.api("POST", "/v1/icons/get", f"{A} {C} {B} "), pack(A, B)); y.api("POST", "/v1/icons", b"corto", want=400)
+    x.select(A); x.write(A, b"uno"); x.ok(SIM_TIME=1790000000)
+
+    def view(c, **env):
+        out = c.api("GET", "/v1/overview", **env).decode().split("\n"); eq(out[-2:], ["end", ""])
+        return [l.split() for l in out if l.startswith("d ")], {l.split()[1]: l.split()[2:] for l in out if l.startswith("g ")}
+    d, g = view(y)
+    eq([(bytes.fromhex(i[2]).decode(), i[3]) for i in d], [("La Salón", "new3dsxl-majora"), ("La Viaje", "new2dsxl-black")])
+    eq((g[A][:3], g[A][4], g[A][6], g[A][8], g[A][9], g[A][10]), (["1", "1", "1"], "1790000000", d[0][1], "new3dsxl-majora", "0", hx("Juego ñ 351488")))
+    eq(bytes.fromhex(g[C][10]).decode(), "Kirby + 100% ñ-Ñ"); assert "Kirby+%2B+100%25+ñ-Ñ" in repo.files["library.txt"].decode()
+    eq((bytes.fromhex(g[A][7]).decode(), g[B][0], g[B][2], g[B][9], g[C][1], g[C][9]), ("La Salón", "0", "0", "0,1", "0", "1"))
+    # Las fechas salen en la hora de cada consola.
+    for off in (0, 3600, -5 * 3600, 20700):
+        t = int(view(y, SIM_CLOCK=off)[1][A][3]); assert abs(t - time.time() - off) < 30, (off, t)
+    eq(bytes.fromhex(x.api("GET", "/v1/whoami").split()[0].decode()), b"ana")
+    # Desinstalado en una: ya no lo tiene.
+    y.api("POST", "/v1/library", f"{C} 0 {hx('Kirby + 100% ñ-Ñ')}\n"); eq(view(y)[1][B][9], "0")
+
+    # Historial: fijar, volver atras y podar.
+    for i in range(2, 5):
+        x.write(A, b"v%d" % i); x.ok()
+    x.api("POST", f"/v1/pin/{A}/1?on=1", ""); x.api("POST", f"/v1/pin/{A}/9?on=1", "", want=404)
+    x.api("POST", f"/v1/restore/{A}/2?parent=3", "", want=409); x.api("POST", f"/v1/restore/{A}/4?parent=4", "", want=400)
+    eq(y.api("POST", f"/v1/restore/{A}/2?parent=4", ""), b"5\n"); assert f"saves/{A}/00005.sspk" not in repo.files
+    x.ok(); eq(x.read(A), b"v2")
+    h = lambda c: [l.split() for l in c.api("GET", f"/v1/history/{A}").decode().split("\n")[:-2]]
+    eq([(i[0], i[3], bytes.fromhex(i[4]).decode(), i[5]) for i in h(x)][:2] + [h(x)[-1][3]],
+       [("5", "0", "La Viaje (v2)", "new2dsxl-black"), ("4", "0", "La Salón", "new3dsxl-majora"), "1"])
+    for i in range(6, 39):
+        x.write(A, b"v%d" % i); x.ok()
+    v = [int(i[0]) for i in h(x)]; eq(v, [*range(38, 8, -1), 1], "30 ultimas y la fijada")
+    eq(sorted(int(f[-10:-5]) for f in repo.files if f.startswith("saves/")), sorted(v)); eq(len(repo.files[f"history/{A}.txt"].decode().split("\n")), 32)
+    # Una recuperada comparte paquete con otra: no se borra mientras quede quien lo use.
+    y.ok(); x.api("POST", f"/v1/restore/{A}/9?parent=38", "")
+    for i in range(40, 60):
+        x.ok(); x.write(A, b"v%d" % i); x.ok()
+    assert f"saves/{A}/00009.sspk" in repo.files; eq(9 in [int(i[0]) for i in h(x)], False)
+    x.api("POST", f"/v1/restore/{A}/39?parent={h(x)[0][0]}", ""); x.ok(); eq(x.read(A), b"v9")
+    gh.shutdown()
+
+
+def big():
+    """Cuenta grande: 250 juegos con partida y 900 instalados."""
+    gh, repo, x, y = world(Repo("ana/otro", private=False), Repo(REPO, branch="mi-rama/2"))
+    x.join(REPO); assert "REPO ana/otro main 0" in x.out; eq((x.sd / "server.txt").read_text().split()[1:3], [REPO, "mi-rama/2"]); repo = gh.repos[REPO]
+    tids = ["%016X" % (0x0004000000100000 + i * 0x100) for i in range(900)]
+    x.api("POST", "/v1/library", "".join(f"{t} 1 {hx('Un juego de nombre largo, el ' + t)}\n" for t in tids))
+    head, *rest = repo.files["index.txt"].decode().split("\n", 1)
+    dev = rest[0].split()[2]
+    line = lambda t: f"g {t} 1 0 0 {'0' * 64} 0 0 0 - - - {'Un+juego+de+nombre+largo,+el+' + t}\n"
+    x.select(*tids[:250]); x.ok(); eq(repo.files["index.txt"].decode().count("\ng "), 250)
+    assert len(repo.files["index.txt"]) < 96 * 1024
+    x.write(tids[3], b"si"); x.ok(); y.join(REPO); y.ok(); eq((y.read(tids[3]), len(y.selected())), (b"si", 250))
+    x.select(*tids[:257]); eq(x.sync() % 100 in (SRV, OK), True)
+    # Un indice que no se entiende no se toca.
+    bad = dict(repo.files); bad["index.txt"] = b"<html>"; repo.add(bad, "roto"); n = repo.head
+    eq(x.sync() % 100, PROTO); eq(repo.head, n)
+    gh.shutdown()
+
+
+def moving():
+    """Dos consolas con su servidor propio se pasan a GitHub, y una vuelve."""
+    root = Path(__file__).resolve().parents[1]
+    srv = [sys.executable, "-B", str(root / "server/savesync_server.py"), "--data", str(TMP / "srv")]
+    subprocess.run([*srv, "adduser", "ana"], input="contrasena1\n", text=True, check=True, capture_output=True)
+    p = subprocess.Popen([*srv, "serve", "--host", "127.0.0.1", "--port", "0"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    try:
+        port = int(p.stdout.readline().strip().rsplit(":", 1)[1])
+        code = lambda: subprocess.run([*srv, "code", "ana"], text=True, capture_output=True, check=True).stdout.strip()
+        gh, repo, x, y = world()
+        for c in (x, y): eq(c.run("pair", f"127.0.0.1:{port}", code(), c.name), OK, c.out)
+        x.select(A)
+        for i in range(4): x.write(A, b"v%d" % i); x.ok()
+        y.ok(); eq((y.read(A), y.state(A)), (b"v3", ("O", 4, 4))); y.write(A, b"mas nueva"); y.ok()
+        x.join(); x.ok(); eq(x.state(A), ("O", 1, 1), "x sube la suya: v3")
+        # y tiene otra: no se pisa ninguna, se pregunta.
+        y.join(); y.ok(); eq((y.state(A)[0], y.read(A)), ("C", b"mas nueva")); y.ask(A, "local 1"); y.ok(); x.ok(); eq(x.read(A), b"mas nueva")
+        # Con la misma partida en las dos no hay nada que preguntar.
+        y.select(A, B); y.write(B, b"igual"); x.write(B, b"igual"); y.ok(); x.ok(); eq((x.state(B), y.state(B)), (("O", 1, 1), ("O", 1, 1)))
+        eq(x.run("pair", f"127.0.0.1:{port}", code(), x.name), OK); x.ok(); eq(x.state(A)[0], "O"); eq(x.read(A), b"mas nueva")
+        gh.shutdown()
+    finally:
+        p.terminate(); p.wait()
+
+
+def automatic():
+    """Permiso para toda la cuenta: la app crea el repositorio."""
+    gh = GitHub(Repo("ana/trabajo", granted=False)); x, y, z = (Console(gh, n) for n in ("Salón", "Viaje", "Limitada"))
+    with ThreadPoolExecutor(2) as ex:  # las dos a la vez, y ninguna lo encuentra hecho
+        eq(list(ex.map(lambda c: c.run("github-todo", c.name), (x, y))), [OK, OK], x.out + y.out)
+    repo = gh.repos[REPO]; eq((sorted(gh.repos), repo.private, gh.repos["ana/trabajo"].log), ([REPO, "ana/trabajo"], True, []))
+    eq((x.sd / "server.txt").read_text().split()[1], REPO); eq(x.tokens()[0], "Ov23prueba")
+    x.select(A); x.write(A, b"uno"); x.ok(); y.ok(); eq(y.read(A), b"uno")
+    gh.access.clear(); y.write(A, b"dos"); y.ok(); x.ok(); eq(x.read(A), b"dos")
+    # Una con permiso solo para ese repositorio comparte la misma nube.
+    repo.granted = True; z.join(REPO); z.ok(); eq(z.read(A), b"dos")
+    # Entrar otra vez: misma consola, mismo repositorio.
+    cfg, n = (x.sd / "server.txt").read_text(), len(repo.log); eq(x.run("github-todo", "x"), OK); eq(((x.sd / "server.txt").read_text(), len(repo.log)), (cfg, n))
+    # Le cambian el nombre: no se crea otro a escondidas. Si es publico, no se usa.
+    repo.name = "ana/otro"; eq(x.run("github-todo", "x"), 51); repo.name = REPO
+    repo.private = False; eq(x.run("github-todo", "x"), 52); repo.private = True; eq(len(repo.log), n)
+    # Se crea pero la respuesta se pierde: se encuentra, no se repite.
+    del gh.repos[REPO]; lost = [1]
+    def once(path):
+        if path.startswith("POST /user/repos") and lost[0]: lost[0] = 0; return "tragar"
+    gh.before = once; r = z.run("github-todo", "z"); r = r and z.run("github-todo", "z"); eq((r, lost[0], len(gh.repos)), (OK, 0, 2), z.out)
+    gh.shutdown()
+
+
+def many():
+    """Cuatro consolas a la vez apuntandose y subiendo cada una lo suyo."""
+    gh = GitHub(Repo(REPO)); cs = [Console(gh, f"C{i}") for i in range(4)]; tids = [A, B, C, "0004000000033600"]
+    with ThreadPoolExecutor(4) as ex:
+        list(ex.map(lambda c: c.join(), cs))
+        for c, t in zip(cs, tids): c.select(t); c.write(t, t.encode())
+        for _ in range(3): list(ex.map(lambda c: c.sync(), cs))
+    for c in cs: c.ok()
+    for c in cs: c.ok(); eq([c.read(t) for t in tids], [t.encode() for t in tids], c.out)
+    eq(len({l.split()[1] for l in gh.repos[REPO].files["index.txt"].decode().split("\n") if l.startswith("d ")}), 4)
+    gh.shutdown()
+
+
+t0 = time.time()
+with ThreadPoolExecutor(8) as pool:
+    jobs = [pool.submit(f) for f in (basics, tokens, races, account, big, moving, automatic, many)]
+    for j in jobs:
+        if j.exception(): traceback.print_exception(j.exception())
+    done = [j.result() for j in jobs]
+print(f"github: OK ({passed} comprobaciones, {done[2]} apagones, {time.time() - t0:.0f} s)")
+shutil.rmtree(TMP)

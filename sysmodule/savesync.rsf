@@ -1,0 +1,103 @@
+BasicInfo:
+  Title                   : savesync
+  CompanyCode             : "00"
+  ProductCode             : SAVESYNC-SYS
+  ContentType             : Application
+  Logo                    : None
+
+TitleInfo:
+  UniqueId                : 0x5A5C
+  Category                : Base
+  Version                 : 2
+
+Option:
+  UseOnSD                 : false
+  FreeProductCode         : true
+  MediaFootPadding        : false
+  EnableCrypt             : false
+  EnableCompress          : true
+
+AccessControlInfo:
+  IdealProcessor                : 1
+  AffinityMask                  : 2
+  # makerom suma 32: prioridad real 50 (maximo 63, menor numero = mas prioridad)
+  Priority                      : 18
+  DisableDebug                  : false
+  EnableForceDebug              : false
+  CanWriteSharedPage            : false
+  CanUsePrivilegedPriority      : false
+  CanUseNonAlphabetAndNumber    : false
+  PermitMainFunctionArgument    : false
+  CanShareDeviceMemory          : false
+  RunnableOnSleep               : true
+  SpecialMemoryArrange          : false
+  ResourceLimitCategory         : Other
+  CoreVersion                   : 2
+  DescVersion                   : 2
+  # BASE no encoge con los juegos de memoria ampliada de Old 3DS (SYSTEM si)
+  MemoryType                    : Base
+  HandleTableSize               : 0x40
+  SystemCallAccess:
+    ControlMemory: 1
+    QueryMemory: 2
+    ExitProcess: 3
+    CreateThread: 8
+    ExitThread: 9
+    SleepThread: 10
+    GetThreadPriority: 11
+    SetThreadPriority: 12
+    CreateMutex: 19
+    ReleaseMutex: 20
+    CreateEvent: 23
+    SignalEvent: 24
+    ClearEvent: 25
+    CreateMemoryBlock: 30
+    MapMemoryBlock: 31
+    UnmapMemoryBlock: 32
+    CreateAddressArbiter: 33
+    ArbitrateAddress: 34
+    CloseHandle: 35
+    WaitSynchronization1: 36
+    WaitSynchronizationN: 37
+    DuplicateHandle: 39
+    GetSystemTick: 40
+    GetSystemInfo: 42
+    ConnectToPort: 45
+    SendSyncRequest: 50
+    GetProcessId: 53
+    GetResourceLimit: 56
+    GetResourceLimitLimitValues: 57
+    GetResourceLimitCurrentValues: 58
+    Break: 60
+    OutputDebugString: 61
+    CreatePort: 71
+    CreateSessionToPort: 72
+    AcceptSession: 74
+    ReplyAndReceive1: 75
+    ReplyAndReceive2: 76
+    ReplyAndReceive3: 77
+    ReplyAndReceive4: 78
+    ReplyAndReceive: 79
+  ServiceAccessControl:
+    - fs:USER
+    - pm:dbg
+    - ac:u
+    - soc:U
+    - ps:ps
+    - news:s
+    - ptm:sysm
+  FileSystemAccess:
+    - CategorySystemApplication
+    # Sin este no deja abrir la partida de otro titulo ni leer su valor seguro (0xD9004676).
+    - CategoryFileSystemTool
+    - DirectSdmc
+
+SystemControlInfo:
+  SaveDataSize: 0KB
+  RemasterVersion: 0
+  StackSize: 0x2000
+  # pm los carga antes que a nosotros si aun no estaban
+  Dependency:
+    ac: 0x0004013000002402
+    socket: 0x0004013000002e02
+    ps: 0x0004013000003102

@@ -1,0 +1,35 @@
+# Tres formas de arrancarlo (ver docs/servidor.md):
+#   docker compose up -d                          solo en tu red, puerto 8380
+#   docker compose --profile tunel up -d          tunel de Cloudflare con tu dominio (TUNNEL_TOKEN en .env)
+#   docker compose --profile rapido up -d         tunel de prueba, sin cuenta; la direccion cambia al reiniciar
+services:
+  savesync:
+    build: .
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      # Tu dominio, para el QR. Si usas el tunel de prueba no hace falta: lo averigua solo.
+      SAVESYNC_URL: ${SAVESYNC_URL:-}
+    # Solo hace falta para usarlo tambien desde la red de casa. El 8381 es para
+    # cloudflared y no se publica nunca: ahi se cree la IP que diga la cabecera.
+    ports: ["8380:8380"]
+    volumes: ["savesync-data:/data"]
+
+  tunel:
+    image: cloudflare/cloudflared:latest
+    profiles: [tunel]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on: [savesync]
+
+  rapido:
+    image: cloudflare/cloudflared:latest
+    profiles: [rapido]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://savesync:8381
+    depends_on: [savesync]
+
+volumes:
+  savesync-data:

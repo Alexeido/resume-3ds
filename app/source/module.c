@@ -1,0 +1,400 @@
+#include "module.h"
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "games.h"
+#include "tz.h"
+
+#define PM_PRODUCT_PREFIX "SAVESYNC-PM"
+#define STUCK_MS 20000 // sin noticias del modulo
+
+bool g_running, g_autoOn;
+static __thread char *s_msg; // por hilo: arrancar el modulo va en el suyo
+static __thread size_t s_cap;
+
+extern Result lumaControlService(u32 op, Handle *out, const char *name); // svc 0xB0 de Luma
+
+static void say(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+static void say(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(s_msg, s_cap, fmt, ap);
+    va_end(ap);
+}
+
+static u8 *readAll(const char *path, size_t *len)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    rewind(f);
+    u8 *b = n > 0 ? malloc(n) : NULL;
+    if (b && fread(b, 1, n, f) != (size_t)n) { free(b); b = NULL; }
+    fclose(f);
+    *len = b ? (size_t)n : 0;
+    return b;
+}
+
+// 1 = copiado, 0 = ya era igual, -1 = error
+static int installFile(const char *from, const char *to)
+{
+    size_t a, b;
+    u8 *src = readAll(from, &a), *cur = readAll(to, &b);
+    int r = -1;
+    if (src) {
+        if (cur && a == b && memcmp(src, cur, a) == 0) r = 0;
+        else r = writeAtomic(to, src, a) ? 1 : -1;
+    }
+    free(src);
+    free(cur);
+    return r;
+}
+
+bool moduleRunning(void)
+{
+    u32 pids[64];
+    s32 n = 0;
+    if (R_FAILED(svcGetProcessList(&n, pids, 64))) return false;
+    for (s32 i = 0; i < n && i < 64; i++) {
+        Handle p;
+        s64 tid = 0;
+        if (R_FAILED(svcOpenProcess(&p, pids[i]))) continue;
+        Result res = svcGetProcessInfo(&tid, p, 0x10001); // extension de Luma: Title ID
+        svcCloseHandle(p);
+        if (R_SUCCEEDED(res) && (u64)tid == SS_MODULE_TID) return true;
+    }
+    return false;
+}
+
+// El pm que corresponde al Luma que esta funcionando; NULL si no hay.
+static const char *pmForLuma(u32 v[3])
+{
+    static const struct { u8 major, minor; const char *path; } all[] = {{13, 4, "romfs:/pm-13.4.cxi"}, {13, 5, "romfs:/pm-13.5.cxi"}};
+    s64 raw = 0;
+    svcGetSystemInfo(&raw, 0x10000, 0);
+    v[0] = ((u32)raw >> 24) & 0xFF;
+    v[1] = ((u32)raw >> 16) & 0xFF;
+    v[2] = ((u32)raw >> 8) & 0xFF;
+    for (u32 i = 0; i < sizeof(all) / sizeof(*all); i++)
+        if (v[0] == all[i].major && v[1] == all[i].minor && v[2] == 0) return all[i].path;
+    return NULL;
+}
+
+// 0 = no hay, 1 = es el nuestro, 2 = es de otro proyecto
+static int installedPm(void)
+{
+    char code[16] = {0};
+    FILE *f = fopen(SD(SS_PM_CXI), "rb");
+    if (!f) return 0;
+    fseek(f, 0x150, SEEK_SET); // product code de la cabecera NCCH
+    size_t n = fread(code, 1, sizeof(code), f);
+    fclose(f);
+    return n == sizeof(code) && memcmp(code, PM_PRODUCT_PREFIX, strlen(PM_PRODUCT_PREFIX)) == 0 ? 1 : 2;
+}
+
+// Pone al dia el pm nuestro, si esta puesto. 1 si ha cambiado.
+static int updatePm(void)
+{
+    u32 v[3];
+    const char *pm = installedPm() == 1 ? pmForLuma(v) : NULL;
+    return pm ? installFile(pm, SD(SS_PM_CXI)) : 0;
+}
+
+void moduleRefresh(void)
+{
+    g_running = moduleRunning();
+    g_autoOn = installedPm() == 1;
+}
+
+static bool lumaReady(void)
+{
+    s64 v = 0;
+    if (R_FAILED(svcGetSystemInfo(&v, 0x10000, 0)) || v == 0) {
+        say("No se detecta Luma3DS.");
+        return false;
+    }
+    svcGetSystemInfo(&v, 0x10000, 0x203);
+    if (v == 0) {
+        say("Luma arrancó desde la NAND y no usará la carpeta /luma de la SD.");
+        return false;
+    }
+    svcGetSystemInfo(&v, 0x10000, 3);
+    if (!(v & BIT(1))) { // LOADEXTFIRMSANDMODULES
+        say("Activa \"Enable loading external FIRMs and modules\" en Luma "
+                 "(mantén SELECT al encender).");
+        return false;
+    }
+    return true;
+}
+
+static Result launch(u64 tid)
+{
+    Handle pm = 0;
+    Result res = lumaControlService(0, &pm, "pm:app");
+    if (R_FAILED(res)) return res;
+    FS_ProgramInfo info = {.programId = tid, .mediaType = MEDIATYPE_NAND};
+    u32 *cmd = getThreadCommandBuffer();
+    cmd[0] = IPC_MakeHeader(1, 5, 0); // PMAPP:LaunchTitle
+    memcpy(cmd + 1, &info, sizeof(info));
+    cmd[5] = PMLAUNCHFLAG_LOAD_DEPENDENCIES;
+    res = svcSendSyncRequest(pm);
+    if (R_SUCCEEDED(res)) res = (Result)cmd[1];
+    svcCloseHandle(pm);
+    return res;
+}
+
+int clockCity(void)
+{
+    size_t n;
+    char zone[48] = "";
+    u8 *b = readAll(SD(SS_CLOCK_FILE), &n);
+    if (b && n < sizeof(zone)) memcpy(zone, b, n);
+    free(b);
+    zone[strcspn(zone, "\r\n")] = '\0';
+    return tzFind(zone);
+}
+
+bool clockSet(int city, char *msg, size_t cap)
+{
+    s_msg = msg;
+    s_cap = cap;
+    if (city < 0) {
+        remove(SD(SS_CLOCK_CXI));
+        bool ok = remove(SD(SS_CLOCK_FILE)) == 0;
+        say(ok ? "La consola ya no se pondrá en hora sola." : "No se pudo borrar de la SD.");
+        return ok;
+    }
+    if (installFile("romfs:/clock.cxi", SD(SS_CLOCK_CXI)) < 0 ||
+        !writeAtomic(SD(SS_CLOCK_FILE), tzCities[city].zone, strlen(tzCities[city].zone))) {
+        say("No se pudo copiar a la SD.");
+        return false;
+    }
+    say(g_autoOn ? "Hora de %s. Se pondrá en hora al encender." :
+        "Hora de %s. Para que se ponga sola al encender, activa el arranque automático.", tzCities[city].name);
+    return true;
+}
+
+bool clockNow(char *msg, size_t cap)
+{
+    s_msg = msg;
+    s_cap = cap;
+    if (!lumaReady()) return false;
+    remove(SD(SS_CLOCK_LAST));
+    if (!writeAtomic(SD(SS_CLOCK_NOW), "1", 1)) { say("No se pudo escribir en la SD."); return false; }
+    Result res = launch(SS_CLOCK_TID);
+    if (R_FAILED(res)) { remove(SD(SS_CLOCK_NOW)); say("No arrancó: error 0x%08lX", (u32)res); }
+    return R_SUCCEEDED(res);
+}
+
+bool clockLast(u32 *when, s32 *off, bool *ok)
+{
+    size_t n;
+    char t[64] = "";
+    unsigned long w, res;
+    long o;
+    u8 *b = readAll(SD(SS_CLOCK_LAST), &n);
+    if (b && n < sizeof(t)) memcpy(t, b, n);
+    free(b);
+    if (sscanf(t, "%lu %ld %lx", &w, &o, &res) != 3) return false;
+    *when = w;
+    *off = o;
+    *ok = R_SUCCEEDED((Result)res);
+    return true;
+}
+
+bool moduleStart(char *msg, size_t cap)
+{
+    s_msg = msg;
+    s_cap = cap;
+    if (!lumaReady()) return false;
+    int r = installFile("romfs:/savesync.cxi", SD(SS_MODULE_CXI));
+    if (r < 0) { say("No se pudo copiar el módulo a la SD."); return false; }
+    updatePm();
+    if (moduleRunning()) {
+        say(r ? "Módulo actualizado: reinicia para usarlo." : "Ya estaba funcionando.");
+        return true;
+    }
+    Result res = launch(SS_MODULE_TID);
+    if (R_FAILED(res)) say("No arrancó: error 0x%08lX", (u32)res);
+    else say("Módulo arrancado.");
+    return R_SUCCEEDED(res);
+}
+
+// ---- Hablar con el modulo ----
+
+typedef struct {
+    ModReply reply;
+    volatile u32 beats;          // sube con cada paso: si se para, es que algo no contesta
+    volatile bool over, leave;
+    const char *volatile step;
+    u32 seen;                    // lo lleva modulePoll
+    u64 seenAt;
+} Run;
+static Run *s_run;
+
+// Los pasos quedan en la SD: si la consola se para entera, ahi se ve en cual.
+static void step(Run *r, const char *what)
+{
+    FILE *f = fopen(SD(SS_DIR "/modulo.txt"), r->beats ? "a" : "w");
+    r->step = what;
+    r->beats++;
+    if (!f) return;
+    fprintf(f, "%lu %s\n", localNow(), what);
+    fclose(f);
+}
+
+static bool call(Handle port, u32 id, u32 out[6])
+{
+    u32 *cmd = getThreadCommandBuffer();
+    cmd[0] = IPC_MakeHeader(id, 0, 0);
+    if (R_FAILED(svcSendSyncRequest(port)) || R_FAILED((Result)cmd[1])) return false;
+    if (out) memcpy(out, cmd, 6 * sizeof(u32));
+    return true;
+}
+
+static void talk(Run *r)
+{
+    ModReply *m = &r->reply;
+    Handle port = 0;
+    u32 st[6], rounds;
+    s_msg = m->msg;
+    s_cap = sizeof(m->msg);
+    step(r, "mirar si funciona");
+    if (!moduleRunning()) {
+        step(r, "arrancar");
+        if (!moduleStart(m->msg, sizeof(m->msg))) return;
+    } else say("Ya estaba funcionando.");
+    step(r, "conectar");
+    for (int i = 0; i < 80 && R_FAILED(svcConnectToPort(&port, SS_PORT)); i++) { // recien arrancado tarda un poco
+        port = 0;
+        r->beats++;
+        svcSleepThread(100 * 1000 * 1000LL);
+    }
+    if (!port) { say("El módulo arranca pero se cierra. Mira /3ds/SaveSync/log.txt."); return; }
+    step(r, "preguntar");
+    m->ok = call(port, SS_CMD_STATUS, st);
+    if (m->ok && m->sync) {
+        rounds = st[3];
+        step(r, "pedir la vuelta");
+        m->ok = call(port, SS_CMD_APPSYNC, NULL);
+        step(r, "sincronizar");
+        while (m->ok && !r->leave) { // mientras la sesion siga abierta, puede escribir partidas
+            svcSleepThread(200 * 1000 * 1000LL);
+            m->ok = call(port, SS_CMD_STATUS, st);
+            r->beats++;
+            if (m->ok && !st[2] && st[3] != rounds) break;
+        }
+        m->result = (SsResult)st[4];
+    }
+    svcCloseHandle(port);
+    if (!m->ok) say("El módulo se ha cerrado. Mira /3ds/SaveSync/log.txt.");
+    step(r, m->ok ? "hecho" : "se ha cerrado");
+}
+
+static void runThread(void *arg)
+{
+    Run *r = arg;
+    srvSetBlockingPolicy(true);
+    talk(r);
+    r->over = true;
+}
+
+static bool spawn(ThreadFunc fn, void *arg)
+{
+    s32 prio = 0x30;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    return threadCreate(fn, arg, 0x4000, prio + 1, -2, true) != NULL;
+}
+
+bool moduleAsk(bool sync)
+{
+    if (s_run) return false;
+    Run *r = calloc(1, sizeof(*r));
+    if (!r) return false;
+    r->reply.sync = sync;
+    r->seenAt = osGetTime();
+    if (!spawn(runThread, r)) { free(r); return false; }
+    s_run = r;
+    return true;
+}
+
+ModState modulePoll(ModReply *out)
+{
+    Run *r = s_run;
+    if (!r) return MOD_NONE;
+    if (r->over) {
+        *out = r->reply;
+        free(r);
+        s_run = NULL;
+        return MOD_DONE;
+    }
+    if (r->beats != r->seen) { r->seen = r->beats; r->seenAt = osGetTime(); }
+    if (osGetTime() - r->seenAt < STUCK_MS) return MOD_BUSY;
+    *out = (ModReply){.sync = r->reply.sync};
+    snprintf(out->msg, sizeof(out->msg), "El módulo no contesta (al %s). Reinicia la consola y mira /3ds/SaveSync/log.txt.", r->step ? r->step : "empezar");
+    s_run = NULL; // el hilo sigue esperando con el suyo: no se puede liberar
+    return MOD_STUCK;
+}
+
+void moduleLeave(void)
+{
+    if (s_run) s_run->leave = true;
+}
+
+static void reloadThread(void *arg)
+{
+    Handle port = (Handle)(uintptr_t)arg;
+    call(port, SS_CMD_RELOAD, NULL);
+    svcCloseHandle(port);
+}
+
+void moduleReload(void)
+{
+    Handle port;
+    if (R_FAILED(svcConnectToPort(&port, SS_PORT))) return;
+    if (!spawn(reloadThread, (void *)(uintptr_t)port)) svcCloseHandle(port);
+}
+
+bool moduleUpdate(void)
+{
+    FILE *f = fopen(SD(SS_MODULE_CXI), "rb");
+    if (!f) return false;
+    fclose(f);
+    bool changed = installFile("romfs:/savesync.cxi", SD(SS_MODULE_CXI)) == 1;
+    if (clockCity() >= 0) changed |= installFile("romfs:/clock.cxi", SD(SS_CLOCK_CXI)) == 1;
+    changed |= updatePm() == 1;
+    return changed;
+}
+
+bool moduleSetAuto(char *msg, size_t cap)
+{
+    s_msg = msg;
+    s_cap = cap;
+    int have = installedPm();
+    if (have == 2) {
+        say("Ya hay un pm.cxi de otro proyecto en /luma/sysmodules. No lo toco.");
+        return false;
+    }
+    if (have == 1) {
+        bool ok = remove(SD(SS_PM_CXI)) == 0;
+        say(ok ? "Arranque automático desactivado." : "No se pudo borrar pm.cxi.");
+        moduleRefresh();
+        return ok;
+    }
+    if (!lumaReady()) return false;
+    u32 v[3];
+    const char *pm = pmForLuma(v);
+    if (!pm) {
+        say("Tienes Luma %lu.%lu.%lu y el arranque automático es solo para 13.4 y 13.5. "
+            "No lo instalo: podría impedir encender.", v[0], v[1], v[2]);
+        return false;
+    }
+    bool ok = installFile("romfs:/savesync.cxi", SD(SS_MODULE_CXI)) >= 0 && installFile(pm, SD(SS_PM_CXI)) >= 0;
+    if (!ok) say("No se pudo copiar a la SD.");
+    else say("Activado: funcionará al reiniciar. Desactívalo ANTES de actualizar Luma.");
+    moduleRefresh();
+    return ok;
+}

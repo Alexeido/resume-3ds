@@ -1,0 +1,493 @@
+#include "games.h"
+#include "sha256.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include "plat.h"
+#include "ui.h"
+
+#define SMDH_SIZE     0x36C0
+#define SMDH_ICON_OFF 0x24C0
+
+Title *g_titles;
+u32 g_count;
+SsGameList g_sel;
+SsConfig g_cfg;
+bool g_paired;
+Device g_devices[MAX_DEVICES];
+u32 g_deviceCount;
+int g_me = -1;
+News g_news[40];
+u32 g_newsCount, g_newsSince;
+static u32 s_cap;
+
+u32 localNow(void) { return (u32)(osGetTime() / 1000 - 2208988800ULL); } // el reloj de la 3DS va en hora local
+
+static u8 s_smdh[SMDH_SIZE];
+static const Tex3DS_SubTexture s_sub = {48, 48, 0.0f, 1.0f, 48 / 64.0f, 1.0f - 48 / 64.0f};
+
+static bool readSmdhTo(u64 tid, u8 *out)
+{
+    static const u32 filePath[5] = {0, 0, 2, 0x6E6F6369 /* "icon" */, 0};
+    u32 arcPath[4] = {(u32)tid, (u32)(tid >> 32), MEDIATYPE_SD, 0};
+    FS_Path arc = {PATH_BINARY, sizeof(arcPath), arcPath};
+    FS_Path file = {PATH_BINARY, sizeof(filePath), filePath};
+    Handle f;
+    u32 got = 0;
+    if (R_FAILED(FSUSER_OpenFileDirectly(&f, ARCHIVE_SAVEDATA_AND_CONTENT, arc, file, FS_OPEN_READ, 0)))
+        return false;
+    Result res = FSFILE_Read(f, &got, 0, out, SMDH_SIZE); // siempre entero y desde 0
+    FSFILE_Close(f);
+    return R_SUCCEEDED(res) && got == SMDH_SIZE && memcmp(out, "SMDH", 4) == 0;
+}
+static bool readSmdh(u64 tid) { return readSmdhTo(tid, s_smdh); }
+
+bool readIcon(u64 tid, u16 out[48 * 48])
+{
+    u8 *b = malloc(SMDH_SIZE);
+    bool ok = b && readSmdhTo(tid, b);
+    if (ok) memcpy(out, b + SMDH_ICON_OFF, ICON_BYTES);
+    free(b);
+    return ok;
+}
+
+static bool smdhName(int lang, char *out, size_t cap)
+{
+    u16 raw[0x41];
+    memcpy(raw, s_smdh + 8 + lang * 0x200, 0x80);
+    raw[0x40] = 0;
+    if (raw[0] == 0) return false;
+    ssize_t n = utf16_to_utf8((u8 *)out, raw, cap - 1);
+    if (n <= 0) return false;
+    if ((size_t)n > cap - 1) n = cap - 1;
+    out[n] = '\0';
+    for (char *c = out; *c; c++) if (*c == '\n' || *c == '\r') *c = ' ';
+    return true;
+}
+
+static void loadIcon(Title *t, const u16 *src)
+{
+    if (!C3D_TexInit(&t->tex, 64, 64, GPU_RGB565)) return;
+    // El icono ya viene en bloques de 8x8 como las texturas; se copia por franjas.
+    u16 *dst = (u16 *)t->tex.data;
+    memset(dst, 0, t->tex.size);
+    for (int y = 0; y < 48; y += 8) memcpy(dst + y * 64, src + y * 48, 48 * 8 * 2);
+    C3D_TexSetFilter(&t->tex, GPU_LINEAR, GPU_LINEAR);
+    C3D_TexFlush(&t->tex);
+    t->icon = true;
+}
+
+// Una partida recien preparada por el juego, sin nada dentro, no es una partida.
+static bool isBlank(FS_Archive a)
+{
+    static FS_DirectoryEntry ent;
+    Handle d;
+    u32 got = 1;
+    if (R_FAILED(FSUSER_OpenDirectory(&d, a, fsMakePath(PATH_ASCII, "/")))) return false;
+    bool blank = R_SUCCEEDED(FSDIR_Read(d, &got, 1, &ent)) && got == 0;
+    FSDIR_Close(d);
+    return blank;
+}
+
+// Solo abre la partida para saber si hay algo; no lee ni escribe nada dentro.
+static SaveState checkSave(u64 tid)
+{
+    u32 path[3] = {MEDIATYPE_SD, (u32)tid, (u32)(tid >> 32)};
+    FS_Path p = {PATH_BINARY, sizeof(path), path};
+    FS_Archive a;
+    Result res = FSUSER_OpenArchive(&a, ARCHIVE_USER_SAVEDATA, p);
+    if (R_SUCCEEDED(res)) {
+        bool blank = isBlank(a);
+        FSUSER_CloseArchive(a);
+        return blank ? SAVE_NO : SAVE_YES;
+    }
+    return SS_NO_SAVE(res) ? SAVE_NO : SAVE_UNKNOWN;
+}
+
+static int cmpTitle(const void *a, const void *b)
+{
+    const Title *x = a, *y = b;
+    bool sx = gamesChosen(x) || x->pick, sy = gamesChosen(y) || y->pick;
+    if (sx != sy) return sx ? -1 : 1; // marcados primero
+    if (x->installed != y->installed) return x->installed ? -1 : 1;
+    if ((x->save == SAVE_NO) != (y->save == SAVE_NO)) return x->save == SAVE_NO ? 1 : -1;
+    return strcasecmp(x->name, y->name);
+}
+
+// Si el fichero no tiene fecha, vale la ultima vez que se cerro el juego segun el registro
+// de actividad de la consola.
+static void datesFromHistory(void)
+{
+    static PtmPlayEvent ev[512];
+    s32 total = 0, start = 0, end = 0;
+    bool need = false;
+    for (u32 i = 0; i < g_count; i++) need |= g_titles[i].save == SAVE_YES && !g_titles[i].saved;
+    if (!need || R_FAILED(ptmPlaysInit())) return;
+    if (R_SUCCEEDED(PTMPLAYS_GetPlayHistorySize(&total)) && R_SUCCEEDED(PTMPLAYS_GetPlayHistoryStart(&start)) &&
+        total > 0 && total <= (s32)PTM_MAX_PLAY_EVENTS) {
+        for (s32 done = 0; done < total; done += 512) {
+            s32 n = total - done > 512 ? 512 : total - done;
+            memset(ev, 0, sizeof(ev));
+            if (R_FAILED(PTMPLAYS_GetPlayHistory(&end, ev, (start + done) % PTM_MAX_PLAY_EVENTS, n))) break;
+            for (s32 k = 0; k < n; k++) {
+                if (ev[k].type != PTMPLAYEVENT_APPLICATION_EXIT) continue;
+                Title *t = gamesFind(ptmGetPlayEventTitleId(ev[k]));
+                u32 when = ev[k].minutesSince2000 * 60 + 946684800u;
+                // `keep` hace de marca mientras tanto: solo las que no tenian fecha.
+                if (t && t->save == SAVE_YES && (!t->saved || t->keep) && when > 1300000000u && when <= localNow() + 86400) {
+                    t->saved = when;
+                    t->keep = 1;
+                }
+            }
+        }
+        for (u32 i = 0; i < g_count; i++) g_titles[i].keep = KEEP_NONE;
+    }
+    ptmPlaysExit();
+}
+
+void gamesLoad(void (*progress)(u32, u32))
+{
+    // Solo MEDIATYPE_SD: los cartuchos llevan su partida dentro.
+    u32 total = 0, got = 0;
+    u8 lang = CFG_LANGUAGE_EN;
+    if (R_FAILED(AM_GetTitleCount(MEDIATYPE_SD, &total)) || total == 0) return;
+    u64 *ids = malloc(total * sizeof(u64));
+    s_cap = total + 64;
+    g_titles = calloc(s_cap, sizeof(Title));
+    if (!ids || !g_titles || R_FAILED(AM_GetTitleList(&got, MEDIATYPE_SD, total, ids))) { free(ids); return; }
+    CFGU_GetSystemLanguage(&lang);
+
+    for (u32 i = 0; i < got; i++) {
+        if ((i & 3) == 0) progress(i, got);
+        if (!ssIsGameTitle(ids[i])) continue;
+        Title *t = &g_titles[g_count];
+        t->id = ids[i];
+        bool smdh = readSmdh(t->id);
+        if (smdh) loadIcon(t, (const u16 *)(s_smdh + SMDH_ICON_OFF));
+        t->installed = true;
+        t->cloud.design = -1;
+        if (!smdh || !(smdhName(lang, t->name, sizeof(t->name)) ||
+                       smdhName(CFG_LANGUAGE_EN, t->name, sizeof(t->name)) ||
+                       smdhName(CFG_LANGUAGE_JP, t->name, sizeof(t->name))))
+            ssFormatTid(t->id, t->name);
+        t->save = checkSave(t->id);
+        if (t->save == SAVE_YES) t->saved = plSaveTime(t->id);
+        g_count++;
+    }
+    free(ids);
+    datesFromHistory();
+    gamesSort();
+}
+
+void gamesSort(void) { if (g_count) qsort(g_titles, g_count, sizeof(Title), cmpTitle); }
+
+Title *gamesFind(u64 tid)
+{
+    for (u32 i = 0; i < g_count; i++) if (g_titles[i].id == tid) return &g_titles[i];
+    return NULL;
+}
+
+void gamesFree(void)
+{
+    for (u32 i = 0; i < g_count; i++) if (g_titles[i].icon) C3D_TexDelete(&g_titles[i].tex);
+    free(g_titles);
+    g_titles = NULL;
+    g_count = 0;
+}
+
+void gamesDrawIcon(const Title *t, float x, float y, float size, bool faded)
+{
+    if (!t->icon) {
+        uiRect(x, y, size, size, COL_SOFT);
+        uiIcon(I_GAME, x + size / 4, y + size / 4, size / 2, COL_DIM);
+        return;
+    }
+    C2D_ImageTint tint;
+    C2D_PlainImageTint(&tint, COL_CARD, 0.55f);
+    C2D_DrawImageAt((C2D_Image){(C3D_Tex *)&t->tex, &s_sub}, x, y, 0.5f, faded ? &tint : NULL, size / 48, size / 48);
+}
+
+// ---- Ficheros de la SD ----
+
+bool writeAtomic(const char *path, const void *data, size_t len)
+{
+    char tmp[96];
+    snprintf(tmp, sizeof(tmp), "%s.new", path);
+    FILE *f = fopen(tmp, "wb");
+    if (!f) return false;
+    bool ok = fwrite(data, 1, len, f) == len;
+    ok = fclose(f) == 0 && ok;
+    if (ok) { remove(path); ok = rename(tmp, path) == 0; }
+    if (!ok) remove(tmp);
+    return ok;
+}
+
+bool gamesLoadSelection(void)
+{
+    static char buf[SS_GAMES_MAX_BYTES];
+    g_sel.count = 0;
+    FILE *f = fopen(SD(SS_GAMES_FILE), "rb");
+    if (!f) return true; // primera vez
+    size_t n = fread(buf, 1, sizeof(buf), f);
+    bool ok = !ferror(f);
+    fclose(f);
+    ssListParse(&g_sel, buf, n);
+    return ok;
+}
+
+bool gamesSaveSelection(void)
+{
+    static char buf[SS_GAMES_MAX_BYTES];
+    size_t n = ssListFormat(&g_sel, buf, sizeof(buf));
+    return writeAtomic(SD(SS_GAMES_FILE), buf, n);
+}
+
+bool gamesToggle(Title *t, const char **error)
+{
+    *error = "No se pudo leer la lista de juegos de la SD.";
+    if (!gamesLoadSelection()) return false; // el modulo puede haberla cambiado
+    bool was = gamesChosen(t);
+    *error = "Ya hay 256 juegos marcados: es el máximo.";
+    if (was) ssListRemove(&g_sel, t->id);
+    else if (!ssListAdd(&g_sel, t->id)) return false;
+    if (gamesSaveSelection()) return true;
+    if (was) ssListAdd(&g_sel, t->id); else ssListRemove(&g_sel, t->id);
+    *error = "No se pudo guardar la lista en la SD.";
+    return false;
+}
+
+void gamesLoadStates(void)
+{
+    char path[80], buf[256];
+    for (u32 i = 0; i < g_count; i++) {
+        memset(&g_titles[i].st, 0, sizeof(SsGameState));
+        g_titles[i].st.status = ST_NONE;
+        if (!gamesChosen(&g_titles[i])) continue;
+        ssGamePath(path, sizeof(path), SD(SS_STATE_DIR), g_titles[i].id, ".txt");
+        FILE *f = fopen(path, "rb");
+        if (!f) continue;
+        size_t n = fread(buf, 1, sizeof(buf), f);
+        fclose(f);
+        ssStateParse(&g_titles[i].st, g_paired ? g_cfg.acct : "", buf, n);
+    }
+}
+
+void configLoad(void)
+{
+    char buf[400];
+    FILE *f = fopen(SD(SS_CONFIG_FILE), "rb");
+    size_t n = f ? fread(buf, 1, sizeof(buf), f) : 0;
+    if (f) fclose(f);
+    g_paired = ssConfigParse(&g_cfg, buf, n);
+}
+
+bool configSave(const SsConfig *c)
+{
+    char buf[400];
+    size_t n = ssConfigFormat(c, buf, sizeof(buf));
+    return n && writeAtomic(SD(SS_CONFIG_FILE), buf, n);
+}
+
+// ---- La cuenta ----
+
+char *gamesLibrary(void)
+{
+    char *out = malloc(g_count * 200 + 1), *o = out;
+    if (!out) return NULL;
+    *o = '\0';
+    for (u32 i = 0; i < g_count; i++) {
+        const Title *t = &g_titles[i];
+        char tid[17], hex[165];
+        size_t n = strlen(t->name);
+        if (!t->installed || n == 0) continue;
+        if (n > 80) n = 80;
+        ssFormatTid(t->id, tid);
+        toHex((const uint8_t *)t->name, n, hex);
+        o += sprintf(o, "%s %d %s\n", tid, t->save != SAVE_NO, hex);
+    }
+    return out;
+}
+
+static Title *addTitle(u64 tid)
+{
+    if (g_count == s_cap) {
+        Title *n = realloc(g_titles, (s_cap + 64) * sizeof(Title));
+        if (!n) return NULL;
+        g_titles = n;
+        s_cap += 64;
+    }
+    Title *t = &g_titles[g_count++];
+    memset(t, 0, sizeof(*t));
+    t->id = tid;
+    t->st.status = ST_NONE;
+    t->cloud.design = -1;
+    ssFormatTid(tid, t->name);
+    return t;
+}
+
+static void loadCachedIcon(Title *t)
+{
+    static u16 px[48 * 48];
+    char path[80];
+    ssGamePath(path, sizeof(path), SD(SS_ICON_DIR), t->id, ".bin");
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    if (fread(px, 1, ICON_BYTES, f) == ICON_BYTES) loadIcon(t, px);
+    fclose(f);
+}
+
+static bool hexText(const char **p, const char *end, char *out, size_t cap)
+{
+    char w[170];
+    out[0] = '\0';
+    if (!ssWord(p, end, w, sizeof(w)) || strlen(w) / 2 >= cap) return false;
+    if (strcmp(w, "-") == 0) return true;
+    size_t n = strlen(w) / 2;
+    if (strlen(w) % 2 || !fromHex(w, (uint8_t *)out, n)) return false;
+    out[n] = '\0';
+    return true;
+}
+
+static bool mergeGame(const char *p, const char *end)
+{
+    char w[40], name[90];
+    u32 sel, icon, size;
+    u64 tid;
+    Cloud c = {.known = true};
+    if (!ssWord(&p, end, w, sizeof(w)) || !ssParseTid(w, strlen(w), &tid) || !ssNumber(&p, end, &sel) || !ssNumber(&p, end, &icon) ||
+        !ssNumber(&p, end, &c.version) || !ssNumber(&p, end, &c.created) || !ssNumber(&p, end, &c.saved) || !ssNumber(&p, end, &size) ||
+        !ssWord(&p, end, c.dev, sizeof(c.dev)) || !ssDeviceName(&p, end, c.device) || !ssWord(&p, end, w, sizeof(w))) return false;
+    c.design = uiDesign(w);
+    c.selected = sel;
+    char where[100];
+    if (!ssWord(&p, end, where, sizeof(where)) || !hexText(&p, end, name, sizeof(name))) return false;
+    for (const char *q = where; *q >= '0' && *q <= '9';) {
+        u32 i = strtoul(q, (char **)&q, 10);
+        if (i < MAX_DEVICES) c.where |= BIT(i);
+        if (*q == ',') q++;
+    }
+    if (!ssIsGameTitle(tid)) return true;
+    Title *t = gamesFind(tid);
+    if (!t && !(t = addTitle(tid))) return false;
+    t->cloud = c;
+    if (!t->installed && name[0]) snprintf(t->name, sizeof(t->name), "%s", name);
+    return true;
+}
+
+bool gamesMerge(const char *text, size_t len)
+{
+    const char *p = text, *end = text + len;
+    bool ok = false;
+    g_deviceCount = 0;
+    g_me = -1;
+    for (u32 i = 0; i < g_count; i++) { memset(&g_titles[i].cloud, 0, sizeof(Cloud)); g_titles[i].cloud.design = -1; }
+    while (p < end && !ok) {
+        const char *nl = memchr(p, '\n', end - p), *q = p + 2;
+        char w[40];
+        if (!nl) break;
+        if (nl - p == 3 && memcmp(p, "end", 3) == 0) ok = true;
+        else if (*p == 'd' && g_deviceCount < MAX_DEVICES) {
+            Device *d = &g_devices[g_deviceCount];
+            if (!ssWord(&q, nl, d->id, sizeof(d->id)) || !ssDeviceName(&q, nl, d->name) || !ssWord(&q, nl, w, sizeof(w)) ||
+                !ssNumber(&q, nl, &d->seen)) break;
+            d->design = uiDesign(w);
+            if (strcmp(d->id, g_cfg.device) == 0) g_me = (int)g_deviceCount;
+            g_deviceCount++;
+        } else if (*p == 'g' && !mergeGame(q, nl)) break;
+        p = nl + 1;
+    }
+    // Fuera los que solo estaban en otras consolas y ya no estan en ninguna.
+    for (u32 i = 0; i < g_count;) {
+        Title *t = &g_titles[i];
+        if (t->installed || t->cloud.known || gamesChosen(t)) {
+            if (!t->icon && !t->installed) loadCachedIcon(t);
+            i++;
+            continue;
+        }
+        if (t->icon) C3D_TexDelete(&t->tex);
+        *t = g_titles[--g_count];
+    }
+    gamesSort();
+    return ok;
+}
+
+void gamesLoadCloudFile(void)
+{
+    FILE *f = fopen(SD(SS_CLOUD_FILE), "rb");
+    if (!f) return;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    rewind(f);
+    char *b = n > 0 ? malloc(n) : NULL;
+    if (b && fread(b, 1, n, f) == (size_t)n) gamesMerge(b, n);
+    free(b);
+    fclose(f);
+}
+
+u8 gamesNewest(const Title *t)
+{
+    // La de aqui la acaba de crear el juego: aunque sea de hoy, no vale nada.
+    if (t->st.status == ST_FRESH) return KEEP_CLOUD;
+    if (!t->saved || !t->cloud.saved) return KEEP_NONE;
+    return t->saved > t->cloud.saved ? KEEP_LOCAL : KEEP_CLOUD;
+}
+
+// ---- Novedades ----
+//
+// seen.txt: "t <hora>", "g <TID> <version>" y "d <consola>", una cosa por linea.
+
+static void addNews(u64 tid, int device)
+{
+    if (g_newsCount < sizeof(g_news) / sizeof(*g_news)) g_news[g_newsCount++] = (News){tid, device};
+}
+
+static void newsSave(void)
+{
+    char *b = malloc(g_count * 40 + g_deviceCount * 24 + 40), *o = b, tid[17];
+    if (!b) return;
+    o += sprintf(o, "t %lu\n", localNow());
+    for (u32 i = 0; i < g_count; i++) {
+        if (!g_titles[i].cloud.version) continue;
+        ssFormatTid(g_titles[i].id, tid);
+        o += sprintf(o, "g %s %lu\n", tid, g_titles[i].cloud.version);
+    }
+    for (u32 i = 0; i < g_deviceCount; i++) o += sprintf(o, "d %s\n", g_devices[i].id);
+    writeAtomic(SD(SS_SEEN_FILE), b, o - b);
+    free(b);
+}
+
+void newsUpdate(void)
+{
+    char line[64], w[20];
+    bool known[MAX_DEVICES] = {false};
+    u32 *seen = calloc(g_count + 1, sizeof(u32));
+    FILE *f = fopen(SD(SS_SEEN_FILE), "rb");
+    g_newsCount = g_newsSince = 0;
+    if (!seen) { if (f) fclose(f); return; }
+    while (f && fgets(line, sizeof(line), f)) {
+        const char *p = line + 2, *end = line + strlen(line);
+        u64 tid;
+        u32 v;
+        if (end - line < 3) continue;
+        if (line[0] == 't') ssNumber(&p, end, &g_newsSince);
+        else if (!ssWord(&p, end, w, sizeof(w))) continue;
+        else if (line[0] == 'g' && ssParseTid(w, strlen(w), &tid) && ssNumber(&p, end, &v)) {
+            Title *t = gamesFind(tid);
+            if (t) seen[t - g_titles] = v;
+        } else if (line[0] == 'd')
+            for (u32 i = 0; i < g_deviceCount; i++) known[i] |= strcmp(g_devices[i].id, w) == 0;
+    }
+    if (f) fclose(f);
+    if (g_newsSince) {
+        for (u32 i = 0; i < g_count; i++) if (gamesChosen(&g_titles[i]) && ssIsConflict(g_titles[i].st.status)) addNews(g_titles[i].id, -1);
+        for (u32 i = 0; i < g_count; i++) {
+            const Title *t = &g_titles[i];
+            if ((t->cloud.selected || gamesChosen(t)) && !ssIsConflict(t->st.status) && t->cloud.version > seen[i] &&
+                strcmp(t->cloud.dev, g_cfg.device) != 0) addNews(t->id, -1);
+        }
+        for (u32 i = 0; i < g_deviceCount; i++) if (!known[i] && (int)i != g_me) addNews(0, (int)i);
+    }
+    free(seen);
+    newsSave();
+}

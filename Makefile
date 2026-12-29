@@ -1,0 +1,175 @@
+# Se ejecuta dentro del contenedor (ver build.sh).
+.DEFAULT_GOAL := all
+DKA   := /opt/devkitpro/devkitARM/bin/arm-none-eabi-
+CTRU  := /opt/devkitpro/libctru
+TOOLS := /opt/devkitpro/tools/bin
+ARCH  := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
+CF    := -std=gnu11 -Wall -Wextra -O2 -g -mword-relocations -ffunction-sections -fdata-sections \
+         $(ARCH) -D__3DS__ -Icommon -I$(CTRU)/include
+LD3   := -specs=3dsx.specs $(ARCH) -Wl,--gc-sections -L$(CTRU)/lib
+B     := build
+# Versiones de Luma con arranque automatico. Van tambien en app/source/module.c y tests/check_cxi.py.
+LUMAS := 13.4 13.5
+LUMA_COMMIT_13.4 := b3282131c4c091cfa9a57d59c1b6fc67f08a3a3f
+LUMA_COMMIT_13.5 := a50bf165f04f91c1bcf8a9384f773d4855cf50e1
+
+CORE  := common/savesync.c common/sha256.c common/pack.c common/proto.c common/http.c common/net.c common/github.c common/engine.c common/state.c
+
+# TLS. Solo se enlaza lo que usa common/net.c.
+BEAR        := $(B)/bearssl-0.6
+BEAR_SHA256 := 6705bba1714961b41a728dfc5debbe348d2966c117649392f8c8139efc83ff14
+BEAR_3DS    := -I$(BEAR)/inc $(B)/bear_3ds.a
+HDRS  := $(wildcard common/*.h)
+# Leer codigos QR. Solo la app (app/source/scan.c) y tests/qr_read.c.
+QUIRC        := $(B)/quirc-1.2
+QUIRC_SHA256 := 73c12ea33d337ec38fb81218c7674f57dba7ec0570bddd5c7f7a977c0deb64c5
+QUIRC_SRC    := $(addprefix $(QUIRC)/lib/,quirc.c decode.c identify.c version_db.c)
+QUIRC_OPT    := -I$(QUIRC)/lib -DQUIRC_FLOAT_TYPE=float -DQUIRC_USE_TGMATH -w -O2
+# Mismo orden que Icon en app/source/ui.h.
+UI_ART := dot cloud check warn up down star clock gear sync undo server link power game spin bell console pin calendar qr pen logo
+UI_PNG := $(UI_ART:%=app/art/ui/%.png)
+APP_SRC := $(wildcard app/source/*.c) app/source/luma_svc.s \
+           common/savesync.c common/state.c common/proto.c common/http.c common/net.c common/github.c common/github_app.c common/sha256.c common/rand_3ds.c common/savetime_3ds.c common/tz.c
+
+include github.mk
+.PHONY: all clean test test-common test-gate test-sync test-github test-qr test-unused emu
+all: $(B)/Resume.3dsx $(B)/Resume.cia
+
+$(B)/romfs:
+	mkdir -p $@
+
+$(B)/savesync.elf: sysmodule/source/main.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) sysmodule/source/gate.h $(B)/bear_3ds.a
+	$(DKA)gcc $(CF) $(filter %.c,$^) $(BEAR_3DS) $(LD3) -lctru -o $@
+
+# Sin -nocodepadding: el loader de Luma pone cada seccion en su pagina y necesita el relleno.
+# (El pm si lo lleva: ese lo carga el arranque, como los modulos del propio Luma.)
+$(B)/romfs/savesync.cxi: $(B)/savesync.elf sysmodule/savesync.rsf
+	$(TOOLS)/makerom -f ncch -rsf sysmodule/savesync.rsf -elf $< -o $@
+
+$(B)/clock.elf: clock/main.c common/tz.c $(HDRS) | $(B)/romfs
+	$(DKA)gcc $(CF) $(filter %.c,$^) $(LD3) -lctru -o $@
+
+$(B)/romfs/clock.cxi: $(B)/clock.elf clock/clock.rsf
+	$(TOOLS)/makerom -f ncch -rsf clock/clock.rsf -elf $< -o $@
+
+# Un pm por version de Luma: el parche es el mismo.
+$(B)/luma-%/.ok: luma-pm/autostart.patch | $(B)/romfs
+	rm -rf $(@D)
+	git clone -q --depth 1 -b v$* https://github.com/LumaTeam/Luma3DS $(@D)
+	test "$$(git -C $(@D) rev-parse HEAD)" = "$(LUMA_COMMIT_$*)"
+	git -C $(@D) apply $(CURDIR)/luma-pm/autostart.patch
+	sed -i 's/SAVESYNC-PM[0-9]*/SAVESYNC-PM$(subst .,0,$*)/' $(@D)/sysmodules/pm/pm.rsf
+	touch $@
+
+$(B)/romfs/pm-%.cxi: $(B)/luma-%/.ok
+	$(MAKE) -C $(B)/luma-$*/sysmodules/pm
+	cp $(B)/luma-$*/sysmodules/pm/pm.cxi $@
+.PRECIOUS: $(B)/luma-%/.ok
+
+$(B)/romfs/ui.t3x: $(UI_PNG) | $(B)/romfs
+	$(TOOLS)/tex3ds --atlas --border transparent -f rgba8 -z auto -o $@ $(UI_PNG)
+
+# Miniaturas en una lamina, en el orden de designs.h; los dibujos grandes, de uno en uno.
+DESIGNS := $(shell sed -n 's/^    {[0-9], "\([^"]*\)".*/\1/p' app/source/designs.h)
+$(B)/romfs/consoles.t3x: $(DESIGNS:%=app/art/consoles/mini/%.png) | $(B)/romfs
+	$(TOOLS)/tex3ds --atlas --border transparent -f rgba8 -z auto -o $@ $(DESIGNS:%=app/art/consoles/mini/%.png)
+$(B)/romfs/c/.ok: $(DESIGNS:%=app/art/consoles/big/%.png)
+	mkdir -p $(@D)
+	for d in $(DESIGNS); do $(TOOLS)/tex3ds -f rgba8 -z auto -o $(@D)/$$d.t3x app/art/consoles/big/$$d.png || exit 1; done
+	touch $@
+
+# En el emulador se prueba con una inventada (tests/fake_github.py).
+$(B)/ghapp.h: app/art/github.py server/qr.py github.mk | $(B)/romfs
+	python3 app/art/github.py "$(GH_CLIENT_ID)" "$(GH_APP_SLUG)" "$(GH_OAUTH_ID)" > $@.new && mv $@.new $@
+$(B)/emu/ghapp.h: app/art/github.py server/qr.py | $(B)/romfs
+	mkdir -p $(@D) && python3 app/art/github.py Iv23prueba resume-prueba Ov23prueba > $@.new && mv $@.new $@
+
+$(B)/app.elf: $(B)/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a
+	$(DKA)gcc $(CF) $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $@
+
+$(B)/app.smdh: app/art/icon.png | $(B)/romfs
+	$(TOOLS)/smdhtool --create "Resume" "Tus partidas, en todas tus consolas" "Resume" $< $@
+
+$(B)/app.bnr: app/art/banner.cgfx app/art/banner.wav | $(B)/romfs
+	$(TOOLS)/bannertool makebanner -ci app/art/banner.cgfx -a app/art/banner.wav -o $@
+
+ROMFS := $(B)/romfs/savesync.cxi $(B)/romfs/clock.cxi $(LUMAS:%=$(B)/romfs/pm-%.cxi) $(B)/romfs/ui.t3x $(B)/romfs/consoles.t3x $(B)/romfs/c/.ok
+
+$(B)/Resume.3dsx: $(B)/app.elf $(ROMFS) $(B)/app.smdh tests/check_cxi.py
+	python3 tests/check_cxi.py $(B)/romfs
+	$(TOOLS)/3dsxtool $(B)/app.elf $@ --smdh=$(B)/app.smdh --romfs=$(B)/romfs
+
+$(B)/Resume.cia: $(B)/app.elf $(ROMFS) $(B)/app.smdh $(B)/app.bnr app/app.rsf tests/check_cia.py
+	$(TOOLS)/makerom -f cia -target t -exefslogo -elf $(B)/app.elf -rsf app/app.rsf -icon $(B)/app.smdh -banner $(B)/app.bnr -o $@
+	python3 tests/check_cia.py $@
+
+# Para probar en un emulador la capa de consola (ver tests/test_emu.py).
+emu: $(B)/emu_engine.3dsx $(B)/emu_clock.3dsx $(B)/emu_module.3dsx $(B)/emu_app.3dsx
+$(B)/emu_app.3dsx: $(B)/emu/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a $(ROMFS) $(B)/app.smdh
+	$(DKA)gcc $(CF) -DSS_EMU $(APP_SRC) -I$(B)/emu -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $(B)/emu_app.elf
+	$(TOOLS)/3dsxtool $(B)/emu_app.elf $@ --smdh=$(B)/app.smdh --romfs=$(B)/romfs
+$(B)/emu_module.3dsx: tests/emu_module.c sysmodule/source/main.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) $(B)/bear_3ds.a
+	$(DKA)gcc $(CF) -DSS_EMU -DSOC_ADDR=0x0A000000 -Isysmodule/source $(filter-out sysmodule/source/main.c,$(filter %.c,$^)) $(BEAR_3DS) $(LD3) -lctru -o $(B)/emu_module.elf
+	$(TOOLS)/3dsxtool $(B)/emu_module.elf $@
+$(B)/emu_clock.3dsx: clock/main.c common/tz.c $(HDRS)
+	$(DKA)gcc $(CF) -DSS_EMU -DSOC_ADDR=0x0A000000 $(filter %.c,$^) $(LD3) -lctru -o $(B)/emu_clock.elf
+	$(TOOLS)/3dsxtool $(B)/emu_clock.elf $@
+$(B)/emu_engine.3dsx: tests/emu_engine.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) $(B)/bear_3ds.a
+	$(DKA)gcc $(CF) -DSS_EMU -DSOC_ADDR=0x0A000000 -Isysmodule/source $(filter %.c,$^) $(BEAR_3DS) $(LD3) -lctru -o $(B)/emu_engine.elf
+	$(TOOLS)/3dsxtool $(B)/emu_engine.elf $@
+
+HOSTCF := -std=gnu11 -g -O1 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined
+$(BEAR)/.ok: | $(B)/romfs
+	curl -fsSL -o $(B)/bearssl.tar.gz https://www.bearssl.org/bearssl-0.6.tar.gz
+	echo "$(BEAR_SHA256)  $(B)/bearssl.tar.gz" | sha256sum -c -
+	tar xzf $(B)/bearssl.tar.gz -C $(B)
+	touch $@
+
+# $(call bear,compilador,opciones,destino)
+define bear
+	rm -rf $(B)/$(3).o && mkdir -p $(B)/$(3).o
+	cd $(B)/$(3).o && find ../bearssl-0.6/src -name '*.c' | xargs -P 4 -n 16 $(1) $(2) -c -I../bearssl-0.6/inc -I../bearssl-0.6/src
+	$(AR) rcs $(B)/$(3) $(B)/$(3).o/*.o
+	rm -rf $(B)/$(3).o
+endef
+$(B)/bear_host.a: $(BEAR)/.ok
+	$(call bear,gcc,-O2 -g,bear_host.a)
+$(B)/bear_3ds.a: $(BEAR)/.ok
+	$(call bear,$(DKA)gcc,-O2 $(ARCH) -mword-relocations -ffunction-sections -fdata-sections -DBR_USE_URANDOM=0 -DBR_USE_UNIX_TIME=0,bear_3ds.a)
+
+$(QUIRC)/.ok: | $(B)/romfs
+	curl -fsSL -o $(B)/quirc.tar.gz https://github.com/dlbeer/quirc/archive/refs/tags/v1.2.tar.gz
+	echo "$(QUIRC_SHA256)  $(B)/quirc.tar.gz" | sha256sum -c -
+	tar xzf $(B)/quirc.tar.gz -C $(B)
+	touch $@
+$(B)/quirc_3ds.a: $(QUIRC)/.ok
+	rm -rf $@.o && mkdir -p $@.o
+	cd $@.o && $(DKA)gcc $(ARCH) -mword-relocations -ffunction-sections $(subst $(B)/,../,$(QUIRC_OPT)) -c $(subst $(B)/,../,$(QUIRC_SRC))
+	$(AR) rcs $@ $@.o/*.o
+	rm -rf $@.o
+
+# make -j3 test las pasa a la vez.
+test: test-common test-gate test-sync test-github test-qr test-unused
+test-unused: | $(B)/romfs
+	gcc $(HOSTCF) -Itests/mock_sd -Icommon tests/test_unused.c common/savetime_3ds.c -o $(B)/test_unused
+	$(B)/test_unused
+test-qr: $(QUIRC)/.ok
+	gcc $(QUIRC_OPT) tests/qr_read.c $(QUIRC_SRC) -lm -o $(B)/qr_read
+	python3 -B tests/test_qr.py $(B)/qr_read
+test-common: $(B)/bear_host.a
+	gcc $(HOSTCF) -Icommon -I$(BEAR)/inc tests/test_common.c tests/plat_host.c common/tz.c $(CORE) $(B)/bear_host.a -o $(B)/test_common
+	$(B)/test_common
+	python3 -B tests/test_tz.py $(B)/test_common
+test-gate: | $(B)/romfs
+	gcc $(HOSTCF) -Wno-unused-function -Wno-format -Itests/mock -Icommon -Isysmodule/source tests/test_gate.c common/savesync.c -o $(B)/test_gate
+	$(B)/test_gate
+test-sync: $(B)/bear_host.a
+	gcc $(HOSTCF) -Icommon -I$(BEAR)/inc tests/simcon.c tests/plat_host.c common/github_app.c $(CORE) $(B)/bear_host.a -o $(B)/simcon
+	python3 -B tests/test_sync.py $(B)/simcon
+# Contra un GitHub de mentira (tests/fake_github.py).
+test-github: $(B)/bear_host.a
+	gcc $(HOSTCF) -Icommon -I$(BEAR)/inc tests/simcon.c tests/plat_host.c common/github_app.c $(CORE) $(B)/bear_host.a -o $(B)/simcon_gh
+	python3 -B tests/test_github.py $(B)/simcon_gh
+
+clean:
+	rm -rf $(B)

@@ -1,0 +1,91 @@
+diff --git a/sysmodules/pm/pm.rsf b/sysmodules/pm/pm.rsf
+index 41c1ec7..e191f14 100644
+--- a/sysmodules/pm/pm.rsf
++++ b/sysmodules/pm/pm.rsf
+@@ -1,7 +1,7 @@
+ BasicInfo:
+   Title                   : pm
+   CompanyCode             : "00"
+-  ProductCode             : lennybuilder
++  ProductCode             : SAVESYNC-PM1305
+   ContentType             : Application
+   Logo                    : None
+ 
+diff --git a/sysmodules/pm/source/launch.c b/sysmodules/pm/source/launch.c
+index 9a391e6..5c30dcf 100644
+--- a/sysmodules/pm/source/launch.c
++++ b/sysmodules/pm/source/launch.c
+@@ -317,6 +317,32 @@ static Result launchTitleImplWrapper(Handle *outDebug, u32 *outPid, const FS_Pro
+     return res;
+ }
+ 
++// 3DS Save Sync: before starting an SD game, let the "SaveSync" module bring its save up
++// to date. Runs on the task runner thread, so pm keeps answering meanwhile. If the module
++// is missing, dies or takes too long, the game starts anyway.
++static void saveSyncBeforeLaunch(const FS_ProgramInfo *programInfo)
++{
++    Handle port;
++    if ((programInfo->programId >> 32) != 0x00040000 || programInfo->mediaType != MEDIATYPE_SD) {
++        return;
++    }
++    if (R_FAILED(svcConnectToPort(&port, "SaveSync"))) {
++        return;
++    }
++
++    for (u32 i = 0; i < 900; i++) { // 90 s at most; the module itself gives up on the network much sooner
++        u32 *cmdbuf = getThreadCommandBuffer();
++        cmdbuf[0] = IPC_MakeHeader(1, 2, 0);
++        cmdbuf[1] = (u32)programInfo->programId;
++        cmdbuf[2] = (u32)(programInfo->programId >> 32);
++        if (R_FAILED(svcSendSyncRequest(port)) || R_FAILED((Result)cmdbuf[1]) || cmdbuf[2] == 0) {
++            break;
++        }
++        svcSleepThread(100 * 1000 * 1000LL);
++    }
++    svcCloseHandle(port);
++}
++
+ static void LaunchTitleAsync(void *argdata)
+ {
+     struct {
+@@ -324,6 +350,7 @@ static void LaunchTitleAsync(void *argdata)
+         u32 launchFlags;
+     } *args = argdata;
+ 
++    saveSyncBeforeLaunch(&args->programInfo);
+     launchTitleImplWrapper(NULL, NULL, &args->programInfo, &args->programInfoUpdate, args->launchFlags);
+ }
+ 
+@@ -540,6 +567,16 @@ Result autolaunchSysmodules(void)
+     if (OS_KernelConfig->ns_tid != 0) {
+         programInfo.programId = OS_KernelConfig->ns_tid;
+         TRY(launchTitleImplWrapper(NULL, NULL, &programInfo, &programInfo, PMLAUNCHFLAG_LOAD_DEPENDENCIES));
++
++        // 3DS Save Sync: launch /luma/sysmodules/00040130005A5C02.cxi (sync) and
++        // 00040130005A5E02.cxi (clock) if present.
++        // Not fatal: if they are missing or broken the console must still boot.
++        if (OS_KernelConfig->kernel_syscore_ver == 2) {
++            programInfo.programId = 0x00040130005A5C02ULL;
++            launchTitleImplWrapper(NULL, NULL, &programInfo, &programInfo, PMLAUNCHFLAG_LOAD_DEPENDENCIES);
++            programInfo.programId = 0x00040130005A5E02ULL;
++            launchTitleImplWrapper(NULL, NULL, &programInfo, &programInfo, PMLAUNCHFLAG_LOAD_DEPENDENCIES);
++        }
+     }
+ 
+     return res;
+diff --git a/sysmodules/pm/source/pmdbg.c b/sysmodules/pm/source/pmdbg.c
+index 53338b4..a47f8be 100644
+--- a/sysmodules/pm/source/pmdbg.c
++++ b/sysmodules/pm/source/pmdbg.c
+@@ -58,6 +58,11 @@ void pmDbgHandleCommands(void *ctx)
+             cmdbuf[2] = IPC_Desc_MoveHandles(1);
+             cmdbuf[3] = debug;
+             break;
++        case 0x5353: // 3DS Save Sync: tells the module that this pm asks before launching games
++            cmdbuf[0] = IPC_MakeHeader(0x5353, 2, 0);
++            cmdbuf[1] = 0;
++            cmdbuf[2] = 0x5353;
++            break;
+         case 0x103: // PrepareToChainloadHomebrew (removed)
+         default:
+             cmdbuf[0] = IPC_MakeHeader(0, 1, 0);
