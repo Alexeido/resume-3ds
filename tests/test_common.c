@@ -1,10 +1,51 @@
+#include "../common/folder.h"
 #include "../common/savesync.h"
 #include "../common/proto.h"
 #include "../common/sha256.h"
 #include "../common/tz.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+// 'f' part of the save, 'd' a folder that may have some inside, '-' neither. `back`: how the path comes out.
+static char kind(uint64_t tid, const char *path, char *back)
+{
+    uint16_t p[200], q[200];
+    size_t n = 0;
+    do p[n] = q[n] = (uint8_t)path[n]; while (path[n++]);
+    const SsFolder *f = ssFolder(tid);
+    assert(f);
+    bool has = ssFolderHas(f, p), leads = ssFolderLeads(f, q);
+    if (back) for (size_t i = 0; i < n; i++) back[i] = (char)p[i];
+    return has && !leads ? 'f' : leads && !has ? 'd' : has ? '*' : '-';
+}
+
+static void folders(void)
+{
+    enum { TP = 0x0D051000, WW = 0x0D053000, ALTTP = 0x05A13E00, TMC = 0x05A22D00, MK = 0x05A27000, STAR = 0x05F58B00, DOOM = 0x05A2D000,
+           WORMS = 0x0F3D5700, RV = 0x0FE7CB00, SM = 0x0F536500, MUTINY = 0x0F4D1100 };
+    static const struct { uint32_t low; const char *path; char kind; } t[] = {
+        {TP, "/EUR/Card A/01-GZ2P-gczelda2.gci", 'f'}, {TP, "/EUR", 'd'}, {TP, "/EUR/Card A", 'd'}, {TP, "/EUR/Card B", '-'}, {TP, "/EURO", '-'},
+        {TP, "/EUR/Card A/01-GZ2P-gczelda2.gci.backup", '-'}, {TP, "/data.twilight", '-'}, {TP, "/EUR/Card A/01-GZ2P-gczelda2.gci/x", '-'},
+        {TP, "/01-GZ2P-gczelda2.gci", '-'}, {TP, "/USA/Card A/01-GZ2P-gczelda2.gci", '-'}, {TP, "/", '-'}, {TP, "EUR", '-'},
+        {WW, "/USA/Card A/01-GZLE-gczelda.gci", 'f'}, {WW, "/memorycard-pal.gci", 'f'}, {WW, "/data.waker", '-'}, {WW, "/survey0.gci", '-'}, {WW, "/tour", '-'},
+        {ALTTP, "/saves", 'd'}, {ALTTP, "/saves/us/sram.dat", '*'}, {ALTTP, "/saves/ref/x.sav", '-'}, {ALTTP, "/saves/ref", '*'}, {ALTTP, "/zelda3.ini", '-'},
+        {ALTTP, "/saves/reference/x", '*'}, {ALTTP, "/savesx/a", '-'},
+        {TMC, "/tmc.sav", 'f'}, {TMC, "/tmc_eu.sav", 'f'}, {TMC, "/tmc_eu_rando.sav", 'f'}, {TMC, "/tmc.sav.bak", '-'}, {TMC, "/tmc.gba", '-'}, {TMC, "/tm.sav", '-'},
+        {MK, "/eeprom.bin", 'f'}, {MK, "/mk64.o2r", '-'}, {STAR, "/autosave-ex-old3ds.bin", 'f'}, {STAR, "/starfox-ex.srm.tmp", '-'}, {STAR, "/options.cfg", '-'},
+        {DOOM, "/saves/save0.zds", '*'}, {DOOM, "/legend-of-doom.ini", '-'}, {WORMS, "/card", 'd'}, {WORMS, "/card/WORMS3D.meta", 'f'}, {WORMS, "/data.w3d", '-'},
+        {RV, "/Mario Clash.ram", '*'}, {RV, "/Mario Clash.vb", 'd'}, {RV, "/sub", 'd'}, {RV, "/sub/x.ram", 'f'}, {RV, "/sub/sub/x.ram", '-'}, {RV, "/sub/x.vb", '-'},
+        {SM, "/game.sav", 'f'}, {SM, "/save-probe.sav", '-'}, {MUTINY, "/mutiny.sav", 'f'}, {MUTINY, "/mutiny.savx", '-'},
+    };
+    char back[200];
+    for (size_t i = 0; i < sizeof(t) / sizeof(*t); i++)
+        if (kind(0x0004000000000000ULL | t[i].low, t[i].path, NULL) != t[i].kind) { printf("%s: not %c\n", t[i].path, t[i].kind); exit(1); }
+    // The SD card doesn't tell capital letters apart: always written the same way, or it would look like a change.
+    assert(kind(0x000400000D051000ULL, "/eur/CARD A/01-gz2p-GCZELDA2.GCI", back) == 'f' && !strcmp(back, "/EUR/Card A/01-GZ2P-gczelda2.gci"));
+    assert(kind(0x0004000005A22D00ULL, "/TMC_Ana.SAV", back) == 'f' && !strcmp(back, "/tmc_Ana.sav"));
+    assert(!ssFolder(0x0004000000125600ULL) && !ssFolder(0));
+}
 
 int main(int argc, char **argv)
 {
@@ -89,6 +130,7 @@ int main(int argc, char **argv)
     SsConfig junk;
     assert(!ssParseAddress("", &junk) && !ssParseAddress("https://", &junk) && !ssParseAddress("a:0", &junk) &&
            !ssParseAddress("a:99999", &junk) && !ssParseAddress("a\r\nX: y", &junk) && !ssParseAddress("a/../b?c d", &junk) == 0);
+    folders();
     puts("common: OK");
     return 0;
 }

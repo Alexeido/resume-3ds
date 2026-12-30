@@ -43,7 +43,8 @@ You need [Luma3DS](https://github.com/LumaTeam/Luma3DS). First time? Read [the w
 - **A [GitHub](https://github.com/signup) account**, which is free. If you'd rather keep your saves at home, you
   can use [your own server](docs/server.md) instead.
 
-It works with games installed on the console. It **doesn't** cover cartridges, DSiWare, or system apps
+It works with games installed on the console, and with [EstebanPdN's ports](docs/console.md#ports-that-save-on-the-sd-card),
+which save on the SD card: Twilight Princess, Wind Waker, Minish Cap, Mario Kart 64... It **doesn't** cover cartridges, DSiWare, or system apps
 such as the camera, nor the extra data a few games store apart from the save.
 
 ## Installing it

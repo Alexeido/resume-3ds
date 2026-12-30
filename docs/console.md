@@ -18,8 +18,9 @@ The app follows the console's language: English, Spanish, French, German, Italia
 
 The list has two sections, and L and R switch between them: *Oficiales* (official games) and *Homebrew
 y otros* (homebrew, ports, GBA games made into titles...). In both, the chosen ones come first. It goes by the number Nintendo gives
-each game, so the odd one may be on the wrong side; it changes nothing about how they sync. Some ports
-keep their saves in a folder of the SD card instead of in the console: Resume doesn't see those.
+each game, so the odd one may be on the wrong side; it changes nothing about how they sync. Many
+ports keep their saves in a folder of the SD card instead of in the console. Resume only sees those of
+[the ports it knows](#ports-that-save-on-the-sd-card).
 
 *Ajustes → Todos los juegos oficiales* (Settings → All the official games) selects every official game
 installed. The ones you install later are added the next time you open Resume. If you deselect one, it
@@ -86,6 +87,33 @@ is tried again later. What you haven't saved in the game can't be uploaded.
 
 To turn it off: *Ajustes → Subir mientras juegas* (Settings → Upload while playing). Saves then go up
 only when you close the game, and the lid is no longer watched.
+
+## Ports that save on the SD card
+
+Resume knows where these ones, all by [EstebanPdN](https://github.com/EstebanPdN), keep their saves. Select them
+like any other game: they are in *Homebrew y otros* (homebrew and others).
+
+| Port | What is synced |
+|---|---|
+| Twilight Princess 3D | The save of each region, in `/3ds/zeldatp` |
+| Wind Waker 3D | The save of each region, in `/3ds/WindWaker` |
+| Zelda 3DS (A Link to the Past) | `/3ds/Zelda 3DS/saves`: saves, states, quests and randomizer |
+| The Minish Cap 3DS | The `tmc*.sav` files and the extra buttons, in `/3ds/The Minish Cap 3DS` |
+| Super Mario 64 3DS | The save, in `/3ds/sm64ds` |
+| Mario Kart 64 3DS | Progress and ghosts, in `/3ds/MK64` |
+| Starwing 3DS | Saves and checkpoints, in `/3ds/Starwing` |
+| Legend of Doom 3DS | `/3ds/legend-of-doom/saves` |
+| Mutiny 3DS | `/3ds/mutiny/mutiny.sav` |
+| Worms 3DS | The memory card, in `/3ds/worms3ds/card` |
+| Red Viper Color | The `.ram` files next to the games, in `/vb` and the folders inside it |
+
+- Only those files are read, written or deleted. The game's data and settings, in the same folder, are left
+  alone and aren't copied to the other consoles.
+- They are uploaded when you close the game, not while you play or when you close the lid.
+- While any game is open they wait, because a port started from the Homebrew Launcher can't be told apart.
+- All your consoles need Resume 0.5.0 or later.
+
+To add another one, see [Development](development.md#ports-that-save-on-the-sd-card).
 
 ## Light and notifications
 

@@ -18,6 +18,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "engine.h"
+#include "folder.h"
 #include "gate.h"
 #include "net.h"
 #include "plat.h"
@@ -134,7 +135,12 @@ bool gateTake(u64 tid, bool write)
     bool ok = !(g_run.active && g_run.tid == tid) && !(g_launchTid == tid && now() < g_launchUntil);
     if (g_op == OP_LIVE) ok = !write && g_run.active && g_run.tid == tid; // the open one, and only to read it
     else if (g_op == OP_PRE) ok = ok && !preExpired();
-    else if (g_op == OP_IDLE) ok = ok && now() >= g_quietUntil;
+    else if (g_op == OP_IDLE) {
+        ok = ok && now() >= g_quietUntil;
+        // On the SD card the console doesn't keep anyone out, and the game may be open under another number:
+        // the ones launched from the Homebrew Launcher have the one of the app that lent them its place.
+        if (ssFolder(tid)) ok = ok && !g_run.active;
+    }
     if (write) ok = ok && canWriteLocked();
     if (ok) g_busyTid = tid;
     LightLock_Unlock(&g_lock);
@@ -216,7 +222,12 @@ static bool sleepAnswer(void)
     return true;
 }
 
-static bool liveLocked(void) { return g_live && g_paired && g_run.active && g_run.tid && ssListContains(&g_games, g_run.tid); }
+// Not the ones that save in a folder of the SD card: reading a file could make the game fail to write it.
+// Those are uploaded when they close.
+static bool liveLocked(void)
+{
+    return g_live && g_paired && g_run.active && g_run.tid && ssListContains(&g_games, g_run.tid) && !ssFolder(g_run.tid);
+}
 
 static void sleepAsked(void)
 {

@@ -1,6 +1,6 @@
 """Several simulated consoles (the same C engine the sysmodule has) against the
 real server, over the network. Usage: test_sync.py build/simcon"""
-import calendar, http.client, os, re, shutil, socket, sqlite3, struct, subprocess, sys, tempfile, threading, time
+import calendar, hashlib, http.client, os, re, shutil, socket, sqlite3, struct, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from proxy import Proxy, chunked, make_cert
@@ -274,6 +274,92 @@ def faults(srv, data):
         eq(sum(ex.map(born, more)), len(more))
     eq(src.sync(), OK); eq(src.state(C), ("O", 3, 3), "no failure uploaded anything")
     return len(jobs) + len(more)
+
+
+TP, ALTTP = "000400000D051000", "0004000005A13E00"
+
+
+def folders(srv, data):
+    """Ports that save in a folder of the SD card, where the game's data also is."""
+    cli(data, "adduser", "ports", stdin="contrasena9\n")
+    a, b, c = Console("port-a"), Console("port-b"), Console("port-c")
+    for q in (a, b, c): q.pair(srv.addr, cli(data, "code", "ports"))
+    gci, junk = "EUR/Card A/01-GZ2P-gczelda2.gci", {"data.twilight": os.urandom(5000), "EUR/Card A/01-GZ2P-gczelda2.gci.backup": b"vieja", "log.txt": b"log"}
+
+    def put(q, base, files):
+        for n, d in files.items():
+            p = q.root / "3ds" / base / n; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(d)
+
+    def get(q, base):
+        return {str(p.relative_to(q.root / "3ds" / base)): p.read_bytes() for p in (q.root / "3ds" / base).rglob("*") if p.is_file()}
+
+    a.select(TP, ALTTP)
+    eq(a.sync(), OK, a.out); eq(a.state(TP), None); assert not (a.root / "3ds/zeldatp").exists()
+    put(a, "zeldatp", junk); eq(a.sync(), OK); eq(a.state(TP), None, "the game's data alone is not a save")
+    put(a, "zeldatp", {gci: b"uno" * 5000}); put(a, "Zelda 3DS", {"zelda3.ini": b"ini", "saves/ref/1.sav": b"ref", "saves/us/sram.dat": b"s" * 8192, "saves/us/randomizer/k/seed.ini": b"k"})
+    eq(a.sync(), OK, a.out); eq(a.state(TP), ("O", 1, 1)); eq(a.state(ALTTP), ("O", 1, 1))
+    # What is next to it changes: nothing to do.
+    put(a, "zeldatp", {"log.txt": b"otro", "USA/Card A/x": b""}); eq(a.sync(), OK); eq(a.state(TP), ("O", 1, 1))
+    # Another console: without the game nothing is made; with it, the save arrives before opening it.
+    eq(b.sync(SIM_MISSING=TP), OK, b.out); eq(b.state(TP)[0], "N"); assert not (b.root / "3ds/zeldatp").exists()
+    eq(get(b, "Zelda 3DS"), {"saves/us/sram.dat": b"s" * 8192, "saves/us/randomizer/k/seed.ini": b"k"})
+    eq(b.sync(), OK, b.out); eq(get(b, "zeldatp"), {gci: b"uno" * 5000}); eq(b.state(TP), ("O", 1, 1))
+    # Another one with the game's data ready, but never played.
+    put(c, "zeldatp", junk); put(c, "Zelda 3DS", {"zelda3.ini": b"suyo", "saves/ref/1.sav": b"suyo"})
+    eq(c.sync(SIM_BUSY=TP), CANCEL + PEND); eq(get(c, "zeldatp"), junk)
+    eq(c.sync(), OK, c.out); eq(get(c, "zeldatp"), {**junk, gci: b"uno" * 5000})
+    eq(get(c, "Zelda 3DS"), {"zelda3.ini": b"suyo", "saves/ref/1.sav": b"suyo", "saves/us/sram.dat": b"s" * 8192, "saves/us/randomizer/k/seed.ini": b"k"})
+    # Played there: a file less, a file more. And back, without asking.
+    (c.root / "3ds/Zelda 3DS/saves/us/randomizer/k/seed.ini").unlink(); put(c, "Zelda 3DS", {"saves/us/save0.sav": b"0" * 300}); put(c, "zeldatp", {gci: b"dos" * 5000})
+    eq(c.sync(), OK); eq(a.sync(), OK, a.out); eq(a.state(TP), ("O", 2, 2))
+    eq(get(a, "Zelda 3DS"), {"zelda3.ini": b"ini", "saves/ref/1.sav": b"ref", "saves/us/sram.dat": b"s" * 8192, "saves/us/save0.sav": b"0" * 300})
+    a.ask(TP, "undo"); eq(a.sync(), OK, a.out); eq(get(a, "zeldatp")[gci], b"uno" * 5000); eq(a.state(TP), ("O", 3, 3))
+    # The save disappears: it isn't erased from the cloud.
+    eq(c.sync(), OK); (c.root / "3ds/zeldatp" / gci).unlink(); eq(c.sync(), OK); eq(c.state(TP), ("C", 3, 3))
+    c.ask(TP, "cloud 3"); eq(c.sync(), OK); eq(get(c, "zeldatp"), {**junk, gci: b"uno" * 5000})
+
+    # A package that carries something else is not written, not even in part.
+    def pack(tid, files):
+        out, dig = b"SSPK" + struct.pack("<IQIIQ", 1, int(tid, 16), 0, 0, 0), 0
+        for n, d in files:
+            e = struct.pack("<BBHI", 1, 0, 2 * len(n), len(d)) + n.encode("utf-16-le") + d
+            out += e; dig ^= int.from_bytes(hashlib.sha256(e).digest(), "big")
+        return out + bytes(8), f"{dig:064x}"
+    for n in ("/data.twilight", "/EUR/Card A/../../data.twilight", "/USA", "/../SaveSync/games.txt"):
+        body, dig = pack(TP, [("/" + gci, b"tres"), (n, b"malo")])
+        (TMP / "malo").write_bytes(body)
+        v = a.state(TP)[1]
+        a.run("api", "POST", f"/v1/save/{TP}?parent={v}&digest={dig}", str(TMP / "malo")); assert "200" in a.out, a.out
+        was = get(a, "zeldatp"); assert a.sync() != OK; eq(get(a, "zeldatp"), was, n)
+        a.ask(TP, f"local {v + 1}"); eq(a.sync(), OK, a.out)
+    eq(c.sync(), OK)
+
+    # A power cut or a failure on every write of a download: always one save or the other, and the rest as it was.
+    put(a, "Zelda 3DS", {"saves/us/sram.dat": b"z" * 9000, "saves/eu/sram.dat": b"e" * 70000}); eq(a.sync(), OK)
+    keep = lambda q: {n: d for n, d in get(q, "Zelda 3DS").items() if not n.startswith("saves/") or "/ref/" in n}
+    part = lambda q: {n: d for n, d in get(q, "Zelda 3DS").items() if n not in keep(q)}
+    old, rest, new = part(c), keep(c), part(a)
+    assert old != new and rest == {"zelda3.ini": b"suyo", "saves/ref/1.sav": b"suyo"}
+    probe = TMP / "probe-port"; shutil.copytree(c.root, probe); p = Console("probe-port", probe)
+    eq(p.sync(SIM_COUNT=TMP / "np"), OK); eq((part(p), keep(p)), (new, rest))
+    n = int((TMP / "np").read_text()); assert n > 20, n
+
+    def one(job):
+        kind, i = job
+        root = TMP / f"port-{kind}{i}"; shutil.copytree(c.root, root); q = Console(root.name, root)
+        r = q.sync(**{kind: i})
+        if kind == "SIM_CRASH": assert r == 77, (i, r, q.out); q.sync(SIM_OFFLINE=1)
+        elif (q.sd / "restore.txt").exists(): q.run("recover")
+        assert part(q) in (old, new) and keep(q) == rest, (kind, i, part(q).keys(), q.out)
+        q.sync()
+        if q.state(ALTTP)[0] == "C": q.ask(ALTTP, f"cloud {q.state(ALTTP)[2]}"); q.sync()
+        assert (part(q), keep(q)) == (new, rest), (kind, i, q.state(ALTTP), q.out)
+        shutil.rmtree(root)
+        return 1
+    with ThreadPoolExecutor(4) as ex:
+        jobs = [(k, i) for k in ("SIM_CRASH", "SIM_FAIL") for i in range(1, n + 1)]
+        eq(sum(ex.map(one, jobs)), len(jobs))
+    return len(jobs)
 
 
 def via(c, port, scheme="http"):
@@ -598,6 +684,14 @@ def web(srv, y):
         eq(got.count(b"HTTP/1.1 "), 1)
 
 
+def together(srv, data):
+    a, b = tunnel(srv, data)
+    history(srv, data, a, b)
+    account(srv, data, a, b)
+    live(srv, data, a, b)
+    return a, b
+
+
 t0 = time.time()
 data = TMP / "data"
 srv = None
@@ -605,13 +699,13 @@ try:
     cli(data, "adduser", "ana", stdin="contrasena1\n")
     srv = Srv(data)
     srv, x, y, z = scenarios(srv, data)
-    n = faults(srv, data)
     attacker(srv, y)
-    a, b = tunnel(srv, data)
-    history(srv, data, a, b)
-    account(srv, data, a, b)
-    live(srv, data, a, b)
-    comeback(srv, data)
+    # None of these four touches what the others use.
+    with ThreadPoolExecutor(4) as pool:
+        one = pool.submit(together, srv, data)
+        rest = [pool.submit(f, srv, data) for f in (faults, folders, comeback)]
+        a, b = one.result()
+        n = sum(j.result() or 0 for j in rest)
     srv = upgrade(srv, data, a, b)
     web(srv, y)
     assert "ERROR" not in (TMP / "server.log").read_text(), (TMP / "server.log").read_text()[-3000:]

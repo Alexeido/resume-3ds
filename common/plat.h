@@ -49,6 +49,7 @@ PlStatus plSaveCreate(uint64_t tid, PlFormat f);
 bool plSaveUnused(uint64_t tid);
 void plSaveClose(PlSave s);                                    // discarded without a commit
 bool plSaveCommit(PlSave s);
+// The save may be a folder of the SD card (common/folder.h): then this also shows files that are not from it.
 bool plSaveDirOpen(PlSave s, const uint16_t *path, PlDir *d);
 int plSaveDirNext(PlDir d, PlDirEnt *e);                       // 1 there is one, 0 end, -1 error
 void plSaveDirClose(PlDir d);
@@ -63,6 +64,7 @@ uint32_t plNow(void);                                          // seconds since 
 // Date of the file, by the same clock; 0: unknown. The console may leave it as it was when the game
 // saves, so it only says that the save is at least that new.
 uint32_t plSaveTime(uint64_t tid);
+int plFolderFiles(uint64_t tid);                               // only for those in common/folder.h: how many files the save has; -1: unknown
 uint32_t plPlayed(uint64_t tid);                               // when the game was last seen open since turning the console on; 0: it wasn't
 // Things only the user can sort out: shown as a notification in the HOME menu.
 typedef enum { PL_NEWS_CHOOSE, PL_NEWS_OPEN, PL_NEWS_PAIR } PlNewsKind;

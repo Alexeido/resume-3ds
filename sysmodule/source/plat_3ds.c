@@ -3,6 +3,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "folder.h"
 #include "gate.h"
 #include "newslang.h"
 #include "pack.h"
@@ -74,6 +75,34 @@ bool plCanWrite(void) { return gateCanWrite(); }
 
 static uint64_t s_held;
 static PlFormat s_format; // of the last one opened for reading
+static const SsFolder *s_fold; // the open save is in this folder of the SD card (common/folder.h)
+
+static u16 *addRoot(u16 *o, const char *root)
+{
+    while (*root) *o++ = (u8)*root++;
+    *o = 0;
+    return o;
+}
+
+// A path of the open save.
+static FS_Path inSave(const u16 *p)
+{
+    static u16 full[600];
+    if (!s_fold) return wide(p);
+    u16 *o = addRoot(full, s_fold->root);
+    if (p[0] == '/' && p[1] == 0) return wide(full);
+    while (*p && o < full + sizeof(full) / 2 - 1) *o++ = *p++;
+    *o = 0;
+    return wide(full);
+}
+
+static Result rootThere(const SsFolder *f)
+{
+    Handle d;
+    Result res = FSUSER_OpenDirectory(&d, gateSd(), ascii(f->root));
+    if (R_SUCCEEDED(res)) FSDIR_Close(d);
+    return res;
+}
 
 PlStatus plHold(uint64_t tid)
 {
@@ -92,6 +121,14 @@ PlStatus plSaveOpen(uint64_t tid, bool write, PlSave *s)
     if (s_held ? s_held != tid : write || !gateTake(tid, false)) return PL_BUSY;
     u32 total;
     s_format = (PlFormat){0};
+    s_fold = ssFolder(tid);
+    if (s_fold) {
+        Result there = rootThere(s_fold);
+        if (R_SUCCEEDED(there)) { *s = gateSd(); return PL_OK; }
+        s_fold = NULL;
+        if (!s_held) gateDrop();
+        return R_SUMMARY(there) == RS_NOTFOUND ? PL_NOSAVE : PL_ERR;
+    }
     if (!write && R_FAILED(FSUSER_GetFormatInfo(&total, &s_format.dirs, &s_format.files, &s_format.dup, ARCHIVE_USER_SAVEDATA, p)))
         s_format = (PlFormat){0};
     Result res = FSUSER_OpenArchive(&a, ARCHIVE_USER_SAVEDATA, p);
@@ -122,6 +159,17 @@ PlStatus plSaveCreate(uint64_t tid, PlFormat f)
     u32 path[3] = {MEDIATYPE_SD, (u32)tid, (u32)(tid >> 32)};
     FS_Path p = {PATH_BINARY, sizeof(path), path};
     if (s_held != tid) return PL_BUSY;
+    const SsFolder *fold = ssFolder(tid);
+    if (fold) { // only its folder is missing
+        char dir[64];
+        for (u32 i = 1; i < sizeof(dir) && fold->root[i - 1]; i++) {
+            if (fold->root[i] != '/' && fold->root[i]) continue;
+            memcpy(dir, fold->root, i);
+            dir[i] = 0;
+            FSUSER_CreateDirectory(gateSd(), ascii(dir), 0);
+        }
+        return R_SUCCEEDED(rootThere(fold)) ? PL_OK : PL_NOSAVE;
+    }
     if (!plSaveUnused(tid)) { logLine("%08lX: no parece un hueco sin estrenar; no se toca", (u32)tid); return PL_NOSAVE; }
     // 0x200 is the block size, the one every game uses; the console already knows the total.
     Result res = FSUSER_FormatSaveData(ARCHIVE_USER_SAVEDATA, p, 0x200, f.dirs, f.files, buckets(f.dirs), buckets(f.files), f.dup);
@@ -131,19 +179,20 @@ PlStatus plSaveCreate(uint64_t tid, PlFormat f)
 
 void plSaveClose(PlSave s)
 {
-    FSUSER_CloseArchive(s);
+    if (!s_fold) FSUSER_CloseArchive(s);
+    s_fold = NULL;
     if (!s_held) gateDrop();
 }
 
 bool plSaveCommit(PlSave s)
 {
-    return R_SUCCEEDED(FSUSER_ControlArchive(s, ARCHIVE_ACTION_COMMIT_SAVE_DATA, NULL, 0, NULL, 0));
+    return s_fold || R_SUCCEEDED(FSUSER_ControlArchive(s, ARCHIVE_ACTION_COMMIT_SAVE_DATA, NULL, 0, NULL, 0));
 }
 
 bool plSaveDirOpen(PlSave s, const uint16_t *path, PlDir *d)
 {
     Handle h;
-    if (R_FAILED(FSUSER_OpenDirectory(&h, s, wide(path)))) return false;
+    if (R_FAILED(FSUSER_OpenDirectory(&h, s, inSave(path)))) return false;
     *d = h;
     return true;
 }
@@ -165,16 +214,17 @@ void plSaveDirClose(PlDir d) { FSDIR_Close((Handle)d); }
 
 bool plSaveFileOpen(PlSave s, const uint16_t *path, bool create, uint32_t size, PlFile *f)
 {
-    if (!create) return openAt(s, wide(path), FS_OPEN_READ, f);
-    if (size == 0) return openAt(s, wide(path), FS_OPEN_WRITE | FS_OPEN_CREATE, f);
-    return R_SUCCEEDED(FSUSER_CreateFile(s, wide(path), 0, size)) && openAt(s, wide(path), FS_OPEN_WRITE, f);
+    FS_Path p = inSave(path);
+    if (!create) return openAt(s, p, FS_OPEN_READ, f);
+    if (size == 0) return openAt(s, p, FS_OPEN_WRITE | FS_OPEN_CREATE, f);
+    return R_SUCCEEDED(FSUSER_CreateFile(s, p, 0, size)) && openAt(s, p, FS_OPEN_WRITE, f);
 }
 
-bool plSaveMkdir(PlSave s, const uint16_t *path) { return R_SUCCEEDED(FSUSER_CreateDirectory(s, wide(path), 0)); }
+bool plSaveMkdir(PlSave s, const uint16_t *path) { return R_SUCCEEDED(FSUSER_CreateDirectory(s, inSave(path), 0)); }
 
 bool plSaveRemove(PlSave s, const uint16_t *path, bool isDir)
 {
-    return R_SUCCEEDED(isDir ? FSUSER_DeleteDirectoryRecursively(s, wide(path)) : FSUSER_DeleteFile(s, wide(path)));
+    return R_SUCCEEDED(isDir ? FSUSER_DeleteDirectoryRecursively(s, inSave(path)) : FSUSER_DeleteFile(s, inSave(path)));
 }
 
 bool plSecureGet(uint64_t tid, bool *has, uint64_t *value)

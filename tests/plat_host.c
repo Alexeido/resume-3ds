@@ -1,4 +1,5 @@
-// Simulated console: the SD card is the SIM_ROOT folder, and each save SIM_ROOT/saves/<TID>/.
+// Simulated console: the SD card is the SIM_ROOT folder, and each save SIM_ROOT/saves/<TID>/, unless the
+// game keeps it in a folder of the SD card (common/folder.h).
 // Writes go straight to the save, without an atomic commit: the worst case.
 //   SIM_CRASH=n  power cut right before write n
 //   SIM_FAIL=n   only write n fails
@@ -17,6 +18,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
+#include "../common/folder.h"
 #include "../common/plat.h"
 #include "../common/savesync.h"
 
@@ -46,7 +48,8 @@ static const char *inSave(uint64_t tid, const uint16_t *p16)
     static char b[2048];
     char t[17];
     ssFormatTid(tid, t);
-    int n = snprintf(b, sizeof(b), "%s/saves/%s", getenv("SIM_ROOT"), t);
+    const SsFolder *fold = ssFolder(tid);
+    int n = snprintf(b, sizeof(b), fold ? "%s%s" : "%s/saves/%s", getenv("SIM_ROOT"), fold ? fold->root : t);
     for (; p16 && *p16; p16++) { // the basic plane is enough
         unsigned c = *p16;
         if (c < 0x80) b[n++] = (char)c;
@@ -143,6 +146,12 @@ PlStatus plSaveCreate(uint64_t tid, PlFormat f)
 {
     if (s_held != tid) abort();
     if (getenv("SIM_NOFORMAT") || !plSaveUnused(tid) || !step()) return PL_NOSAVE;
+    if (ssFolder(tid)) {
+        char p[2048];
+        strcpy(p, inSave(tid, NULL));
+        for (char *c = p + strlen(getenv("SIM_ROOT")) + 1; *c; c++) if (*c == '/') { *c = 0; mkdir(p, 0777); *c = '/'; }
+        return mkdir(p, 0777) == 0 ? PL_OK : PL_NOSAVE;
+    }
     if (mkdir(inSave(tid, NULL), 0777) != 0) return PL_NOSAVE;
     FILE *o = fopen(formatPath(tid), "w");
     if (!o) abort();
@@ -223,6 +232,7 @@ bool plSecureGet(uint64_t tid, bool *has, uint64_t *value)
 {
     FILE *f = fopen(securePath(tid), "rb");
     unsigned long long v = 0;
+    if (ssFolder(tid)) abort(); // it has none
     *has = f && fscanf(f, "%llx", &v) == 1;
     *value = v;
     if (f) fclose(f);
@@ -231,6 +241,7 @@ bool plSecureGet(uint64_t tid, bool *has, uint64_t *value)
 bool plSecureSet(uint64_t tid, bool has, uint64_t value)
 {
     if (!step()) return false;
+    if (ssFolder(tid)) abort();
     if (!has) { unlink(securePath(tid)); return true; }
     FILE *f = fopen(securePath(tid), "wb");
     if (!f) return false;

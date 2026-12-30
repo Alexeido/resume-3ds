@@ -1,6 +1,7 @@
 // What can be known about a save from its file on the SD card, without opening it.
 #include <3ds.h>
 #include <string.h>
+#include "folder.h"
 #include "plat.h"
 
 #define UNIX_2000 946684800u
@@ -29,14 +30,68 @@ static bool openSd(uint64_t tid, FS_Archive *sd, FS_Path *file)
     return R_SUCCEEDED(FSUSER_OpenArchive(sd, ARCHIVE_SDMC, fsMakePath(PATH_EMPTY, "")));
 }
 
+// Games that save in a folder of the SD card: the files of the save, starting at s_way. s_way[0..len) is
+// the folder being read, and the first `root` units are the game's.
+static u16 s_way[600];
+static bool look(FS_Archive sd, const SsFolder *f, u32 root, u32 len, int depth, int *files, u64 *newest)
+{
+    static FS_DirectoryEntry ent;
+    Handle d;
+    u32 got = 0;
+    if (depth > 8) return false;
+    s_way[len] = 0;
+    if (R_FAILED(FSUSER_OpenDirectory(&d, sd, (FS_Path){PATH_UTF16, (len + 1) * 2, s_way}))) return false;
+    bool ok = true;
+    while (ok && (ok = R_SUCCEEDED(FSDIR_Read(d, &got, 1, &ent))) && got) {
+        u32 n = 0;
+        while (n < sizeof(ent.name) / 2 && ent.name[n]) n++;
+        if (n == 0 || n == sizeof(ent.name) / 2 || len + n + 2 > sizeof(s_way) / 2) { ok = false; break; }
+        s_way[len] = '/';
+        memcpy(s_way + len + 1, ent.name, (n + 1) * 2);
+        if (ent.attributes & FS_ATTRIBUTE_DIRECTORY) {
+            if (ssFolderLeads(f, s_way + root)) ok = look(sd, f, root, len + 1 + n, depth + 1, files, newest);
+        } else if (ssFolderHas(f, s_way + root)) {
+            u64 ms = 0;
+            ++*files;
+            if (newest && R_SUCCEEDED(FSUSER_ControlArchive(sd, ARCHIVE_ACTION_GET_TIMESTAMP, s_way, (len + n + 2) * 2, &ms, sizeof(ms))) && ms > *newest)
+                *newest = ms;
+        }
+    }
+    FSDIR_Close(d);
+    return ok;
+}
+
+static int lookIn(const SsFolder *f, u64 *newest)
+{
+    FS_Archive sd;
+    Handle d;
+    int files = 0;
+    u32 n = 0;
+    while (f->root[n]) { s_way[n] = (u8)f->root[n]; n++; }
+    s_way[n] = 0;
+    if (R_FAILED(FSUSER_OpenArchive(&sd, ARCHIVE_SDMC, fsMakePath(PATH_EMPTY, "")))) return -1;
+    Result res = FSUSER_OpenDirectory(&d, sd, (FS_Path){PATH_UTF16, (n + 1) * 2, s_way});
+    bool ok = R_FAILED(res) && R_SUMMARY(res) == RS_NOTFOUND; // no folder: no files
+    if (R_SUCCEEDED(res)) { FSDIR_Close(d); ok = look(sd, f, n, n, 0, &files, newest); }
+    FSUSER_CloseArchive(sd);
+    return ok || files ? files : -1;
+}
+
+int plFolderFiles(uint64_t tid) { return lookIn(ssFolder(tid), NULL); }
+
 uint32_t plSaveTime(uint64_t tid)
 {
     FS_Archive sd;
     FS_Path file;
     u64 ms = 0;
-    if (!openSd(tid, &sd, &file)) return 0;
-    Result res = FSUSER_ControlArchive(sd, ARCHIVE_ACTION_GET_TIMESTAMP, (void *)file.data, file.size, &ms, sizeof(ms));
-    FSUSER_CloseArchive(sd);
+    Result res = 0;
+    const SsFolder *fold = ssFolder(tid);
+    if (fold) lookIn(fold, &ms);
+    else {
+        if (!openSd(tid, &sd, &file)) return 0;
+        res = FSUSER_ControlArchive(sd, ARCHIVE_ACTION_GET_TIMESTAMP, (void *)file.data, file.size, &ms, sizeof(ms));
+        FSUSER_CloseArchive(sd);
+    }
     // An impossible date (saved before moving the clock back, SD card without dates) is worse than
     // none. Before 2011 it is only believed if the clock is also set back there.
     u32 t = (u32)(ms / 1000) + UNIX_2000, now = plNow();

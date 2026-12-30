@@ -5,6 +5,7 @@
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
+#include "folder.h"
 #include "plat.h"
 #include "ui.h"
 #include "cloud.h"
@@ -104,6 +105,10 @@ static SaveState checkSave(u64 tid)
     u32 path[3] = {MEDIATYPE_SD, (u32)tid, (u32)(tid >> 32)};
     FS_Path p = {PATH_BINARY, sizeof(path), path};
     FS_Archive a;
+    if (ssFolder(tid)) {
+        int files = plFolderFiles(tid);
+        return files < 0 ? SAVE_UNKNOWN : files ? SAVE_YES : SAVE_NO;
+    }
     Result res = FSUSER_OpenArchive(&a, ARCHIVE_USER_SAVEDATA, p);
     if (R_SUCCEEDED(res)) {
         bool blank = isBlank(a);

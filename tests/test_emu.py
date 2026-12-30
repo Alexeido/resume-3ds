@@ -126,6 +126,38 @@ def github():
     gh.shutdown()
 
 
+def port():
+    """A game that saves in a folder of the SD card (common/folder.h), next to files of its own."""
+    tid, gci = "000400000D051000", "EUR/Card A/01-GZ2P-gczelda2.gci"
+    alttp, prof = "0004000005A13E00", "saves/Perfil ñ"
+    gh = GitHub(Repo("ana/resume-3ds-saves"))
+    x, y, pc = Emu("port"), Emu("port-new"), TMP / "port-pc"
+    for d in ("3ds/SaveSync/" + d for d in DIRS):
+        (pc / d).mkdir(parents=True)
+    sim = lambda root, *a: subprocess.run([SIM, *a], env={"SIM_ROOT": str(root), "SIM_GITHUB": str(gh.port)}, capture_output=True).returncode
+    assert [sim(r, "github", n) for r, n in ((x.sd, "Emulada"), (y.sd, "Nueva"), (pc, "PC"))] == [0, 0, 0]
+    for e in (x, y): (e.sd / "github.txt").write_text(str(gh.port))
+    (pc / "3ds/SaveSync/games.txt").write_text(f"{tid}\n{alttp}\n")
+    one, two = os.urandom(32832), os.urandom(32832)
+    mine = {"data.twilight": os.urandom(9000), "EUR/Card A/01-GZ2P-gczelda2.gci.backup": b"vieja", "log.txt": b"log"}
+    fill(pc / "3ds/zeldatp", {gci: one}); fill(pc / "3ds/Zelda 3DS", {prof + "/sram.dat": b"s" * 8192, prof + "/vacio": b""})
+    assert sim(pc, "sync") == 0
+    # The game's data is there and it has never been played: the save arrives without asking.
+    fill(x.sd / "3ds/zeldatp", mine); fill(x.sd / "3ds/Zelda 3DS", {"zelda3.ini": b"suyo", "saves/ref/a": b"suyo"})
+    with ThreadPoolExecutor(2) as ex:
+        assert list(ex.map(lambda e: e.run("sync")[0], (x, y))) == [0, 0]
+    assert tree(x.sd / "3ds/zeldatp") == {**mine, gci: one}, tree(x.sd / "3ds/zeldatp").keys()
+    assert tree(x.sd / "3ds/Zelda 3DS") == {"zelda3.ini": b"suyo", "saves/ref/a": b"suyo", prof + "/sram.dat": b"s" * 8192, prof + "/vacio": b""}
+    assert not (y.sd / "3ds/zeldatp").exists() and (y.app / "state" / (tid + ".txt")).read_text().split()[4] == "N"  # not installed
+    # It is played here, and the PC gets it. Then the other way round, over a save that was already there.
+    fill(x.sd / "3ds/zeldatp", {**mine, gci: two}); (x.sd / "3ds/Zelda 3DS" / prof / "vacio").unlink()
+    assert x.run("sync") == (0, False) and sim(pc, "sync") == 0
+    assert tree(pc / "3ds/zeldatp") == {gci: two} and tree(pc / "3ds/Zelda 3DS") == {prof + "/sram.dat": b"s" * 8192}
+    fill(pc / "3ds/zeldatp", {gci: one}); assert sim(pc, "sync") == 0 and x.run("sync") == (0, False)
+    assert tree(x.sd / "3ds/zeldatp") == {**mine, gci: one}
+    gh.shutdown()
+
+
 def real_github():
     """Against github.com, with a made-up token: checks the certificate and gets a no."""
     x = Emu("github-real")
@@ -136,8 +168,8 @@ def real_github():
     print("  github.com: " + ("good certificate" if r % 100 == 4 else "NO INTERNET, not tested"))
 
 
-with ThreadPoolExecutor(5) as pool:
-    jobs = [pool.submit(github), pool.submit(real_github), pool.submit(clock, "Europe/Madrid"), pool.submit(clock, "Asia/Tokyo"), pool.submit(module)]
+with ThreadPoolExecutor(6) as pool:
+    jobs = [pool.submit(github), pool.submit(port), pool.submit(real_github), pool.submit(clock, "Europe/Madrid"), pool.submit(clock, "Asia/Tokyo"), pool.submit(module)]
     for j in jobs:
         j.result()
 

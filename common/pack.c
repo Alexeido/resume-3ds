@@ -1,5 +1,6 @@
 #include "pack.h"
 #include <string.h>
+#include "folder.h"
 #include "sha256.h"
 
 #define PATH_UNITS 512
@@ -21,6 +22,7 @@ typedef struct {
     Sha256 all, entry;
     PackInfo *info;
     PlSave save;
+    const SsFolder *fold;
 } Writer;
 
 static bool flush(Writer *w)
@@ -99,6 +101,14 @@ static bool walk(Writer *w, uint32_t len, int depth)
         uint32_t child = len + 1 + n;
         bool isDir = s_ent.isDir;
         uint32_t size = isDir ? 0 : s_ent.size;
+        // In a folder of the SD card only the files of the save count. Its folders don't: the game makes them
+        // even if there is nothing inside yet, and they would look like a change.
+        if (w->fold && !(isDir ? ssFolderLeads(w->fold, s_path) : ssFolderHas(w->fold, s_path))) continue;
+        if (w->fold && isDir) {
+            if (walk(w, child, depth + 1)) continue;
+            r = -1;
+            break;
+        }
         entryHeader(h, isDir ? 2 : 1, child * 2, size);
         sha256Init(&w->entry);
         if (!put(w, h, ENT, true) || !put(w, s_path, child * 2, true) ||
@@ -114,14 +124,14 @@ static bool walk(Writer *w, uint32_t len, int depth)
 
 PlStatus packCreate(uint64_t tid, const char *out, PackInfo *info)
 {
-    Writer w = {.info = info, .on = out != NULL};
+    Writer w = {.info = info, .on = out != NULL, .fold = ssFolder(tid)};
     uint8_t head[HDR] = {'S', 'S', 'P', 'K', 1}, end[ENT] = {0};
     bool has = false, ok;
     uint64_t secure = 0;
     memset(info, 0, sizeof(*info));
     PlStatus st = plSaveOpen(tid, false, &w.save);
     if (st != PL_OK) return st;
-    ok = plSecureGet(tid, &has, &secure);
+    ok = w.fold || plSecureGet(tid, &has, &secure);
     if (!has) secure = 0;
     for (int i = 0; i < 8; i++) {
         head[8 + i] = (uint8_t)(tid >> (8 * i));
@@ -153,7 +163,7 @@ typedef struct { uint8_t type; uint32_t pathBytes, size, data; } Entry;
 static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
 
 // Reads the entry at `off`; leaves the path in s_path. Rejects odd paths ("..", empty ones).
-static bool readEntry(PlFile f, uint32_t total, uint32_t off, Entry *e, Sha256 *c)
+static bool readEntry(PlFile f, uint32_t total, uint32_t off, Entry *e, Sha256 *c, const SsFolder *fold)
 {
     uint8_t h[ENT];
     if (off > total || total - off < ENT || !plRead(f, off, h, ENT)) return false;
@@ -177,7 +187,7 @@ static bool readEntry(PlFile f, uint32_t total, uint32_t off, Entry *e, Sha256 *
         if (a == '.' && (b == 0 || b == '/' || (b == '.' && (s_path[i + 3] == 0 || s_path[i + 3] == '/')))) return false;
     }
     if (c) { sha256Init(c); sha256Update(c, h, ENT); sha256Update(c, s_path, e->pathBytes); }
-    return true;
+    return !fold || (e->type == 1 && ssFolderHas(fold, s_path)); // nothing outside the save gets written
 }
 
 static bool readHead(PlFile f, uint32_t total, uint64_t tid, bool *has, uint64_t *secure, PlFormat *fmt)
@@ -203,7 +213,7 @@ bool packCheck(uint64_t tid, const char *path, PackInfo *info)
     if (!plOpenRead(path, &f, &info->size)) return false;
     ok = readHead(f, info->size, tid, &has, &sec, &info->format);
     for (uint32_t off = HDR; ok; off = e.data + e.size) {
-        ok = readEntry(f, info->size, off, &e, &c);
+        ok = readEntry(f, info->size, off, &e, &c, ssFolder(tid));
         if (!ok || e.type == 0) break;
         for (uint32_t done = 0; ok && done < e.size;) {
             uint32_t n = e.size - done > sizeof(g_io) ? sizeof(g_io) : e.size - done;
@@ -236,6 +246,48 @@ static bool emptySave(PlSave s)
     return false;
 }
 
+// Leaves in s_path the first file of the save it finds. 1 there is one, 0 none, -1 error.
+static int findFile(PlSave s, const SsFolder *fold, uint32_t len, int depth)
+{
+    PlDir d;
+    int r;
+    if (depth > MAX_DEPTH) return -1;
+    if (len == 0) { s_path[0] = '/'; s_path[1] = 0; }
+    if (!plSaveDirOpen(s, s_path, &d)) return -1;
+    while ((r = plSaveDirNext(d, &s_ent)) == 1) {
+        uint32_t n = 0;
+        while (n < PL_NAME_MAX && s_ent.name[n]) n++;
+        if (n == 0 || n == PL_NAME_MAX || len + 1 + n + 1 > PATH_UNITS) { r = -1; break; }
+        s_path[len] = '/';
+        memcpy(s_path + len + 1, s_ent.name, (n + 1) * 2);
+        if (!s_ent.isDir) { if (ssFolderHas(fold, s_path)) break; }
+        else if (ssFolderLeads(fold, s_path) && (r = findFile(s, fold, len + 1 + n, depth + 1)) != 0) break;
+    }
+    plSaveDirClose(d);
+    return r;
+}
+
+static bool emptyFolder(PlSave s, const SsFolder *fold)
+{
+    for (int guard = 0; guard < 20000; guard++) {
+        int r = findFile(s, fold, 0, 0);
+        if (r <= 0) return r == 0;
+        if (!plSaveRemove(s, s_path, false)) return false;
+    }
+    return false;
+}
+
+// The folders on the way to s_path. If one can't be made, creating the file will tell.
+static void makeWay(PlSave s)
+{
+    for (uint32_t i = 1; s_path[i]; i++) {
+        if (s_path[i] != '/') continue;
+        s_path[i] = 0;
+        plSaveMkdir(s, s_path);
+        s_path[i] = '/';
+    }
+}
+
 static bool copyFile(PlSave s, PlFile pack, const Entry *e)
 {
     PlFile f;
@@ -258,6 +310,7 @@ PlStatus packApply(uint64_t tid, const char *path, bool *touched)
     bool has, had = false, ok;
     uint64_t secure, old = 0;
     PlFormat fmt;
+    const SsFolder *fold = ssFolder(tid);
     *touched = false;
     if (!plOpenRead(path, &f, &total)) return PL_ERR;
     if (!readHead(f, total, tid, &has, &secure, &fmt)) { plClose(f); return PL_ERR; }
@@ -265,18 +318,19 @@ PlStatus packApply(uint64_t tid, const char *path, bool *touched)
     if (st != PL_OK) { plClose(f); return st; }
 
     *touched = true;
-    ok = emptySave(s);
+    ok = fold ? emptyFolder(s, fold) : emptySave(s);
     // walk() writes each folder before its contents, so one pass is enough.
     for (uint32_t off = HDR; ok; off = e.data + e.size) {
-        ok = readEntry(f, total, off, &e, NULL);
+        ok = readEntry(f, total, off, &e, NULL, fold);
         if (!ok || e.type == 0) break;
+        if (fold) makeWay(s);
         ok = e.type == 2 ? plSaveMkdir(s, s_path) : copyFile(s, f, &e);
     }
     plClose(f);
     ok = ok && plSaveCommit(s);
     // The secure value goes with its save; otherwise the game would treat it as tampered with.
-    if (ok) ok = plSecureGet(tid, &had, &old);
-    if (ok && (had != has || (has && old != secure))) ok = plSecureSet(tid, has, secure);
+    if (ok && !fold) ok = plSecureGet(tid, &had, &old);
+    if (ok && !fold && (had != has || (has && old != secure))) ok = plSecureSet(tid, has, secure);
     plSaveClose(s);
     return ok ? PL_OK : PL_ERR;
 }

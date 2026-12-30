@@ -1,4 +1,5 @@
 #include "app.h"
+#include "folder.h"
 #include "ghapp.h"
 #include <stdio.h>
 #include <string.h>
@@ -120,7 +121,7 @@ static void cardGame(const Title *t)
     uiRound(108, 120, 20, 20, 10, color);
     uiIcon(icon, 111, 123, 14, COL_WHITE);
     uiText(134, 122, 0.47f, color, LEFT, 244, s);
-    if (!official && t->installed && t->save == SAVE_NO) { // many ports and emulators do this
+    if (!official && t->installed && t->save == SAVE_NO && !ssFolder(t->id)) { // many ports and emulators do this
         uiWrap(108, 88, 0.43f, COL_DIM, 270, T("Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no la ve."));
         return;
     }

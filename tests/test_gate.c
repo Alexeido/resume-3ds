@@ -65,7 +65,7 @@ Thread threadCreate(void (*f)(void *), void *a, size_t s, int p, int c, bool d) 
 Result threadJoin(Thread t, u64 n) { (void)t; (void)n; return 0; } FS_Path fsMakePath(int t, const void *p) { return (FS_Path){t, 0, p}; }
 // The SD card: only games.txt exists.
 Result FSUSER_OpenFile(Handle *h, FS_Archive a, FS_Path p, u32 f, u32 at) { (void)a; (void)at; *h = 7; return f == FS_OPEN_READ && !strcmp(p.data, SS_GAMES_FILE) ? 0 : -1; }
-Result FSFILE_Read(Handle h, u32 *g, u64 o, void *b, u32 n) { (void)h; (void)o; (void)n; memcpy(b, "0004000000010100\n0004000000010200\n", 34); *g = 34; return 0; }
+Result FSFILE_Read(Handle h, u32 *g, u64 o, void *b, u32 n) { (void)h; (void)o; (void)n; memcpy(b, "0004000000010100\n0004000000010200\n000400000D051000\n", 51); *g = 51; return 0; }
 Result FSFILE_Close(Handle h) { (void)h; return 0; } Result FSFILE_Write(Handle h, u32 *g, u64 o, const void *b, u32 n, u32 f) { (void)h; (void)g; (void)o; (void)b; (void)n; (void)f; return 0; }
 Result FSFILE_GetSize(Handle h, u64 *n) { (void)h; *n = 0; return 0; } Result FSUSER_DeleteFile(FS_Archive a, FS_Path p) { (void)a; (void)p; return 0; }
 Result FSUSER_RenameFile(FS_Archive a, FS_Path p, FS_Archive b, FS_Path q) { (void)a; (void)p; (void)b; (void)q; return 0; }
@@ -75,6 +75,7 @@ Result FSUSER_CloseArchive(FS_Archive a) { (void)a; return 0; }
 #define A 0x0004000000010100ULL
 #define B 0x0004000000010200ULL
 #define X 0x0004000000099900ULL // not selected
+#define F 0x000400000D051000ULL // selected; it saves in a folder of the SD card (common/folder.h)
 
 static u32 ask(u64 tid)
 {
@@ -129,6 +130,9 @@ static void idleAsked(void)
 }
 static void idleNoWrite(void) { assert(!gateCanWrite() && !gateTake(A, true)); assert(gateTake(A, false)); gateDrop(); }
 static void idleQuiet(void) { assert(!gateCanWrite() && !gateTake(A, false)); }
+
+static void folderClosed(void) { assert(gateTake(F, true)); gateDrop(); }
+static void folderOpen(void) { assert(!gateTake(F, true) && !gateTake(F, false) && gateTake(B, true)); gateDrop(); }
 
 static int s_lives;
 static void whileOpen(void)
@@ -246,6 +250,13 @@ int main(void)
     assert(!gateTake(A, false) && !gateTake(A, true));    // outside of that, still untouchable
     assert(gatePlayed(A) == plNow() && gatePlayed(B) == 0);
     u32 closed = plNow(); s_app = 0; refreshRunning("t"); mockTick += 500 * SEC; assert(gatePlayed(A) == closed);
+
+    // A save in a folder of the SD card: with anything open, only the app and the launch of its own game may touch it.
+    g_quietUntil = 0; g_launchTid = 0; mockTick += LAUNCH_WINDOW + SEC;
+    s_during = folderClosed; doSync(OP_IDLE, 0);
+    appear(X); s_during = folderOpen; doSync(OP_IDLE, 0); s_during = folderClosed; doSync(OP_APP, 0);
+    s_app = 0; refreshRunning("t"); assert(ask(F) == 1); run(); assert(ask(F) == 0);
+    s_during = whileOpen; s_mark = 7; appear(F); assert(lives(600) == 0); s_app = 0; refreshRunning("t"); mockTick += LAUNCH_WINDOW + SEC;
 
     // The lid: exactly one answer, sooner or later.
     s_during = NULL; s_answers = s_timers = 0;

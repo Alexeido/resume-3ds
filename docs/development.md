@@ -31,6 +31,15 @@ With the same code they come out the same, whenever and wherever they are built;
 
 If Docker Desktop isn't running, use `DOCKER_CONTEXT=default ./build.sh`.
 
+## Ports that save on the SD card
+
+They are listed in `common/folder.c`: title ID, folder, and which files are the save. Anything not on that list is
+never touched, so list the save and nothing else: no game data, no settings that depend on the console, and none of
+the copies the game makes for itself while saving. Take the paths from the port's code or its released file, and
+add a few of them, good and bad, to `folders()` in `tests/test_common.c`.
+
+## Connection security
+
 With GitHub, the console validates the certificate: the authorities it trusts are in
 `common/roots.h`, and if GitHub switched to another one it would have to be added. If the certificate
 isn't valid on the console's date, it asks for the real one over plain HTTP and tries again, never

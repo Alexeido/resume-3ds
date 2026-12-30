@@ -1,7 +1,7 @@
 # Runs inside the container (see build.sh).
 .DEFAULT_GOAL := all
 # Shown in the app's settings and stored in the .cia. Release tags are v$(VERSION).
-VERSION := 0.4.5
+VERSION := 0.5.0
 # Where the app looks for new versions.
 REPO    := Alexeido/resume-3ds
 # Certificates are never checked against a date before this one (common/net.c): 2026-12-30. It is fixed, and
@@ -21,7 +21,7 @@ LUMAS := 13.4 13.5
 LUMA_COMMIT_13.4 := b3282131c4c091cfa9a57d59c1b6fc67f08a3a3f
 LUMA_COMMIT_13.5 := a50bf165f04f91c1bcf8a9384f773d4855cf50e1
 
-CORE  := common/savesync.c common/sha256.c common/pack.c common/proto.c common/http.c common/net.c common/github.c common/engine.c common/state.c
+CORE  := common/savesync.c common/folder.c common/sha256.c common/pack.c common/proto.c common/http.c common/net.c common/github.c common/engine.c common/state.c
 
 # TLS. Only what common/net.c uses gets linked.
 BEAR        := $(B)/bearssl-0.6
@@ -44,7 +44,7 @@ OGG_LD := -L/opt/devkitpro/portlibs/3ds/lib -lvorbisidec -logg
 UI_ART := dot cloud check warn up down star clock gear sync undo server link power game spin bell console pin calendar qr pen logo note puff buddy buddy2 buddy3 globe
 UI_PNG := $(UI_ART:%=app/art/ui/%.png)
 APP_SRC := $(wildcard app/source/*.c) app/source/luma_svc.s \
-           common/savesync.c common/state.c common/proto.c common/http.c common/net.c common/github.c common/github_app.c common/sha256.c common/rand_3ds.c common/savetime_3ds.c common/tz.c
+           common/savesync.c common/folder.c common/state.c common/proto.c common/http.c common/net.c common/github.c common/github_app.c common/sha256.c common/rand_3ds.c common/savetime_3ds.c common/tz.c
 
 include github.mk
 .PHONY: all clean test test-common test-gate test-sync test-github test-qr test-unused test-lang emu
@@ -193,7 +193,7 @@ test: test-common test-gate test-sync test-github test-qr test-unused test-lang
 test-lang:
 	python3 -B app/lang/lang.py check
 test-unused: | $(B)/romfs
-	gcc $(HOSTCF) -Itests/mock_sd -Icommon tests/test_unused.c common/savetime_3ds.c -o $(B)/test_unused
+	gcc $(HOSTCF) -Itests/mock_sd -Icommon tests/test_unused.c common/savetime_3ds.c common/folder.c -o $(B)/test_unused
 	$(B)/test_unused
 test-qr: $(QUIRC)/.ok
 	gcc $(QUIRC_OPT) tests/qr_read.c $(QUIRC_SRC) -lm -o $(B)/qr_read
@@ -203,7 +203,7 @@ test-common: $(B)/bear_host.a
 	$(B)/test_common
 	python3 -B tests/test_tz.py $(B)/test_common
 test-gate: | $(B)/romfs
-	gcc $(HOSTCF) -Wno-unused-function -Wno-format -Itests/mock -Icommon -Isysmodule/source tests/test_gate.c common/savesync.c -o $(B)/test_gate
+	gcc $(HOSTCF) -Wno-unused-function -Wno-format -Itests/mock -Icommon -Isysmodule/source tests/test_gate.c common/savesync.c common/folder.c -o $(B)/test_gate
 	$(B)/test_gate
 test-sync: $(B)/bear_host.a
 	gcc $(HOSTCF) -Icommon -I$(BEAR)/inc tests/simcon.c tests/plat_host.c common/github_app.c $(CORE) $(B)/bear_host.a -o $(B)/simcon
