@@ -16,7 +16,7 @@ CF    := -std=gnu11 -Wall -Wextra -O2 -g -mword-relocations -ffunction-sections 
          $(ARCH) -D__3DS__ -DBUILD_TIME=$(BUILD_TIME)u -Icommon -I$(CTRU)/include
 LD3   := -specs=3dsx.specs $(ARCH) -Wl,--gc-sections -L$(CTRU)/lib
 B     := build
-# Luma versions with autostart support. Also listed in app/source/module.c and tests/check_cxi.py.
+# The Luma that each pm is built from. Which versions each one is good for: common/luma_versions.h.
 LUMAS := 13.4 13.5
 LUMA_COMMIT_13.4 := b3282131c4c091cfa9a57d59c1b6fc67f08a3a3f
 LUMA_COMMIT_13.5 := a50bf165f04f91c1bcf8a9384f773d4855cf50e1
@@ -47,7 +47,7 @@ APP_SRC := $(wildcard app/source/*.c) app/source/luma_svc.s \
            common/savesync.c common/folder.c common/state.c common/proto.c common/http.c common/net.c common/github.c common/github_app.c common/sha256.c common/rand_3ds.c common/savetime_3ds.c common/tz.c
 
 include github.mk
-.PHONY: all clean test test-common test-gate test-sync test-github test-qr test-unused test-lang emu
+.PHONY: all clean test test-common test-gate test-sync test-github test-qr test-unused test-lang test-pm emu
 all: $(B)/Resume.3dsx $(B)/Resume.cia
 
 $(B)/romfs:
@@ -67,7 +67,7 @@ $(B)/clock.elf: clock/main.c common/tz.c $(HDRS) | $(B)/romfs
 $(B)/romfs/clock.cxi: $(B)/clock.elf clock/clock.rsf
 	$(TOOLS)/makerom -f ncch -rsf clock/clock.rsf -elf $< -o $@
 
-# One pm per Luma version: the patch is the same.
+# One pm for each of them: the patch is the same, and luma-pm/resume.c is added to it.
 $(B)/luma-%/.ok: luma-pm/autostart.patch | $(B)/romfs
 	rm -rf $(@D)
 	git clone -q --depth 1 -b v$* https://github.com/LumaTeam/Luma3DS $(@D)
@@ -76,7 +76,9 @@ $(B)/luma-%/.ok: luma-pm/autostart.patch | $(B)/romfs
 	sed -i 's/SAVESYNC-PM[0-9]*/SAVESYNC-PM$(subst .,0,$*)/' $(@D)/sysmodules/pm/pm.rsf
 	touch $@
 
-$(B)/romfs/pm-%.cxi: $(B)/luma-%/.ok
+$(B)/romfs/pm-%.cxi: $(B)/luma-%/.ok luma-pm/resume.c luma-pm/resume.h common/luma_versions.h
+	cp luma-pm/resume.c luma-pm/resume.h common/luma_versions.h $(B)/luma-$*/sysmodules/pm/source/
+	echo "#define RESUME_PM $(subst .,0,$*)" > $(B)/luma-$*/sysmodules/pm/source/resume_pm.h
 	$(MAKE) -C $(B)/luma-$*/sysmodules/pm
 	cp $(B)/luma-$*/sysmodules/pm/pm.cxi $@
 .PRECIOUS: $(B)/luma-%/.ok
@@ -189,12 +191,14 @@ $(B)/quirc_3ds.a: $(QUIRC)/.ok
 	rm -rf $@.o
 
 # make -j3 test runs them in parallel.
-test: test-common test-gate test-sync test-github test-qr test-unused test-lang
+test: test-pm test-common test-gate test-sync test-github test-qr test-unused test-lang
 test-lang:
 	python3 -B app/lang/lang.py check
 test-unused: | $(B)/romfs
 	gcc $(HOSTCF) -Itests/mock_sd -Icommon tests/test_unused.c common/savetime_3ds.c common/folder.c -o $(B)/test_unused
 	$(B)/test_unused
+test-pm: | $(B)/romfs
+	for n in 1304 1305; do gcc $(HOSTCF) -DRESUME_PM=$$n -Itests/mock_pm -Icommon -Iluma-pm tests/test_pm.c -o $(B)/test_pm_$$n && $(B)/test_pm_$$n || exit 1; done
 test-qr: $(QUIRC)/.ok
 	gcc $(QUIRC_OPT) tests/qr_read.c $(QUIRC_SRC) -lm -o $(B)/qr_read
 	python3 -B tests/test_qr.py $(B)/qr_read

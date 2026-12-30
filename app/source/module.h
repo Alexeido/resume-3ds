@@ -9,6 +9,9 @@ void moduleRefresh(void);
 bool moduleRunning(void);
 bool moduleUpdate(void);                    // true if what is running is not what this app brings: a reboot is needed
 bool moduleStart(char *msg, size_t cap);   // msg: what happened, to show it
+typedef enum { LUMA_NONE, LUMA_OLD, LUMA_FITS, LUMA_NEW } LumaFit;
+LumaFit lumaFit(char text[16]);            // whether autostart works with the Luma that is running, and its number
+bool pmAway(void);                         // autostart turned itself off because Luma changed
 bool moduleSetAuto(char *msg, size_t cap); // toggles autostart
 void moduleReload(void);                   // the list or the server have changed
 

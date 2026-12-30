@@ -12,10 +12,18 @@ index 41c1ec7..e191f14 100644
    Logo                    : None
  
 diff --git a/sysmodules/pm/source/launch.c b/sysmodules/pm/source/launch.c
-index 9a391e6..603e95d 100644
+index 9a391e6..2813ac1 100644
 --- a/sysmodules/pm/source/launch.c
 +++ b/sysmodules/pm/source/launch.c
-@@ -244,6 +244,10 @@ static Result launchTitleImpl(Handle *debug, ProcessData **outProcessData, const
+@@ -6,6 +6,7 @@
+ #include "reslimit.h"
+ #include "exheader_info_heap.h"
+ #include "task_runner.h"
++#include "resume.h"
+ #include "util.h"
+ #include "luma.h"
+ 
+@@ -244,6 +245,10 @@ static Result launchTitleImpl(Handle *debug, ProcessData **outProcessData, const
  
              // Can be 0:
              setAppMemLimit(limitMb << 20);
@@ -26,7 +34,7 @@ index 9a391e6..603e95d 100644
          }
      }
  
-@@ -317,6 +321,32 @@ static Result launchTitleImplWrapper(Handle *outDebug, u32 *outPid, const FS_Pro
+@@ -317,6 +322,32 @@ static Result launchTitleImplWrapper(Handle *outDebug, u32 *outPid, const FS_Pro
      return res;
  }
  
@@ -59,7 +67,7 @@ index 9a391e6..603e95d 100644
  static void LaunchTitleAsync(void *argdata)
  {
      struct {
-@@ -324,6 +354,7 @@ static void LaunchTitleAsync(void *argdata)
+@@ -324,6 +355,7 @@ static void LaunchTitleAsync(void *argdata)
          u32 launchFlags;
      } *args = argdata;
  
@@ -67,7 +75,7 @@ index 9a391e6..603e95d 100644
      launchTitleImplWrapper(NULL, NULL, &args->programInfo, &args->programInfoUpdate, args->launchFlags);
  }
  
-@@ -540,6 +571,16 @@ Result autolaunchSysmodules(void)
+@@ -540,6 +572,16 @@ Result autolaunchSysmodules(void)
      if (OS_KernelConfig->ns_tid != 0) {
          programInfo.programId = OS_KernelConfig->ns_tid;
          TRY(launchTitleImplWrapper(NULL, NULL, &programInfo, &programInfo, PMLAUNCHFLAG_LOAD_DEPENDENCIES));
@@ -75,7 +83,7 @@ index 9a391e6..603e95d 100644
 +        // Resume: launch /luma/sysmodules/00040130005A5C02.cxi (sync) and
 +        // 00040130005A5E02.cxi (clock) if present.
 +        // Not fatal: if they are missing or broken the console must still boot.
-+        if (OS_KernelConfig->kernel_syscore_ver == 2) {
++        if (OS_KernelConfig->kernel_syscore_ver == 2 && !g_resumeAway) {
 +            programInfo.programId = 0x00040130005A5C02ULL;
 +            launchTitleImplWrapper(NULL, NULL, &programInfo, &programInfo, PMLAUNCHFLAG_LOAD_DEPENDENCIES);
 +            programInfo.programId = 0x00040130005A5E02ULL;
@@ -84,6 +92,26 @@ index 9a391e6..603e95d 100644
      }
  
      return res;
+diff --git a/sysmodules/pm/source/main.c b/sysmodules/pm/source/main.c
+index e3a94f0..3d2ac65 100644
+--- a/sysmodules/pm/source/main.c
++++ b/sysmodules/pm/source/main.c
+@@ -14,6 +14,7 @@
+ #include "my_thread.h"
+ #include "service_manager.h"
+ #include "luma.h"
++#include "resume.h"
+ 
+ static MyThread processMonitorThread, taskRunnerThread;
+ static u8 CTR_ALIGN(8) processDataBuffer[0x40 * sizeof(ProcessData)] = {0};
+@@ -84,6 +85,7 @@ int main(void)
+     // Init the reslimits, register the KIPs and map the firmlaunch parameters
+     initializeReslimits();
+     Manager_RegisterKips();
++    resumeCheckLuma(); // it needs the file access given just above
+     mapFirmlaunchParameters();
+ 
+     // Create the threads
 diff --git a/sysmodules/pm/source/pmdbg.c b/sysmodules/pm/source/pmdbg.c
 index 53338b4..91e87e5 100644
 --- a/sysmodules/pm/source/pmdbg.c

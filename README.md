@@ -38,7 +38,7 @@ You need [Luma3DS](https://github.com/LumaTeam/Luma3DS). First time? Read [the w
 ## What you need
 
 - **A 3DS or 2DS, any model, with [Luma3DS](https://github.com/LumaTeam/Luma3DS)** (custom firmware). For it
-  to work on its own, version 13.4 or 13.5. If you don't have it yet, follow [this guide](https://3ds.hacks.guide/).
+  to work on its own, any version from 13.0 to 13.5. If you don't have it yet, follow [this guide](https://3ds.hacks.guide/).
 - **Wi-Fi.**
 - **A [GitHub](https://github.com/signup) account**, which is free. If you'd rather keep your saves at home, you
   can use [your own server](docs/server.md) instead.

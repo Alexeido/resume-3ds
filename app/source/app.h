@@ -17,7 +17,7 @@ typedef enum { S_HOME, S_GAME, S_HISTORY, S_SETTINGS, S_NEWS, S_DESIGN, S_CLOCK,
 typedef enum {
     A_NONE, A_RESET, A_TOGGLE, A_HISTORY, A_CLOUD, A_LOCAL, A_UNDO, A_VERSION, A_OPEN, A_KEEP,
     A_SERVER, A_CONSOLE, A_TEST, A_AUTO, A_LIVE, A_MUSIC, A_MODULE, A_CLOCK, A_CLOCKSW, A_CLOCKNOW, A_CITY,
-    A_KEEPSRV, A_GITHUB, A_GHALL, A_GHPICK, A_GHNEW, A_GHGIVE, A_GHAGAIN, A_SCAN, A_TYPE, A_CODE, A_ALLYES, A_ALLNO, A_ALL, A_LANG, A_LANGSET, A_WHO, A_NOTME, A_NEWONE, A_UPDATE,
+    A_KEEPSRV, A_GITHUB, A_GHALL, A_GHPICK, A_GHNEW, A_GHGIVE, A_GHAGAIN, A_SCAN, A_TYPE, A_CODE, A_ALLYES, A_ALLNO, A_ALL, A_LANG, A_LANGSET, A_WHO, A_NOTME, A_NEWONE, A_UPDATE, A_LUMA,
 } Action;
 typedef enum { SW_NONE, SW_OFF, SW_ON } Switch;
 typedef struct { // one row: what is shown and what it does
@@ -35,7 +35,7 @@ typedef struct { // one row: what is shown and what it does
     bool star;
 } Row;
 
-typedef struct { bool open, yes; char title[128], text[700]; const char *ok; void (*run)(void); } Ask;
+typedef struct { bool open, yes; char title[128], text[700]; const char *ok; void (*run)(void); } Ask; // without run it only tells something: a single button
 
 #define MAX_ROWS (HISTORY_MAX + 1)
 #define ROW_H    39

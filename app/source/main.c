@@ -1,6 +1,7 @@
 // Resume - app. Here: what can be done on each screen. The drawing is in
 // screens.c; the rest, in games, cloud, module and ui.
 #include "music.h"
+#include "luma_versions.h"
 #include "app.h"
 #include "ghapp.h"
 #include "icondb.h"
@@ -392,9 +393,48 @@ static void startSync(void)
     g_app.status[0] = '\0';
 }
 
+// Whether to update Luma or not: autostart only works with the versions there is a pm for.
+static void lumaTalk(void)
+{
+    char v[16];
+    switch (lumaFit(v)) {
+    case LUMA_OLD:
+        askUser(T("Actualiza Luma"), T("Entendido"), NULL,
+                T("Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."),
+                v, LUMA_OLDEST_TEXT, LUMA_NEWEST_TEXT);
+        break;
+    case LUMA_NEW:
+        askUser(T("Todavía no está disponible"), T("Entendido"), NULL,
+                T("Tienes Luma %s y el arranque automático llega hasta la %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."),
+                v, LUMA_NEWEST_TEXT);
+        break;
+    case LUMA_FITS:
+        askUser(T("Tu Luma sirve"), T("Entendido"), NULL,
+                T("Tienes Luma %s. El arranque automático llega hasta la %s: no pases a una más nueva hasta que Resume la admita.\n\nSi lo haces, se desactiva solo."),
+                v, LUMA_NEWEST_TEXT);
+        break;
+    case LUMA_NONE: say(COL_BAD, T("No se detecta Luma3DS.")); break;
+    }
+}
+
+// Autostart stopped because Luma was updated to one that it doesn't work with: say it once for each version.
+static void lumaChanged(void)
+{
+    char v[16], told[16] = "";
+    LumaFit fit = lumaFit(v);
+    if (!pmAway() || (fit != LUMA_OLD && fit != LUMA_NEW)) return;
+    FILE *f = fopen(SD(SS_LUMA_FILE), "r");
+    if (f) { if (!fgets(told, sizeof(told), f)) told[0] = '\0'; fclose(f); }
+    if (strcmp(told, v) == 0) return;
+    writeAtomic(SD(SS_LUMA_FILE), v, strlen(v));
+    lumaTalk();
+}
+
 static void setAuto(void)
 {
-    char msg[400] = "";
+    char msg[400] = "", v[16];
+    LumaFit fit = lumaFit(v);
+    if (!g_autoOn && (fit == LUMA_OLD || fit == LUMA_NEW)) { lumaTalk(); return; }
     bool ok = moduleSetAuto(msg, sizeof(msg));
     say(ok ? COL_OK : COL_BAD, "%s", msg);
 }
@@ -439,7 +479,10 @@ static void pollSync(void)
     if (r.ok && r.result == SS_OK) s_recovered = false;
     if (g_app.screen == S_HISTORY) startJob(JOB_HISTORY, T("Leyendo el historial..."), 0);
     else refreshAccount(NULL);
-    if (s_offerAuto && !g_autoOn)
+    char luma[16];
+    LumaFit fit = lumaFit(luma);
+    if (s_offerAuto && !g_autoOn && (fit == LUMA_OLD || fit == LUMA_NEW)) lumaTalk();
+    else if (s_offerAuto && !g_autoOn)
         askUser(T("Que funcione solo"), T("Activar"), setAuto,
                 T("Con el arranque automático, las partidas se bajan al encender y se suben al cerrar cada juego, sin abrir esta app."));
     s_offerAuto = false;
@@ -912,6 +955,13 @@ static void rowsSettings(void)
     r = add(A_AUTO, I_POWER, COL_LEAF, T("Arranque automático"));
     snprintf(r->sub, sizeof(r->sub), T("Sincroniza sin abrir esta app"));
     r->sw = g_autoOn ? SW_ON : SW_OFF;
+    char luma[16];
+    LumaFit fit = lumaFit(luma);
+    if (fit != LUMA_NONE) {
+        r = add(A_LUMA, fit == LUMA_FITS ? I_CHECK : I_WARN, fit == LUMA_FITS ? COL_LEAF : COL_WARN, "Luma3DS");
+        if (fit == LUMA_OLD) snprintf(r->sub, sizeof(r->sub), T("Tienes la %s. Actualízala"), luma);
+        else snprintf(r->sub, sizeof(r->sub), T("Tienes la %s. Resume llega hasta la %s"), luma, LUMA_NEWEST_TEXT);
+    }
     if (g_paired) {
         r = add(A_ALL, I_GAME, COL_MAIN, T("Todos los juegos oficiales"));
         snprintf(r->sub, sizeof(r->sub), T("Y los que instales después"));
@@ -1106,6 +1156,7 @@ static void act(const Row *r)
     case A_CONSOLE: openDesigns(); break;
     case A_TEST: startJob(JOB_TEST, T("Probando la conexión..."), 0); break;
     case A_AUTO: setAuto(); break;
+    case A_LUMA: lumaTalk(); break;
     case A_LIVE: toggleLive(); break;
     case A_MUSIC: toggleMusic(); break;
     case A_LANG: go(S_LANG); break;
@@ -1152,6 +1203,7 @@ static void inputAsk(u32 down, touchPosition tp)
     bool ok = (down & KEY_A) && a->yes, no = (down & KEY_B) || ((down & KEY_A) && !a->yes);
     if (down & (KEY_LEFT | KEY_RIGHT)) a->yes = (down & KEY_RIGHT) != 0;
     if (down & KEY_TOUCH) { ok = inside(tp, 164, 172, 124, 32); no = inside(tp, 32, 172, 124, 32); }
+    if (!a->run) { ok = false; no = (down & (KEY_A | KEY_B)) || ((down & KEY_TOUCH) && inside(tp, 98, 172, 124, 32)); }
     if (!ok && !no) return;
     a->open = false;
     if (ok) a->run();
@@ -1309,6 +1361,7 @@ int main(int argc, char **argv)
     g_app.city = clockCity();
     if (updated) askUser(T("Falta reiniciar"), T("Reiniciar"), restart, T("Se ha actualizado la parte de Resume que funciona sola, por detrás.\n\n"
                          "Hasta que reinicies la consola sigue en marcha la anterior."));
+    else lumaChanged();
     musicStart();
     if (!listOk || fresh < 0) say(COL_BAD, T("No se pudo leer la lista de juegos: revisa la SD."));
     else if (fresh) say(COL_OK, fresh == 1 ? T("Un juego nuevo que ya se sincroniza.") : T("%d juegos nuevos que ya se sincronizan."), fresh);

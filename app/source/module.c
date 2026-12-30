@@ -3,9 +3,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "games.h"
 #include "tz.h"
 #include "lang.h"
+#include "luma_versions.h"
 
 #define PM_PRODUCT_PREFIX "SAVESYNC-PM"
 #define STUCK_MS 20000 // no news from the module
@@ -70,18 +72,34 @@ bool moduleRunning(void)
     return false;
 }
 
-// The pm that matches the running Luma; NULL if there is none.
-static const char *pmForLuma(u32 v[3])
+static u32 lumaVersion(void)
 {
-    static const struct { u8 major, minor; const char *path; } all[] = {{13, 4, "romfs:/pm-13.4.cxi"}, {13, 5, "romfs:/pm-13.5.cxi"}};
     s64 raw = 0;
-    svcGetSystemInfo(&raw, 0x10000, 0);
-    v[0] = ((u32)raw >> 24) & 0xFF;
-    v[1] = ((u32)raw >> 16) & 0xFF;
-    v[2] = ((u32)raw >> 8) & 0xFF;
-    for (u32 i = 0; i < sizeof(all) / sizeof(*all); i++)
-        if (v[0] == all[i].major && v[1] == all[i].minor && v[2] == 0) return all[i].path;
+#ifdef SS_EMU // there is no Luma there: it is written by hand, to see the screens
+    unsigned v[3] = {0};
+    FILE *f = fopen(SD("/luma/version.txt"), "r");
+    if (f) { if (fscanf(f, "%u.%u.%u", v, v + 1, v + 2) == 3) raw = LUMA_VERSION(v[0], v[1], v[2]); fclose(f); }
+#else
+    if (R_FAILED(svcGetSystemInfo(&raw, 0x10000, 0))) return 0;
+#endif
+    return (u32)raw & ~0xFFu;
+}
+
+// The pm that matches the running Luma; NULL if there is none.
+static const char *pmForLuma(void)
+{
+    u32 v = lumaVersion();
+#define X(id, first, last, file) if (v >= (first) && v <= (last)) return file;
+    LUMA_PMS(X)
+#undef X
     return NULL;
+}
+
+LumaFit lumaFit(char text[16])
+{
+    u32 v = lumaVersion();
+    snprintf(text, 16, (v >> 8) & 0xFF ? "%lu.%lu.%lu" : "%lu.%lu", v >> 24, (v >> 16) & 0xFF, (v >> 8) & 0xFF);
+    return !v ? LUMA_NONE : pmForLuma() ? LUMA_FITS : v < LUMA_OLDEST ? LUMA_OLD : LUMA_NEW;
 }
 
 // 0 = none, 1 = ours, 2 = from another project
@@ -99,9 +117,20 @@ static int installedPm(void)
 // Brings our pm up to date, if it is in place. 1 if it changed.
 static int updatePm(void)
 {
-    u32 v[3];
-    const char *pm = installedPm() == 1 ? pmForLuma(v) : NULL;
+    const char *pm = installedPm() == 1 ? pmForLuma() : NULL;
     return pm ? installFile(pm, SD(SS_PM_CXI)) : 0;
+}
+
+bool pmAway(void) { return installedPm() == 0 && access(SD(LUMA_PM_AWAY), F_OK) == 0; }
+
+// Luma changed and our pm stepped aside (luma-pm/resume.c). If there is one for the new Luma, autostart goes
+// back to how it was. 1 if so.
+static int bringPmBack(void)
+{
+    const char *pm = pmAway() ? pmForLuma() : NULL;
+    if (!pm || installFile(pm, SD(SS_PM_CXI)) < 0) return 0;
+    remove(SD(LUMA_PM_AWAY));
+    return 1;
 }
 
 void moduleRefresh(void)
@@ -368,6 +397,7 @@ bool moduleUpdate(void)
     bool changed = installFile("romfs:/savesync.cxi", SD(SS_MODULE_CXI)) == 1 && moduleRunning();
     if (clockCity() >= 0) installFile("romfs:/clock.cxi", SD(SS_CLOCK_CXI));
     changed |= updatePm() == 1;
+    changed |= bringPmBack() == 1;
     return changed;
 }
 
@@ -382,21 +412,18 @@ bool moduleSetAuto(char *msg, size_t cap)
     }
     if (have == 1) {
         bool ok = remove(SD(SS_PM_CXI)) == 0;
+        remove(SD(LUMA_PM_AWAY));
         say(ok ? T("Arranque automático desactivado.") : T("No se pudo borrar pm.cxi."));
         moduleRefresh();
         return ok;
     }
     if (!lumaReady()) return false;
-    u32 v[3];
-    const char *pm = pmForLuma(v);
-    if (!pm) {
-        say(T("Tienes Luma %lu.%lu.%lu y el arranque automático es solo para 13.4 y 13.5. "
-            "No lo instalo: podría impedir encender."), v[0], v[1], v[2]);
-        return false;
-    }
+    const char *pm = pmForLuma();
+    if (!pm) { say(T("Todavía no está disponible")); return false; } // the app explains it before getting here
     bool ok = installFile("romfs:/savesync.cxi", SD(SS_MODULE_CXI)) >= 0 && installFile(pm, SD(SS_PM_CXI)) >= 0;
     if (!ok) say(T("No se pudo copiar a la SD."));
-    else say(T("Activado: funcionará al reiniciar. Desactívalo ANTES de actualizar Luma."));
+    else say(T("Activado: funcionará al reiniciar. Antes de actualizar Luma, mira en Ajustes hasta qué versión sirve."));
+    if (ok) remove(SD(LUMA_PM_AWAY));
     moduleRefresh();
     return ok;
 }

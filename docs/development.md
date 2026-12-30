@@ -29,6 +29,19 @@ With the same code they come out the same, whenever and wherever they are built;
 `Makefile` is a fixed date. To see whether a release needs a reboot, compare `build/romfs/savesync.cxi` and
 `build/romfs/pm-*.cxi` with those of the previous one.
 
+## Supporting another version of Luma
+
+`common/luma_versions.h` says which versions each `pm.cxi` is good for. The app reads it, and so does `pm` itself, which
+steps aside if it finds itself in another one (`luma-pm/resume.c`). For a new version, compare its `sysmodules/pm` with
+the last one's:
+
+- **It comes out the same**, or only the comments change: extend the range of the last one.
+- **It changes**: add it to `LUMAS` and `LUMA_COMMIT_` in the `Makefile`, to `LUMA_PMS` with its own number, and to
+  `tests/check_cxi.py`. See that `luma-pm/autostart.patch` still applies.
+
+In both cases, update `LUMA_NEWEST`, the versions in `tests/test_pm.c`, and the README. The `pm` of 13.0, 13.1 and 13.4,
+compiled, are the same byte by byte, and its code didn't change from 13.1 to 13.3.3: that is why there is one for all of them.
+
 If Docker Desktop isn't running, use `DOCKER_CONTEXT=default ./build.sh`.
 
 ## Ports that save on the SD card

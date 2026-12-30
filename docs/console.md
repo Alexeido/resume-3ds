@@ -215,8 +215,19 @@ Put the SD card in a PC and delete `/luma/sysmodules/pm.cxi`,
 `/luma/sysmodules/00040130005A5C02.cxi` and `/luma/sysmodules/00040130005A5E02.cxi`. To disable only
 the sync module, create an empty file `/3ds/SaveSync/disabled`.
 
-**Turn autostart off before updating Luma**: each `pm.cxi` only works with its own version (13.4 or
-13.5). Update, then turn it on again from the app, which installs the right one.
+Without a PC: hold SELECT while turning the console on and, in Luma's menu, turn off "Enable loading external
+FIRMs and modules". That menu comes before `pm.cxi` is loaded.
+
+## Updating Luma
+
+Autostart works with Luma 13.0 to 13.5, and `pm.cxi` depends on the version. *Ajustes → Luma3DS* (Settings) says
+which one you have and how far you can go: **don't move to a newer one until Resume supports it**.
+
+If Luma changes anyway, `pm.cxi` notices when the console boots: it moves itself to `/3ds/SaveSync/pm.off` and
+reboots, and Luma starts with its own. Autostart is then off. The next time you open Resume, it turns it back on
+if it has the right `pm.cxi` for the new version; if not, it tells you, and you can still sync with the Y button.
+Turning autostart off before updating Luma is still the safest way: a very different Luma could fail before
+`pm.cxi` gets to check anything.
 
 The log is in `/3ds/SaveSync/log.txt`. The app's connection errors are in `/3ds/SaveSync/red.txt`, and
 its exchanges with the module in `modulo.txt`. `server.txt` contains the console's key: don't share it.

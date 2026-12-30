@@ -124,6 +124,30 @@ msgstr "Choisissez d'abord où garder les sauvegardes, dans Réglages."
 msgid "Todavía está con lo anterior. Prueba en un momento."
 msgstr "L'opération précédente n'est pas finie. Réessayez dans un instant."
 
+msgid "Actualiza Luma"
+msgstr "Mets Luma à jour"
+
+msgid "Entendido"
+msgstr "Compris"
+
+msgid "Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."
+msgstr "Tu as Luma %s. Le démarrage auto demande la %s ou une plus récente, jusqu'à la %s.\n\nMets-le à jour et reviens ici pour l'activer."
+
+msgid "Todavía no está disponible"
+msgstr "Pas encore disponible"
+
+msgid "Tienes Luma %s y el arranque automático llega hasta la %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
+msgstr "Tu as Luma %s et le démarrage auto va jusqu'à la %s.\n\nPréviens @minepejpg sur Twitter pour la mise à jour. En attendant, ouvre Resume et appuie sur \uE003 pour synchroniser."
+
+msgid "Tu Luma sirve"
+msgstr "Ton Luma convient"
+
+msgid "Tienes Luma %s. El arranque automático llega hasta la %s: no pases a una más nueva hasta que Resume la admita.\n\nSi lo haces, se desactiva solo."
+msgstr "Tu as Luma %s. Le démarrage auto va jusqu'à la %s : ne passe pas à une plus récente avant que Resume l'accepte.\n\nSinon, il se désactive tout seul."
+
+msgid "No se detecta Luma3DS."
+msgstr "Luma3DS introuvable."
+
 msgid "No terminó: %s."
 msgstr "Pas terminé : %s."
 
@@ -481,6 +505,12 @@ msgstr "Démarrage automatique"
 msgid "Sincroniza sin abrir esta app"
 msgstr "Synchronise sans ouvrir cette appli"
 
+msgid "Tienes la %s. Actualízala"
+msgstr "Tu as la %s. Mets-la à jour"
+
+msgid "Tienes la %s. Resume llega hasta la %s"
+msgstr "Tu as la %s. Resume va jusqu'à la %s"
+
 msgid "Todos los juegos oficiales"
 msgstr "Tous les jeux officiels"
 
@@ -673,9 +703,6 @@ msgstr "Un nouveau jeu est maintenant synchronisé."
 msgid "%d juegos nuevos que ya se sincronizan."
 msgstr "%d nouveaux jeux sont maintenant synchronisés."
 
-msgid "No se detecta Luma3DS."
-msgstr "Luma3DS introuvable."
-
 msgid "Luma arrancó desde la NAND y no usará la carpeta /luma de la SD."
 msgstr "Luma a démarré depuis la NAND et n'utilisera pas le dossier /luma de la carte SD."
 
@@ -757,11 +784,8 @@ msgstr "Démarrage automatique désactivé."
 msgid "No se pudo borrar pm.cxi."
 msgstr "Impossible d'effacer pm.cxi."
 
-msgid "Tienes Luma %lu.%lu.%lu y el arranque automático es solo para 13.4 y 13.5. No lo instalo: podría impedir encender."
-msgstr "Vous avez Luma %lu.%lu.%lu et le démarrage automatique n'est que pour 13.4 et 13.5. Non installé : la console pourrait ne plus s'allumer."
-
-msgid "Activado: funcionará al reiniciar. Desactívalo ANTES de actualizar Luma."
-msgstr "Activé : il marchera au redémarrage. Désactivez-le AVANT de mettre Luma à jour."
+msgid "Activado: funcionará al reiniciar. Antes de actualizar Luma, mira en Ajustes hasta qué versión sirve."
+msgstr "Activé : actif après un redémarrage. Avant de mettre Luma à jour, regarde dans Réglages jusqu'à quelle version ça marche."
 
 msgid "ene"
 msgstr "janv."
@@ -1104,6 +1128,9 @@ msgstr "Vos consoles"
 
 msgid "\uE000 Elegir   \uE001 Cancelar"
 msgstr "\uE000 Choisir   \uE001 Annuler"
+
+msgid "\uE000 Entendido"
+msgstr "\uE000 Compris"
 
 msgid "Juegos"
 msgstr "Jeux"

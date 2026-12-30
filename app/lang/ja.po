@@ -124,6 +124,30 @@ msgstr "まず設定で、セーブデータの保存先を選んでください
 msgid "Todavía está con lo anterior. Prueba en un momento."
 msgstr "まだ前の処理の途中です。少し待ってからためしてください。"
 
+msgid "Actualiza Luma"
+msgstr "Lumaを更新してください"
+
+msgid "Entendido"
+msgstr "わかった"
+
+msgid "Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."
+msgstr "お使いのLumaは%sです。自動起動には%s以降、%sまでのバージョンが必要です。\n\n更新してから、ここでオンにしてください。"
+
+msgid "Todavía no está disponible"
+msgstr "まだ対応していません"
+
+msgid "Tienes Luma %s y el arranque automático llega hasta la %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
+msgstr "お使いのLumaは%sですが、自動起動が使えるのは%sまでです。\n\nTwitterで@minepejpgに知らせてください。それまでは、Resumeを開いて\uE003を押すと同期できます。"
+
+msgid "Tu Luma sirve"
+msgstr "このLumaで使えます"
+
+msgid "Tienes Luma %s. El arranque automático llega hasta la %s: no pases a una más nueva hasta que Resume la admita.\n\nSi lo haces, se desactiva solo."
+msgstr "お使いのLumaは%sです。自動起動が使えるのは%sまでなので、Resumeが対応するまで新しいものに更新しないでください。\n\n更新すると自動でオフになります。"
+
+msgid "No se detecta Luma3DS."
+msgstr "Luma3DSが見つかりません。"
+
 msgid "No terminó: %s."
 msgstr "完了しませんでした: %s。"
 
@@ -481,6 +505,12 @@ msgstr "自動起動"
 msgid "Sincroniza sin abrir esta app"
 msgstr "アプリを開かずに同期します"
 
+msgid "Tienes la %s. Actualízala"
+msgstr "%sです。更新してください"
+
+msgid "Tienes la %s. Resume llega hasta la %s"
+msgstr "%sです。Resumeは%sまで対応"
+
 msgid "Todos los juegos oficiales"
 msgstr "すべての公式ゲーム"
 
@@ -673,9 +703,6 @@ msgstr "新しいゲーム1本を同期するようにしました。"
 msgid "%d juegos nuevos que ya se sincronizan."
 msgstr "新しいゲーム%d本を同期するようにしました。"
 
-msgid "No se detecta Luma3DS."
-msgstr "Luma3DSが見つかりません。"
-
 msgid "Luma arrancó desde la NAND y no usará la carpeta /luma de la SD."
 msgstr "LumaがNANDから起動したため、SDカードの/lumaフォルダーは使われません。"
 
@@ -757,11 +784,8 @@ msgstr "自動起動をオフにしました。"
 msgid "No se pudo borrar pm.cxi."
 msgstr "pm.cxiを削除できませんでした。"
 
-msgid "Tienes Luma %lu.%lu.%lu y el arranque automático es solo para 13.4 y 13.5. No lo instalo: podría impedir encender."
-msgstr "Lumaは%lu.%lu.%luですが、自動起動は13.4と13.5専用です。本体が起動しなくなるおそれがあるため、インストールしません。"
-
-msgid "Activado: funcionará al reiniciar. Desactívalo ANTES de actualizar Luma."
-msgstr "オンにしました。再起動すると有効です。Lumaを更新する「前に」オフにしてください。"
+msgid "Activado: funcionará al reiniciar. Antes de actualizar Luma, mira en Ajustes hasta qué versión sirve."
+msgstr "オンにしました。再起動後に動きます。Lumaを更新する前に、対応バージョンを設定で確認してください。"
 
 msgid "ene"
 msgstr "1月"
@@ -1104,6 +1128,9 @@ msgstr "あなたの本体"
 
 msgid "\uE000 Elegir   \uE001 Cancelar"
 msgstr "\uE000 選ぶ   \uE001 キャンセル"
+
+msgid "\uE000 Entendido"
+msgstr "\uE000 わかった"
 
 msgid "Juegos"
 msgstr "ゲーム"

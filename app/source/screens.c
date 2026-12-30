@@ -423,7 +423,7 @@ static void drawTop(void)
     else if (s != S_DESIGN && s != S_WHO && s != S_MERGE && !(s == S_GAME && t && gamesChosen(t) && ssIsConflict(t->st.status))) uiBuddy(312, 157, false);
     uiRect(0, 214, 400, 26, COL_CARD);
     uiRect(0, 214, 400, 1, COL_SHADE);
-    uiText(200, 219, 0.45f, COL_DIM, CENTER, 390, g_app.ask.open ? T("\uE000 Elegir   \uE001 Cancelar") : T(hints[s]));
+    uiText(200, 219, 0.45f, COL_DIM, CENTER, 390, g_app.ask.open ? g_app.ask.run ? T("\uE000 Elegir   \uE001 Cancelar") : T("\uE000 Entendido") : T(hints[s]));
 }
 
 // ---- Bottom screen ----
@@ -571,6 +571,7 @@ static void drawAsk(void)
     uiRound(16, 24, 288, 192, 12, COL_CARD);
     uiText(32, 36, 0.62f, COL_INK, LEFT, 256, a->title);
     uiWrap(32, 64, 0.5f, COL_DIM, 256, a->text);
+    if (!a->run) { uiButton(98, 172, 124, 30, COL_LEAF, a->ok); return; }
     for (int i = 0; i < 2; i++) {
         bool on = a->yes == (i == 1);
         float x = i ? 164 : 32;

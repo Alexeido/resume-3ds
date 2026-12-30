@@ -22,6 +22,7 @@
 
 #define SS_LANG_FILE    SS_DIR "/lang.txt"     // language of the app and of the notifications: "en", or "en auto" if it is the console's
 #define SS_ALL_FILE     SS_DIR "/all.txt"      // if it exists, official games are selected on their own; the ones already seen, one per line
+#define SS_LUMA_FILE    SS_DIR "/luma.txt"     // the Luma that the user has already been told about
 #define SS_HELLO_FILE   SS_DIR "/hello.txt"    // the first notification has already been sent
 #define SS_SYNCED_FILE  SS_DIR "/games.synced" // the list as it was left on the server
 #define SS_CONFIG_FILE  SS_DIR "/server.txt"   // server, port and identity of the console
