@@ -62,7 +62,7 @@ There is no need to close the game for its save to go up. With autostart on:
 
 - About a minute after the game saves, the save is uploaded. After that, at most once every 15 minutes.
 - **On closing the lid**, right away if there is anything new. The console goes to sleep when the
-  upload finishes, or after 15 seconds at most. While it sleeps, nothing runs.
+  upload finishes, or after 20 seconds at most. While it sleeps, nothing runs.
 - **On opening it**, everything is synced a few seconds later, when the Wi-Fi is back. The save of a
   game that is open is never replaced: a newer one from another console has to wait until you close it.
 - When the battery light starts blinking red, right away as well.

@@ -246,9 +246,76 @@ static bool registered(const char *name)
     return R_SUCCEEDED(srvIsServiceRegistered(&yes, name)) && yes;
 }
 
+// On closing the lid, ndm takes the Wi-Fi away for StreetPass, and nothing can be uploaded. This is
+// how Rosalina prevents it. Only for as long as the upload lasts: with this on, a game couldn't play
+// with other consoles nearby. The connection is asked for right away, while the save is being read.
+#define HOLD_WAIT_MS 12000
+static bool s_ndm, s_ac;
+static Handle s_acDone;
+static u64 s_heldAt;
+
+static u32 heldMs(void) { return (u32)((svcGetSystemTick() - s_heldAt) / (SYSCLOCK_ARM11 / 1000)); }
+
+void plNetHold(void)
+{
+    static acuConfig cfg;
+    u32 st = 0, wifi = 0;
+    s_heldAt = svcGetSystemTick();
+    if (!registered("ndm:u") || !registered("ac:u") || R_FAILED(ndmuInit())) return;
+    Result res = NDMU_EnterExclusiveState(NDM_EXCLUSIVE_STATE_INFRASTRUCTURE), lock = -1, con = -1;
+    if (R_FAILED(res)) { // the game has it for itself: leave it alone
+        ndmuExit();
+        logLine("wifi con la tapa: lo tiene el juego (0x%08lX)", (u32)res);
+        return;
+    }
+    s_ndm = true;
+    lock = NDMU_LockState();
+    s_ac = R_SUCCEEDED(acInit());
+    if (s_ac) {
+        ACU_GetStatus(&st);
+        ACU_GetWifiStatus(&wifi);
+        memset(&cfg, 0, sizeof(cfg));
+        if (R_SUCCEEDED(ACU_CreateDefaultConfig(&cfg)) && R_SUCCEEDED(svcCreateEvent(&s_acDone, RESET_ONESHOT))) {
+            ACU_SetNetworkArea(&cfg, 2);
+            ACU_SetAllowApType(&cfg, (u8)AC_AP_TYPE_ALL);
+            ACU_SetRequestEulaVersion(&cfg);
+            con = ACU_ConnectAsync(&cfg, s_acDone);
+            if (R_FAILED(con)) { svcCloseHandle(s_acDone); s_acDone = 0; }
+        }
+    }
+    logLine("wifi con la tapa: estado %lu/%lu, fijar 0x%08lX, conectar 0x%08lX", st, wifi, (u32)lock, (u32)con);
+}
+
+void plNetLetGo(void)
+{
+    if (s_acDone) svcCloseHandle(s_acDone);
+    if (s_ac) acExit();
+    if (s_ndm) { NDMU_UnlockState(); NDMU_LeaveExclusiveState(); ndmuExit(); }
+    s_acDone = 0;
+    s_ac = s_ndm = false;
+}
+
+// Until the connection that was asked for is ready.
+static void waitHeld(void)
+{
+    u32 err = 0;
+    if (!s_acDone) return;
+    Result res = -1;
+    while (heldMs() < HOLD_WAIT_MS && !gateCancelled()) {
+        res = svcWaitSynchronization(s_acDone, 100 * 1000 * 1000LL);
+        if (R_SUCCEEDED(res) && R_DESCRIPTION(res) != RD_TIMEOUT) break;
+        res = -1;
+    }
+    ACU_GetLastErrorCode(&err);
+    logLine("wifi con la tapa: %s a los %lu ms (%lu)", res == 0 ? "respuesta" : "sin respuesta", heldMs(), err);
+    svcCloseHandle(s_acDone);
+    s_acDone = 0;
+}
+
 bool plNetUp(void)
 {
     u32 st = 0, wifi = 0, tmp;
+    waitHeld();
     // The connection isn't forced: if the console is offline, it will be retried.
     if (!registered("ac:u") || !registered("soc:U") || R_FAILED(acInit())) return false;
     Result res = ACU_GetStatus(&st);

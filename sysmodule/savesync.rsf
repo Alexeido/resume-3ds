@@ -88,6 +88,7 @@ AccessControlInfo:
     - ps:ps
     - news:s
     - ptm:sysm
+    - ndm:u
   FileSystemAccess:
     - CategorySystemApplication
     # Without this one, another title's save can't be opened nor its secure value read (0xD9004676).

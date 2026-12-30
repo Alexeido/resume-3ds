@@ -11,6 +11,8 @@ u32 gateEpoch(void);         // changes every time an application opens or close
 FS_Archive gateSd(void);
 u32 gatePlayed(u64 tid);      // when that game was last open; 0: not since turning the console on
 int plBattery(void);         // 5 full ... 1 blinking red, 0 empty; -1 unknown
+void plNetHold(void);         // with the lid closed: keep the Wi-Fi, which was leaving for StreetPass
+void plNetLetGo(void);
 bool plSleepReply(void);     // "ready to sleep". false: it couldn't be said, try again
 u32 plSaveMark(u64 tid);     // changes when the game saves; 0: unknown (common/savetime_3ds.c)
 void newsPost(bool show);     // announces the latest change in the HOME menu, or forgets it

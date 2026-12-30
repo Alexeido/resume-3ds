@@ -19,6 +19,7 @@
 #include <string.h>
 #include "engine.h"
 #include "gate.h"
+#include "net.h"
 #include "plat.h"
 
 #define NOTIF_TERMINATE  0x100u
@@ -42,10 +43,11 @@
 #define LIVE_LOOK_MAX    300
 #define LIVE_COOLDOWN    (900 * SEC) // between two uploads
 #define LIVE_SETTLE      (5 * SEC)   // it was saving right now
-#define SLEEP_MAX_MS     15000       // how long the console waits, at most, to go to sleep
+#define SLEEP_MAX_MS     20000       // how long the console waits, at most, to go to sleep
 #define AWAKE_WAIT       (6 * SEC)   // the Wi-Fi takes a while to come back
-#define AWAKE_RETRY      (15 * SEC)
-#define AWAKE_TRIES      4
+#define AWAKE_OFFLINE    (3 * SEC)   // still without it: asking is cheap
+#define AWAKE_RETRY      (10 * SEC)
+#define AWAKE_GIVE_UP    (70 * SEC)
 
 // ---- Minimal startup: no APT, HID or application heap ----
 
@@ -101,6 +103,8 @@ static Handle g_timer;
 static bool g_canSleep;                                  // the timer works: without it, better not to get in the way
 static enum { SLEEP_NO, SLEEP_ASKED, SLEEP_ANSWERING } g_sleep; // the console is waiting for us
 static bool g_awake;                                     // the lid has just been opened
+static bool g_due;                                       // a game has been closed and its save hasn't gone up yet
+static bool g_late;                                      // the console went to sleep without waiting any longer
 static struct { u64 tid; u32 when; } g_played[8];
 static u32 g_playedNext;
 
@@ -147,7 +151,7 @@ void gateDrop(void)
 bool gateCancelled(void)
 {
     LightLock_Lock(&g_lock);
-    bool yes = g_quit || (g_op == OP_PRE ? preExpired() : g_pre.state == PRE_ASKED);
+    bool yes = g_quit || (g_late && (g_op == OP_LIVE || g_op == OP_IDLE)) || (g_op == OP_PRE ? preExpired() : g_pre.state == PRE_ASKED);
     LightLock_Unlock(&g_lock);
     return yes;
 }
@@ -217,7 +221,8 @@ static bool liveLocked(void) { return g_live && g_paired && g_run.active && g_ru
 static void sleepAsked(void)
 {
     LightLock_Lock(&g_lock);
-    bool wait = g_op != OP_NONE || liveLocked(); // a pass halfway through also gets to finish
+    bool wait = g_op != OP_NONE || liveLocked() || (g_live && g_paired && g_due);
+    g_late = false;
     g_sleep = SLEEP_ASKED;
     LightLock_Unlock(&g_lock);
     if (!wait || R_FAILED(svcSetTimer(g_timer, SLEEP_MAX_MS * 1000000LL, 0))) sleepAnswer();
@@ -354,6 +359,7 @@ static void refreshRunning(const char *why)
         playedLocked(closed);
         bumpEpoch();
         bool chosen = ssListContains(&g_games, closed);
+        g_due |= chosen;
         LightLock_Unlock(&g_lock);
         ssFormatTid(closed, tid);
         logLine("CIERRA %s aviso=%s", tid, why);
@@ -400,6 +406,7 @@ static void doSync(Op op, u64 only)
     g_op = OP_NONE;
     g_lastResult = r;
     if (r == SS_ERR_NET) g_downUntil = now() + DOWN_MEMORY;
+    if (!only) g_due = pending && (r == SS_ERR_NET || r == SS_OFFLINE || r == SS_CANCELLED);
     g_rounds++;
     LightLock_Unlock(&g_lock);
     if (!only || pending) {
@@ -441,7 +448,9 @@ static void live(bool urgent, bool paused)
     g_op = OP_LIVE;
     LightLock_Unlock(&g_lock);
     SsLive what;
+    if (paused) plNetHold();
     SsResult r = ssLive(tid, paused, &what);
+    if (paused) plNetLetGo();
     newsPost(false);
     LightLock_Lock(&g_lock);
     g_op = OP_NONE;
@@ -451,7 +460,7 @@ static void live(bool urgent, bool paused)
     if (done) seen = mark;
     if (what != LIVE_SAME || urgent) {
         ssFormatTid(tid, id);
-        logLine("jugando %s: %s, %s (marca %s, bateria %d, %lu ms)", id, text[what], ssResultText(r), mark ? "si" : "no", battery,
+        logLine("jugando %s: %s, %s %s (marca %s, bateria %d, %lu ms)", id, text[what], ssResultText(r), r == SS_ERR_NET ? netFailed() : "", mark ? "si" : "no", battery,
                 (u32)((now() - t) / (SEC / 1000)));
     }
     t = now();
@@ -479,8 +488,7 @@ static void worker(void *arg)
             osGetMemRegionFree(MEMREGION_BASE) / 1024, osGetMemRegionFree(MEMREGION_SYSTEM) / 1024);
     refreshRunning("inicio");
     g_nextSync = g_quietUntil;
-    u64 awakeAt = 0;
-    u32 awakeTries = 0;
+    u64 awakeAt = 0, awakeEnd = 0;
 
     while (!g_quit) {
         u64 t = now();
@@ -504,10 +512,11 @@ static void worker(void *arg)
         u32 id = g_eventId;
         u64 preTid = g_pre.tid;
         if (pre) g_pre.state = PRE_RUNNING;
+        if (!asleep) g_late = false;
         g_reload = g_eventSeen = g_awake = false; // doSync clears g_appAsked, so that the app doesn't see a gap
         LightLock_Unlock(&g_lock);
 
-        if (awake) { awakeAt = now() + AWAKE_WAIT; awakeTries = 0; logLine("tapa abierta"); }
+        if (awake) { awakeAt = now() + AWAKE_WAIT; awakeEnd = now() + AWAKE_GIVE_UP; logLine("tapa abierta"); }
         if (event || g_run.active || g_pmRetry) {
             char why[12] = "sondeo";
             if (event) sniprintf(why, sizeof(why), "0x%lX", id);
@@ -521,20 +530,22 @@ static void worker(void *arg)
         }
         if (reload) { reloadList(); if (!app) { g_backoff = 0; syncSoon(3); } }
         if (app) doSync(OP_APP, 0);
-        // With a game open nothing gets started: the Wi-Fi is all its own.
-        else if (!pre && !g_run.active && now() >= g_nextSync) doSync(OP_IDLE, 0);
         else if (!pre && asleep) {
             u64 began = now();
-            live(true, true);
+            if (g_run.active) live(true, true);
+            else if (g_due) { plNetHold(); doSync(OP_IDLE, 0); plNetLetGo(); } // closed the game and then the lid
             u64 took = now() - began;
             if (sleepAnswer()) logLine("tapa cerrada: listo en %lu ms", (u32)(took / (SEC / 1000)));
             else logLine("tapa cerrada: no ha dado tiempo");
-        } else if (!pre && awakeAt && now() >= awakeAt) {
+        }
+        // With a game open nothing gets started: the Wi-Fi is all its own.
+        else if (!pre && !g_run.active && now() >= g_nextSync) doSync(OP_IDLE, 0);
+        else if (!pre && awakeAt && now() >= awakeAt) {
             // Also with a game open, once: the other games get up to date, and its own save goes up
             // if there was no time to do it on closing the lid.
             doSync(OP_IDLE, 0);
             bool offline = g_lastResult == SS_OFFLINE || g_lastResult == SS_ERR_NET;
-            awakeAt = offline && ++awakeTries < AWAKE_TRIES ? now() + AWAKE_RETRY : 0;
+            awakeAt = offline && now() < awakeEnd ? now() + (g_lastResult == SS_OFFLINE ? AWAKE_OFFLINE : AWAKE_RETRY) : 0;
             if (!offline) live(true, false);
         } else if (!pre && g_run.active) live(false, false);
     }
@@ -653,7 +664,12 @@ static void serve(Handle sem, Handle port)
             if (n == FIXED + MAX_SESSIONS) { svcCloseHandle(s); continue; }
             h[n] = s;
             isApp[n++] = false;
-        } else if (i == 2) sleepAnswer(); // time is up
+        } else if (i == 2) { // time is up
+            LightLock_Lock(&g_lock);
+            g_late = g_sleep == SLEEP_ASKED;
+            LightLock_Unlock(&g_lock);
+            sleepAnswer();
+        }
         else {
             handleCommand(&isApp[i]);
             reply = h[i];

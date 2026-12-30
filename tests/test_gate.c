@@ -36,7 +36,10 @@ static bool s_mute;
 u32 plSaveMark(u64 tid) { (void)tid; return s_mark; }
 u32 plNow(void) { return (u32)(mockTick / SEC); }
 int plBattery(void) { return (int)s_battery; }
-bool plSleepReply(void) { s_answers += !s_mute; return !s_mute; }
+static int s_holds, s_held;
+static bool s_late;
+void plNetHold(void) { s_holds++; s_held++; } void plNetLetGo(void) { s_holds--; } const char *netFailed(void) { return ""; }
+bool plSleepReply(void) { assert(s_holds == 0 || s_late); s_answers += !s_mute; return !s_mute; }
 Result svcCreateTimer(Handle *h, int t) { (void)t; *h = 3; return 0; }
 Result svcSetTimer(Handle h, s64 first, s64 every) { (void)h; assert(first > 0 && every == 0); s_timers++; return 0; }
 void newsPost(bool show) { (void)show; }
@@ -143,9 +146,8 @@ static int lives(u32 secs) { s_lives = 0; for (u32 i = 0; i < secs; i += 5) { mo
 // The worker's loop, second by second: with A open, the lid closes at 100 s and opens at 200 s.
 static u64 s_from;
 static u32 s_rounds, s_syncedAt[8], s_answeredAt, s_readAt;
-static bool s_late;
 static u32 secs(void) { return (u32)((mockTick - s_from) / SEC); }
-static void lidRead(void) { s_readAt = secs(); if (s_late && s_paused) { mockTick += 20 * SEC; assert(sleepAnswer()); } mockTick += 2 * SEC; }
+static void lidRead(void) { s_readAt = secs(); if (s_late && s_paused) { mockTick += 20 * SEC; const int timer[] = {-1, 0}; s_script = timer; serve(1, 2); assert(gateCancelled()); } mockTick += 2 * SEC; }
 static void lid(s64 ns)
 {
     static int before;
@@ -161,11 +163,12 @@ static void lid(s64 ns)
 static void theLid(bool late, SsResult r)
 {
     s_app = A; s_pid++; s_mark = 49; s_what = LIVE_SAME; s_late = late; s_result = r; s_during = lidRead; s_wait = lid;
-    s_rounds = s_answers = s_answeredAt = s_readAt = 0; memset(s_syncedAt, 0, sizeof(s_syncedAt)); g_quit = false; s_timers = 0;
+    s_held = 0; s_rounds = s_answers = s_answeredAt = s_readAt = 0; memset(s_syncedAt, 0, sizeof(s_syncedAt)); g_quit = false; s_timers = 0;
     worker(NULL);
     assert(s_answers == 1 && g_sleep == SLEEP_NO && s_timers == 1);
     assert(s_answeredAt >= 100 && s_answeredAt <= (late ? 135 : 108));
     assert(s_rounds < 130); // no spinning
+    assert(s_holds == 0 && s_held == 1 && !g_late);
     s_wait = NULL; s_during = NULL; s_result = SS_OK;
 }
 
@@ -238,7 +241,7 @@ int main(void)
 
     // The lid: exactly one answer, sooner or later.
     s_during = NULL; s_answers = s_timers = 0;
-    sleepAsked(); assert(s_answers == 1 && s_timers == 0 && !sleepAnswer());         // nothing to upload: right away
+    g_due = false; sleepAsked(); assert(s_answers == 1 && s_timers == 0 && !sleepAnswer());         // nothing to upload: right away
     appear(X); sleepAsked(); assert(s_answers == 2 && s_timers == 0);
     s_app = 0; refreshRunning("t"); appear(A); sleepAsked(); assert(s_answers == 2 && s_timers == 1 && g_sleep == SLEEP_ASKED);
     assert(sleepAnswer() && s_answers == 3 && !sleepAnswer() && s_answers == 3);    // the worker or the timer, whoever comes first
@@ -251,9 +254,13 @@ int main(void)
     s_app = 0; refreshRunning("t");
     theLid(false, SS_OK); assert(s_syncedAt[0] >= 205 && s_syncedAt[0] <= 215 && !s_syncedAt[1]); // on opening it, once
     theLid(true, SS_OK);                       // it takes too long: the main thread answers, and only once
-    theLid(false, SS_ERR_NET); assert(s_syncedAt[3] && s_syncedAt[3] < 290 && !s_syncedAt[4]); // the Wi-Fi isn't back yet: a few tries
+    theLid(false, SS_ERR_NET); assert(s_syncedAt[4] && s_syncedAt[6] < 290 && !s_syncedAt[7]); // the Wi-Fi isn't back yet: a few tries
+    // The game was closed and the lid right after it: it also waits, with the Wi-Fi held.
+    s_app = A; s_pid++; refreshRunning("t"); g_due = false; s_app = 0; refreshRunning("t"); assert(g_due);
+    s_answers = 0; sleepAsked(); assert(s_answers == 0 && sleepAnswer() && s_answers == 1);
+    s_result = SS_OK; doSync(OP_IDLE, 0); assert(!g_due); sleepAsked(); assert(s_answers == 2);
     // Nothing to upload: the main thread answers on its own.
-    const int alone[] = {NOTIF_SLEEP, NOTIF_AWAKE, NOTIF_SLEEP, 0}; s_script = alone; s_answers = 0; s_app = 0; refreshRunning("t"); g_quit = false; serve(1, 2);
+    const int alone[] = {NOTIF_SLEEP, NOTIF_AWAKE, NOTIF_SLEEP, 0}; s_script = alone; s_answers = 0; s_app = 0; refreshRunning("t"); g_quit = g_due = false; serve(1, 2);
     assert(s_answers == 2 && g_awake);
     const int slow[] = {NOTIF_SLEEP, -1, -1, 0}; s_script = slow; s_answers = 0; appear(A); serve(1, 2); assert(s_answers == 1);
     s_app = 0; refreshRunning("t");
