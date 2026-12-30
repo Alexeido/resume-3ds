@@ -111,6 +111,7 @@ static int cmpTitle(const void *a, const void *b)
     bool sx = gamesChosen(x) || x->pick, sy = gamesChosen(y) || y->pick;
     if (sx != sy) return sx ? -1 : 1; // selected ones first
     if (x->installed != y->installed) return x->installed ? -1 : 1;
+    if (ssIsOfficial(x->id) != ssIsOfficial(y->id)) return ssIsOfficial(x->id) ? -1 : 1;
     if ((x->save == SAVE_NO) != (y->save == SAVE_NO)) return x->save == SAVE_NO ? 1 : -1;
     return strcasecmp(x->name, y->name);
 }

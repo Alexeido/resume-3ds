@@ -7,6 +7,16 @@ bool ssListContains(const SsGameList *list, uint64_t tid)
     return false;
 }
 
+// Nintendo gave out numbers from two ranges: all but 2 of the 5,200 titles in the lists of its shop are
+// in them, and those 2 are modified games. Homebrew takes any number, and few of them fall inside.
+bool ssIsOfficial(uint64_t tid)
+{
+    uint32_t id = (uint32_t)tid >> 8;
+    if ((tid >> 32) != 0x00040000u || (tid & 0xFF)) return false;
+    switch (id) { case 0x1030: case 0x1927: case 0x1A1E: case 0x1DDB: return false; } // Multidownload, GameYob, mGBA, GYTB
+    return (id >= 0x300 && id < 0x1F00) || (id >= 0xF7000 && id < 0xF7180); // the second one: only for New 3DS
+}
+
 bool ssListAdd(SsGameList *list, uint64_t tid)
 {
     if (!ssIsGameTitle(tid)) return false;

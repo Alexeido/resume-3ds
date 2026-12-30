@@ -52,6 +52,7 @@ typedef struct {
 
 // Regular games only: leaves out the camera, settings, updates, DLC and DSiWare.
 static inline bool ssIsGameTitle(uint64_t tid) { return (tid >> 32) == 0x00040000u && tid != SS_APP_TID; }
+bool ssIsOfficial(uint64_t tid);                   // released by Nintendo, going by its number: just to tell the user
 
 bool ssListContains(const SsGameList *list, uint64_t tid);
 bool ssListAdd(SsGameList *list, uint64_t tid);    // false if it is full or not a game

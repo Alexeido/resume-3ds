@@ -81,8 +81,10 @@ static void cardGame(const Title *t)
     Icon icon;
     u32 color;
     uiRound(12, 44, 376, 104, 10, COL_CARD);
-    uiRound(24, 60, 72, 72, 10, COL_SOFT);
-    gamesDrawIcon(t, 36, 72, 48, false);
+    uiRound(24, 54, 72, 72, 10, COL_SOFT);
+    gamesDrawIcon(t, 36, 66, 48, false);
+    bool official = ssIsOfficial(t->id);
+    uiText(60, 129, 0.42f, COL_DIM, CENTER, 88, official ? "Oficial" : "No oficial");
     uiWrap(108, 52, 0.6f, COL_INK, 268, t->name);
     stateLook(t, &icon, &color, s, sizeof(s));
     if (g_app.screen == S_PICK) {
@@ -93,6 +95,10 @@ static void cardGame(const Title *t)
     uiRound(108, 120, 20, 20, 10, color);
     uiIcon(icon, 111, 123, 14, COL_WHITE);
     uiText(134, 122, 0.47f, color, LEFT, 244, s);
+    if (!official && t->installed && t->save == SAVE_NO) { // many ports and emulators do this
+        uiWrap(108, 88, 0.43f, COL_DIM, 270, "Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no la ve.");
+        return;
+    }
     if (g_app.screen != S_PICK && t->installed) return;
     // Where it comes from: the local save and the cloud one, or who has the game.
     if (!t->installed) { ownersText(t, w, sizeof(w)); snprintf(s, sizeof(s), "No está en esta consola%s%s", w[0] ? ". Lo tiene " : "", w); }
@@ -413,6 +419,7 @@ static void gridGames(void)
         const Title *t = &g_titles[i];
         cell(i, g_app.gridTop, i == g_app.cursor, &x, &y);
         bool on = stateLook(t, &icon, &color, s, sizeof(s));
+        if (!ssIsOfficial(t->id)) uiRound(x, y, 56, 58, 7, COL_LINE);
         if (g_app.screen == S_PICK) { on = t->pick; icon = I_CHECK; color = COL_OK; }
         gamesDrawIcon(t, x + 4, y + 5, 48, !on);
         if (!t->installed) { // only on other consoles

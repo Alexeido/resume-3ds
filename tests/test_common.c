@@ -31,6 +31,12 @@ int main(int argc, char **argv)
     assert(m.count == 2 && m.ids[0] == l.ids[0] && m.ids[1] == l.ids[1]);
     assert(ssListFormat(&l, buf, n - 1) == 0);
 
+    // Majora's Mask 3D, Animal Crossing and Xenoblade; ports, a GBA game made into a title, tools and an update.
+    assert(ssIsOfficial(0x0004000000125600ULL) && ssIsOfficial(0x0004000000086400ULL) && ssIsOfficial(0x000400000F700000ULL));
+    static const uint64_t home[] = {0x000400000D051000ULL, 0x000400000F4B5700ULL, 0x000400000F800100ULL, 0x000400000EC10000ULL,
+                                    0x0004000003DF1000ULL, 0x00040000001A1E00ULL, 0x0004000000125601ULL, 0x0004000E00125600ULL};
+    for (size_t i = 0; i < sizeof(home) / sizeof(*home); i++) assert(!ssIsOfficial(home[i]));
+
     ssListRemove(&l, 0x0004000000055D00ULL);
     ssListRemove(&l, 0x1234);
     assert(l.count == 1 && !ssListContains(&l, 0x0004000000055D00ULL));

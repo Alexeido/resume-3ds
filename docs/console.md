@@ -13,6 +13,11 @@ The app is only in Spanish for now, so its buttons are quoted as they appear, wi
    a game has a save both here and in the cloud, which one to keep.
 6. Once you trust it, turn on *Ajustes → Arranque automático* (Settings → Autostart) and reboot.
 
+Chosen games come first, then the official ones, and then the rest (homebrew, ports, GBA games made
+into titles...), on a darker background and marked *No oficial*. It goes by the number Nintendo gives
+each game, so the odd one may be on the wrong side; it changes nothing about how they sync. Some ports
+keep their saves in a folder of the SD card instead of in the console: Resume doesn't see those.
+
 The list also shows games that are only on other consoles, with a cloud in the corner. You can
 select them too: if you install them here later, the save downloads on its own, without having to
 open the game first.
