@@ -37,7 +37,8 @@ AccessControlInfo:
   MaxCpu                  : 0
   MemoryType              : Application
   SystemMode              : 64MB
-  SystemModeExt           : Legacy
+  # With Legacy, pm lowers the memory limit to 64 MB for us, and the next New 3DS game could inherit it.
+  SystemModeExt           : 124MB
   DisableDebug            : false
   EnableForceDebug        : false
   CanWriteSharedPage      : true
