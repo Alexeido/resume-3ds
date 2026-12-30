@@ -139,9 +139,10 @@ Until then, the old ones keep running.
 
 The app can't update your own server: when the release notes ask for it, do that first.
 
-## Music
+## Music and sounds
 
 Two quiet songs take turns while the app is open. *Ajustes → Música* (Settings → Music) turns them off.
+The sounds of the buttons have their own switch, *Ajustes → Sonidos* (Settings → Sounds).
 
 If there is no sound, `/3ds/dspfirm.cdc` is missing: the console's own sound program, which can't be
 handed out with the app. Press L + down + SELECT and choose *Miscellaneous options → Dump DSP

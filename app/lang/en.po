@@ -562,6 +562,15 @@ msgstr "The dspfirm.cdc file is missing"
 msgid "Suave, de fondo"
 msgstr "Soft, in the background"
 
+msgid "Sonidos"
+msgstr "Sounds"
+
+msgid "Sin sonidos"
+msgstr "No sounds"
+
+msgid "Al pulsar botones"
+msgstr "When you press buttons"
+
 msgid "Idioma"
 msgstr "Language"
 

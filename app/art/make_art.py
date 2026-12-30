@@ -105,6 +105,8 @@ def ui():
     p = Pen(24); p.disc(12, 12, 10.2); p.disc(12, 12, 8, hole)
     for r in (4.4,): p.d.ellipse([(12 - r - 1) * K, 2 * K, (12 + r + 1) * K, 22 * K], outline=WHITE, width=int(2 * K))
     p.box(3, 11, 18, 2, 0); p.box(11, 3, 2, 18, 0); out["globe"] = p
+    p = Pen(24); p.box(2, 8.2, 6, 7.6, 1.2); p.poly([(6, 9), (12.6, 3.4), (12.6, 20.6), (6, 15)])
+    p.arc(12.4, 12, 4.4, -48, 48, 2.1); p.arc(12.4, 12, 8.8, -48, 48, 2.1); out["sound"] = p
     p = Pen(48)
     for i in range(8):
         a = i * math.pi / 4

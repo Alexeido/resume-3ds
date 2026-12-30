@@ -562,6 +562,15 @@ msgstr "Manca il file dspfirm.cdc"
 msgid "Suave, de fondo"
 msgstr "Leggera, di sottofondo"
 
+msgid "Sonidos"
+msgstr "Suoni"
+
+msgid "Sin sonidos"
+msgstr "Senza suoni"
+
+msgid "Al pulsar botones"
+msgstr "Quando premi i pulsanti"
+
 msgid "Idioma"
 msgstr "Lingua"
 

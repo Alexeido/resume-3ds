@@ -1,6 +1,7 @@
 // Resume - app. Here: what can be done on each screen. The drawing is in
 // screens.c; the rest, in games, cloud, module and ui.
 #include "music.h"
+#include "sound.h"
 #include "luma_versions.h"
 #include "app.h"
 #include "ghapp.h"
@@ -18,6 +19,7 @@ const Row *g_rowsView;
 static Row s_rows[MAX_ROWS];
 
 static u64 s_syncStart;
+static u32 s_said;       // colour of what has been said in this frame, 0 if nothing: it is also heard
 static bool s_askWho;    // the next look at the account decides whether this console is new
 static char s_who[17];   // the console it was
 static bool s_recovered; // the first pass after recovering: say what came back
@@ -42,6 +44,7 @@ void say(u32 color, const char *fmt, ...)
     vsnprintf(g_app.status, sizeof(g_app.status), fmt, ap);
     va_end(ap);
     g_app.statusColor = color;
+    s_said = color;
 }
 
 static void askUser(const char *title, const char *ok, void (*run)(void), const char *fmt, ...) __attribute__((format(printf, 4, 5)));
@@ -705,6 +708,7 @@ static void leaveApp(void) { s_quit = true; }
 static void restart(void)
 {
     musicStop();
+    soundStop();
     if (R_FAILED(APT_HardwareResetAsync())) say(COL_WARN, T("No se ha podido reiniciar. Apaga la consola y enciéndela otra vez."));
 }
 
@@ -1001,6 +1005,9 @@ static void rowsSettings(void)
     r = add(A_MUSIC, I_NOTE, COL_ROSE, T("Música"));
     snprintf(r->sub, sizeof(r->sub), "%s", !musicOn() ? T("Sin música") : musicNoDsp() ? T("Falta el archivo dspfirm.cdc") : T("Suave, de fondo"));
     r->sw = musicOn() ? SW_ON : SW_OFF;
+    r = add(A_SOUND, I_SOUND, COL_MAIN, T("Sonidos"));
+    snprintf(r->sub, sizeof(r->sub), "%s", !soundOn() ? T("Sin sonidos") : soundNoDsp() ? T("Falta el archivo dspfirm.cdc") : T("Al pulsar botones"));
+    r->sw = soundOn() ? SW_ON : SW_OFF;
     r = add(A_LANG, I_GLOBE, COL_GRAPE, langNow() ? T("Idioma") : "Language");
     snprintf(r->sub, sizeof(r->sub), "%s", g_langs[langNow()].name);
     if (g_paired) add(A_TEST, I_LINK, COL_GRAPE, T("Probar la conexión"));
@@ -1102,13 +1109,14 @@ static void setCity(int city)
     g_app.city = clockCity();
 }
 
-static void toggleMusic(void)
+static void toggleAudio(bool on, bool (*set)(bool), bool (*noDsp)(void))
 {
-    bool on = !musicOn();
-    if (!musicSet(on)) say(COL_BAD, T("No se pudo guardar en la SD."));
-    else if (on && musicNoDsp()) say(COL_WARN, T("Falta el programa de sonido. Pulsa L + abajo + SELECT y, en Miscellaneous options, Dump DSP firmware. Luego abre Resume otra vez."));
+    if (!set(on)) say(COL_BAD, T("No se pudo guardar en la SD."));
+    else if (on && noDsp()) say(COL_WARN, T("Falta el programa de sonido. Pulsa L + abajo + SELECT y, en Miscellaneous options, Dump DSP firmware. Luego abre Resume otra vez."));
     else g_app.status[0] = '\0';
 }
+static void toggleMusic(void) { toggleAudio(!musicOn(), musicSet, musicNoDsp); }
+static void toggleSound(void) { toggleAudio(!soundOn(), soundSet, soundNoDsp); }
 
 static void toggleLive(void)
 {
@@ -1185,6 +1193,7 @@ static void act(const Row *r)
     case A_LUMA: lumaTalk(); break;
     case A_LIVE: toggleLive(); break;
     case A_MUSIC: toggleMusic(); break;
+    case A_SOUND: toggleSound(); break;
     case A_LANG: go(S_LANG); break;
     case A_LANGSET:
         if (langSet(r->value)) go(S_SETTINGS);
@@ -1233,6 +1242,42 @@ static void inputAsk(u32 down, touchPosition tp)
     if (!ok && !no) return;
     a->open = false;
     if (ok) a->run();
+}
+
+// What is heard comes from comparing before and after, not from each button: that way nothing is
+// left out, and a button that does nothing makes no sound.
+typedef struct { Screen screen; bool ask, yes, homebrew, syncing, busy; u32 at; int on; } Spot;
+
+static Spot spot(void)
+{
+    Screen s = g_app.screen;
+    bool grid = s == S_HOME || s == S_PICK;
+    Spot p = {s, g_app.ask.open, g_app.ask.yes, g_app.homebrew, g_app.syncing, g_app.busy != NULL,
+              grid ? g_app.cursor : s == S_DESIGN ? g_app.dcursor : g_app.row, SW_NONE};
+    if (grid) { if (cur()) p.on = (s == S_PICK ? cur()->pick : gamesChosen(cur())) ? SW_ON : SW_OFF; }
+    else if (s != S_DESIGN && g_app.row < g_app.rowCount) p.on = s_rows[g_app.row].sw;
+    return p;
+}
+
+static bool mainScreen(Screen s) { return s == S_HOME || s == S_NEWS || s == S_SETTINGS; }
+
+static Snd heard(const Spot *was, u32 down)
+{
+    Spot is = spot();
+    bool here = is.screen == was->screen, moved = is.at != was->at;
+    if (s_said == COL_BAD) return SND_BAD;
+    if (is.ask && !was->ask) return SND_ASK;
+    if (is.ask) return is.yes != was->yes ? SND_MOVE1 : SND_NONE;
+    if (here && !moved && is.on != was->on && is.on && was->on) return is.on == SW_ON ? SND_ON : SND_OFF;
+    if (s_said == COL_WARN) return SND_WARN;
+    if (is.syncing && !was->syncing) return SND_SYNC;
+    if (!here && !(down & KEY_B)) return !mainScreen(is.screen) || !mainScreen(was->screen) ? SND_OPEN : down ? SND_TAB1 : SND_NONE; // the news open on their own
+    if (!here) return SND_BACK;
+    if (s_said == COL_OK) return SND_DONE;
+    if (was->ask) return was->yes && !(down & KEY_B) ? SND_OPEN : SND_BACK;
+    if (is.busy && !was->busy) return SND_OPEN;
+    if (is.homebrew != was->homebrew) return SND_TAB1;
+    return moved ? SND_MOVE1 : SND_NONE;
 }
 
 static bool inputNav(u32 down, touchPosition tp)
@@ -1389,6 +1434,7 @@ int main(int argc, char **argv)
                          "Hasta que reinicies la consola sigue en marcha la anterior."));
     else lumaChanged();
     musicStart();
+    soundStart();
     if (!listOk || fresh < 0) say(COL_BAD, T("No se pudo leer la lista de juegos: revisa la SD."));
     else if (fresh) say(COL_OK, fresh == 1 ? T("Un juego nuevo que ya se sincroniza.") : T("%d juegos nuevos que ya se sincronizan."), fresh);
     hidSetRepeatParameters(20, 5);
@@ -1404,6 +1450,7 @@ int main(int argc, char **argv)
         u64 id;
         touchPosition tp = {0};
         hidScanInput();
+        Spot was = spot();
         u32 down = hidKeysDown(), rep = hidKeysDownRepeat();
         if (down & KEY_TOUCH) hidTouchRead(&tp);
         pollSync();
@@ -1433,10 +1480,13 @@ int main(int argc, char **argv)
             else inputRows(down, rep, tp);
             buildRows();
         }
+        soundPlay(heard(&was, down));
+        s_said = 0;
         draw();
     }
 
     musicStop();
+    soundStop();
     scanStop();
     jobCancel();
     jobWait();

@@ -1,7 +1,7 @@
 # Runs inside the container (see build.sh).
 .DEFAULT_GOAL := all
 # Shown in the app's settings and stored in the .cia. Release tags are v$(VERSION).
-VERSION := 0.5.0
+VERSION := 0.5.1
 # Where the app looks for new versions.
 REPO    := Alexeido/resume-3ds
 # Certificates are never checked against a date before this one (common/net.c): 2026-12-30. It is fixed, and
@@ -41,7 +41,7 @@ STB_SHA256 := dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020
 OGG    := -I/opt/devkitpro/portlibs/3ds/include
 OGG_LD := -L/opt/devkitpro/portlibs/3ds/lib -lvorbisidec -logg
 # Same order as Icon in app/source/ui.h.
-UI_ART := dot cloud check warn up down star clock gear sync undo server link power game spin bell console pin calendar qr pen logo note puff buddy buddy2 buddy3 globe
+UI_ART := dot cloud check warn up down star clock gear sync undo server link power game spin bell console pin calendar qr pen logo note puff buddy buddy2 buddy3 globe sound
 UI_PNG := $(UI_ART:%=app/art/ui/%.png)
 APP_SRC := $(wildcard app/source/*.c) app/source/luma_svc.s \
            common/savesync.c common/folder.c common/state.c common/proto.c common/http.c common/net.c common/github.c common/luma.c common/github_app.c common/sha256.c common/rand_3ds.c common/savetime_3ds.c common/tz.c
@@ -96,6 +96,10 @@ $(B)/romfs/c/.ok: $(DESIGNS:%=app/art/consoles/big/%.png)
 	for d in $(DESIGNS); do $(TOOLS)/tex3ds -f rgba8 -z auto -o $(@D)/$$d.t3x app/art/consoles/big/$$d.png || exit 1; done
 	touch $@
 
+SOUNDS := $(wildcard app/art/sounds/*.wav)
+$(B)/romfs/s/.ok: $(SOUNDS)
+	mkdir -p $(@D) && cp $(SOUNDS) $(@D)/ && touch $@
+
 $(B)/romfs/m/%.ogg: app/art/music/%.ogg
 	mkdir -p $(@D) && cp $< $@
 
@@ -131,7 +135,7 @@ $(B)/app.smdh: app/art/icon.png | $(B)/romfs
 $(B)/app.bnr: app/art/banner.cgfx app/art/banner.wav | $(B)/romfs
 	$(TOOLS)/bannertool makebanner -ci app/art/banner.cgfx -a app/art/banner.wav -o $@
 
-ROMFS := $(B)/romfs/savesync.cxi $(B)/romfs/clock.cxi $(LUMAS:%=$(B)/romfs/pm-%.cxi) $(B)/romfs/ui.t3x $(B)/romfs/consoles.t3x $(B)/romfs/c/.ok $(B)/romfs/m/1.ogg $(B)/romfs/m/2.ogg $(B)/romfs/lang/.ok $(B)/romfs/icondb.bin
+ROMFS := $(B)/romfs/savesync.cxi $(B)/romfs/clock.cxi $(LUMAS:%=$(B)/romfs/pm-%.cxi) $(B)/romfs/ui.t3x $(B)/romfs/consoles.t3x $(B)/romfs/c/.ok $(B)/romfs/m/1.ogg $(B)/romfs/m/2.ogg $(B)/romfs/s/.ok $(B)/romfs/lang/.ok $(B)/romfs/icondb.bin
 
 $(B)/Resume.3dsx: $(B)/app.elf $(ROMFS) $(B)/app.smdh tests/check_cxi.py
 	python3 tests/check_cxi.py $(B)/romfs

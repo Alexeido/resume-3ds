@@ -562,6 +562,15 @@ msgstr "dspfirm.cdcがありません"
 msgid "Suave, de fondo"
 msgstr "静かなBGM"
 
+msgid "Sonidos"
+msgstr "効果音"
+
+msgid "Sin sonidos"
+msgstr "効果音なし"
+
+msgid "Al pulsar botones"
+msgstr "ボタンを押したとき"
+
 msgid "Idioma"
 msgstr "言語"
 

@@ -7,6 +7,7 @@ server's files and the repository's), so that updating never loses anything.
     make -j3 test       # the engine against the real server, with simulated power cuts
     ./build.sh emu      # and tests/test_emu.py: the console layer in the Azahar emulator
     python3 app/art/make_art.py   # icon, banner and app icons (Pillow)
+    python3 app/art/sounds.py     # sounds of the buttons (numpy)
     python3 app/art/logo.py       # logo, for the app, the web and the HOME menu
     python3 app/art/banner3d.py PYCGFX_FOLDER preview.png   # 3D model for the HOME menu
     python3 app/art/icondb.py   # list of the games with a public icon: see inside
