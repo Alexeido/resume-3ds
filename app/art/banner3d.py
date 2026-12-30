@@ -4,21 +4,29 @@
 
 Writes banner.cgfx, which is already stored here: only run it when something changes.
 Needs Python 3.12, numpy, pillow, fonttools, shapely, mapbox_earcut, gltflib and the converter
-https://github.com/skyfloogle/pycgfx (MIT)."""
+https://github.com/skyfloogle/pycgfx (MIT).
+
+The HOME menu turns the whole model around the vertical axis, once every ten seconds, and faster
+when the user blows into the microphone. So here:
+  - What must stay still (the name, the platform and the consoles) is a "billboard": it always faces
+    the camera. Its bone is on the axis, or it would go round in circles.
+  - What hangs from "Still" turns the other way at the same pace, which leaves it where it was.
+  - The cloud, which is on the axis, just lets itself be turned.
+Learnt from https://github.com/GabeSud0/pokeplatinum-3ds/pull/149, tested there on a console."""
 import json, math, struct, sys, tempfile
 from pathlib import Path
 import mapbox_earcut, numpy as np
 import logo
 
 HERE = Path(__file__).resolve().parent
-LOOP = 8.0  # seconds until it repeats
+LOOP = 10.0  # seconds until it repeats: what the HOME menu takes to turn the model once
 TAU = math.tau
 
 # colour, own light, roughness (lower is shinier)
 MATS = {
     "white": ((.95, .97, 1), 0, .35), "blue": ((.04, .46, .80), 0, .3), "deep": ((.03, .27, .52), 0, .35),
     "rim": ((.30, .70, .98), .12, .3), "gold": ((.86, .66, .22), 0, .2), "black": ((.13, .14, .18), 0, .2),
-    "screen": ((.55, .85, 1), .45, .3), "text": ((.02, .25, .52), 0, .9), "accent": ((.05, .60, .95), .1, .6),
+    "screen": ((.16, .50, .78), .15, 1), "text": ((.02, .25, .52), 0, .9), "accent": ((.05, .60, .95), .1, .6),
 }
 
 
@@ -91,7 +99,7 @@ def round_rect(w, h, r, n=4):
     return [(x + r * math.cos(math.radians(a + 90 * i / n)), y + r * math.sin(math.radians(a + 90 * i / n))) for x, y, a in c for i in range(n + 1)]
 
 
-# ---- Parts. Whatever spins is built with the Z axis up: see NODES ----
+# ---- Parts. The platform and what is on it are built with the Z axis up ----
 
 def curved_arrow(a0, a1, r0, r1, head):
     a = np.radians(np.linspace(a0, a1, 19)); h = math.radians(a1 + head); m = (r0 + r1) / 2; w = (r1 - r0) * 1.05
@@ -99,25 +107,28 @@ def curved_arrow(a0, a1, r0, r1, head):
     return [[pt(r1, t) for t in a] + [pt(m + w, a[-1]), pt(m, h), pt(m - w, a[-1])] + [pt(r0, t) for t in a[::-1]]]
 
 
-def console(at, side):
-    """An open 3DS facing away from the platform."""
+def console(x, turn):
+    """An open 3DS on the platform, facing the camera; `turn`, a little to one side."""
     body = extrude([round_rect(3.1, 1.75, .28)], 0, .26, .06)
     back = (body[0] * [1, 1, -1] + [0, 0, .26], body[1] * [1, 1, -1], body[2][:, ::-1])  # the same one, with the bevel facing down
     screen = lambda w, h: extrude([round_rect(w, h, .06, 1)], .24, .29)
     # The lid turns on the hinge, which is at y = +0.875.
     up = lambda m: move(move(m, by=(0, .875, 0)), rot("x", 62), (0, .875, .13))
-    place = lambda m: move(m, rot("z", at + 90) * 1.12, (side * math.cos(math.radians(at)), side * math.sin(math.radians(at)), .14))
+    place = lambda m: move(m, rot("z", turn) * 1.12, (x, -1.1, .14))
     return place(join(body, up(body), up(back))), place(join(screen(1.5, 1.05), up(screen(2.5, 1.2))))
 
 
+def cloud_sdf(p):
+    """Distance from each point to the surface of a cloud 1 wide: the same balls as the one in the icon, merged."""
+    q = p * [1, 1, 1.2]
+    d = np.stack([np.linalg.norm(q - [x - .5, y - .3, 0], axis=1) - r for x, y, r in ((.24, .19, .19), (.50, .33, .27), (.78, .21, .21))] +
+                 [np.linalg.norm(np.maximum(np.abs(q - [.01, -.17, 0]) - [.30, .02, .02], 0), axis=1) - .13])
+    return -np.log(np.sum(np.exp(-d * 42), 0)) / 42
+
+
 def cloud(s=9.4, detail=4):
-    """The same balls as the cloud in the icon, merged. It is convex as seen from the centre."""
-    balls = [(.24, .19, .19), (.50, .33, .27), (.78, .21, .21)]
-    def sdf(p):
-        q = p * [1, 1, 1.3]
-        d = np.stack([np.linalg.norm(q - [x - .5, y - .3, 0], axis=1) - r for x, y, r in balls] +
-                     [np.linalg.norm(np.maximum(np.abs(q - [.01, -.17, 0]) - [.30, .02, .02], 0), axis=1) - .13])
-        return -np.log(np.sum(np.exp(-d * 42), 0)) / 42
+    """Every point can be seen from its centre, so a ball is pushed in until it touches the surface."""
+    sdf = cloud_sdf
     g = (1 + 5 ** .5) / 2
     v = np.array([(-1, g, 0), (1, g, 0), (-1, -g, 0), (1, -g, 0), (0, -1, g), (0, 1, g), (0, -1, -g), (0, 1, -g), (g, 0, -1), (g, 0, 1), (-g, 0, -1), (-g, 0, 1)])
     f = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8),
@@ -143,13 +154,32 @@ def cloud(s=9.4, detail=4):
     return p * s, n, np.array(f)
 
 
+def split(m, times):
+    """Cuts each triangle into four, `times` times."""
+    p, n, t = m
+    for _ in range(times):
+        a, b, c = p[t[:, 0]], p[t[:, 1]], p[t[:, 2]]; x, y, z = n[t[:, 0]], n[t[:, 1]], n[t[:, 2]]; k = len(t); i = np.arange(k)
+        p = np.concatenate([a, b, c, (a + b) / 2, (b + c) / 2, (c + a) / 2]); n = np.concatenate([x, y, z, (x + y) / 2, (y + z) / 2, (z + x) / 2])
+        t = np.concatenate([np.stack([i + q * k for q in f], 1) for f in ((0, 3, 5), (3, 1, 4), (5, 4, 2), (3, 4, 5))])
+    return p, n, t
+
+
 def straight_arrow(x, up, s=9.4):
-    k, w, y0, y1 = (1 if up else -1), .043 * s, -.15 * s, .20 * s
+    """An arrow stuck to the cloud, following its curve, at the front and at the back."""
+    k, w, y0, y1 = (1 if up else -1), .043 * s, -.15 * s, .19 * s
     pts = [(-w, -1), (w, -1), (w, .1), (3 * w, .1), (0, 1), (-3 * w, .1), (-w, .1)]
     h = (y1 - y0) / 2
-    ring = [[(x * s + a, (y0 + y1) / 2 + k * b * h) for a, b in pts]]
-    front = extrude(ring, 0, .235 * s, .05)
-    return join(front, (front[0] * [1, 1, -1], front[1] * [1, 1, -1], front[2][:, ::-1]))  # and from behind
+    p, n, t = split(extrude([[(x * s + a, (y0 + y1) / 2 + k * b * h) for a, b in pts]], 0, 1), 2)
+    lo, hi = np.zeros(len(p)), np.full(len(p), .5)
+    for _ in range(20):
+        m = (lo + hi) / 2; inside = cloud_sdf(np.column_stack([p[:, :2] / s, m])) < 0
+        lo, hi = np.where(inside, m, lo), np.where(inside, hi, m)
+    q = np.column_stack([p[:, :2] / s, lo])
+    c = np.stack([cloud_sdf(q + e) - cloud_sdf(q - e) for e in np.eye(3) * 1e-3], 1); c /= np.linalg.norm(c, axis=1)[:, None]
+    face = n[:, 2] > .5
+    front = (np.column_stack([p[:, :2], lo * s - .3 + .6 * p[:, 2]]), np.where(face[:, None], c * [.5, .5, 1], n), t)
+    front[1][:] /= np.linalg.norm(front[1], axis=1)[:, None]
+    return join(front, (front[0] * [1, 1, -1], front[1] * [1, 1, -1], front[2][:, ::-1]))
 
 
 def title(size, depth, bevel=.045):
@@ -163,30 +193,32 @@ def title(size, depth, bevel=.045):
 
 
 def parts():
-    up = np.array([[1., 0, 0], [0, 0, -1], [0, 1, 0]])  # from "Y up" to "Z up"
-    a, b = console(0, 3.75), console(180, 3.75)
+    a, b = console(-2.45, 14), console(2.45, -14)
+    tilt = lambda m: move((m[0] * .88, m[1], m[2]), rot("x", TILT[1]), TILT[0])
     arrows = join(*(extrude(curved_arrow(k + 14, k + 128, 5.75, 7.05, 26), .1, .62, .1) for k in (0, 180)))
     out = {
-        "Base": [("deep", lathe([(0, -1.75), (6.9, -1.75), (8.3, -.35)])), ("rim", lathe([(8.3, -.35), (8.3, .02), (7.95, .22)])),
-                 ("white", lathe([(7.95, .22), (7.75, .1), (0, .1)]))],
-        "Turn": [("blue", arrows), ("gold", a[0]), ("black", b[0]), ("screen", join(a[1], b[1]))],
-        "CloudSpin": [("white", move(cloud(), up)), ("blue", move(straight_arrow(-.13, True), up)), ("deep", move(straight_arrow(.15, False), up))],
-        "Title": list(zip(("text", "accent"), title(3.1, .8))),
+        "Base": [(mat, tilt(m)) for mat, m in (
+            ("deep", lathe([(0, -1.75), (6.9, -1.75), (8.3, -.35)])), ("rim", lathe([(8.3, -.35), (8.3, .02), (7.95, .22)])),
+            ("white", lathe([(7.95, .22), (7.75, .1), (0, .1)])), ("gold", a[0]), ("black", b[0]), ("screen", join(a[1], b[1])))],
+        "Turn": [("blue", (arrows[0] * .88, *arrows[1:]))],
+        "Cloud": [(mat, (m[0] * .88, *m[1:])) for mat, m in (("white", cloud()), ("blue", straight_arrow(-.13, True)), ("deep", straight_arrow(.15, False)))],
+        "Title": [(mat, move(m, rot("x", -8), (0, -6.55, 6.5))) for mat, m in zip(("text", "accent"), title(3.1, .8))],
     }
-    return {k: v if k == "Title" else [(mat, (m[0] * .88, m[1], m[2])) for mat, m in v] for k, v in out.items()}
+    return out
 
 
-# One bone per row: name, parent, position, rotation (axis, degrees). The converter can only do
-# full turns around Z, so whatever spins hangs from another bone that points Z up.
-NODES = [("Tilt", None, (0, -.6, 0), ("x", -70)), ("Base", "Tilt", (0, 0, 0), None), ("Turn", "Tilt", (0, 0, 0), None),
-         ("CloudMove", None, (0, 4.7, .5), None), ("CloudUp", "CloudMove", (0, 0, 0), ("x", -90)), ("CloudSpin", "CloudUp", (0, 0, 0), None),
-         ("Title", None, (0, -7.0, 6.5), ("x", -8))]
+TILT = ((0, -.35, 0), -70)
+CLOUD_Y = 5.15
+# One bone per row: name, parent, position, rotation (axis, degrees).
+NODES = [("Base", None, (0, 0, 0), None), ("Still", None, (0, 0, 0), None), ("Tilt", "Still", TILT[0], ("x", TILT[1])),
+         ("Turn", "Tilt", (0, 0, 0), None), ("Cloud", None, (0, CLOUD_Y, 0), None), ("Title", None, (0, 0, 0), None)]
+FACING = ("Base", "Title")  # billboards
+SPINS = {"Still": ("y", 1), "Turn": ("z", 1)}  # axis and turns per loop
 
 
 def pose(t):
-    """What moves at second t: rotation of the platform and the cloud (degrees), and height."""
-    k = min(1, max(0, (t - 5.0) / 2.4)); ease = k * k * k * (k * (6 * k - 15) + 10)
-    return 360 * t / LOOP, 14 * math.sin(TAU * t * 2 / LOOP) + 360 * ease, 4.7 + .4 * math.sin(TAU * t * 2 / LOOP + 1)
+    """The cloud's height at second t. The rest are full turns: see SPINS."""
+    return CLOUD_Y + .3 * math.sin(TAU * t * 3 / LOOP)
 
 
 def glb(path):
@@ -214,11 +246,11 @@ def glb(path):
                               "indices": add(t.astype("<u2").reshape(-1), "SCALAR", 5123), "material": mats.index(mat)})
             nd["mesh"] = len(meshes); meshes.append({"name": name, "primitives": prims})
         nodes.append(nd)
-    ts = np.linspace(0, LOOP, 97); ps_ = [pose(t) for t in ts]; tin = add(ts.astype("<f4"), "SCALAR", 5126, True)
-    samp = [{"input": tin, "interpolation": "LINEAR", "output": add(np.array([quat("z", v[i]) for v in ps_], "<f4"), "VEC4", 5126)} for i in (0, 1)]
-    samp.append({"input": tin, "interpolation": "LINEAR", "output": add(np.array([(0, v[2], .5) for v in ps_], "<f4"), "VEC3", 5126)})
-    chans = [{"sampler": i, "target": {"node": names.index(n), "path": p}} for i, (n, p) in
-             enumerate((("Turn", "rotation"), ("CloudSpin", "rotation"), ("CloudMove", "translation")))]
+    ts = np.linspace(0, LOOP, 97); tin = add(ts.astype("<f4"), "SCALAR", 5126, True)
+    samp = [{"input": tin, "interpolation": "LINEAR", "output": add(np.array([(0, pose(t), 0) for t in ts], "<f4"), "VEC3", 5126)}]
+    samp += [{"input": add(np.array([0, LOOP], "<f4"), "SCALAR", 5126, True), "interpolation": "LINEAR",
+              "output": add(np.array([quat("z", 0)] * 2, "<f4"), "VEC4", 5126)}]  # convert() writes the full turns
+    chans = [{"sampler": int(n in SPINS), "target": {"node": names.index(n), "path": "rotation" if n in SPINS else "translation"}} for n in ("Cloud", *SPINS)]
     doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [i for i, n in enumerate(NODES) if n[1] is None]}], "nodes": nodes, "meshes": meshes,
            "materials": [{"name": k, "pbrMetallicRoughness": {"baseColorFactor": [*c, 1], "roughnessFactor": r}} for k, (c, _, r) in MATS.items()],
            "animations": [{"name": "idle", "samplers": samp, "channels": chans}], "bufferViews": views, "accessors": acc, "buffers": [{"byteLength": len(blob)}]}
@@ -236,8 +268,30 @@ def convert(tool, src):
     sys.path.insert(0, str(tool)); sys.dont_write_bytecode = True
     import gltflib, main as pycgfx
     from cgfx.shared import ColorFloat, Vector3
+    from cgfx.canm import FloatAnimationCurve, FloatSegment, InterpolationType, QuantizationType, RepeatMethod, StepLinear64Key
+    from cgfx.sobj import BillboardMode
     c = pycgfx.convert_gltf(gltflib.GLTF.load(str(src), load_file_resources=True))
     model = c.data.models["COMMON"]
+    bones = model.skeleton.bones
+    for mesh in model.meshes.data.contents:  # each mesh says which bone it is on: some banners hang the menu otherwise
+        mesh.mesh_node_name = bones[next(n[0] for n in NODES if mesh.name.startswith(n[0] + "_"))]
+    for name in FACING: bones[name].billboard_mode = BillboardMode.Screen
+    anim = c.data.skeletal_animations["COMMON"]
+    assert anim.frame_size == LOOP * 60
+    for name in anim.member_animations_data:
+        bone = anim.member_animations_data[name]
+        if name in SPINS:  # a quaternion can't say "one full turn"
+            axis, turns = SPINS[name]
+            curve, seg = FloatAnimationCurve(), FloatSegment()
+            seg.start_frame, seg.end_frame = 0.0, LOOP * 60
+            seg.interpolation, seg.quantization = InterpolationType.Linear, QuantizationType.StepLinear64
+            seg.keys = [StepLinear64Key(0.0, 0.0), StepLinear64Key(LOOP * 60, turns * TAU)]
+            curve.segments.append(seg)
+            for k in "xyz": setattr(bone, "rot_" + k, curve if k == axis else None)
+        for curve in vars(bone).values():
+            if isinstance(curve, FloatAnimationCurve):
+                curve.start_frame, curve.end_frame = 0.0, LOOP * 60
+                curve.pre_repeat_method = curve.post_repeat_method = RepeatMethod.Repeat
     for name in model.materials:
         col, glow, _ = MATS[name]
         m = model.materials[name].material_color
@@ -247,20 +301,19 @@ def convert(tool, src):
     return pycgfx.write(c)
 
 
-def preview(out, times=(0, 1.3, 2.6, 5.7, 6.2, 7), k=2):
-    """The same thing the console will do, computed here: HOME menu camera and model light."""
+def preview(out, times=(0, 1.2, 2.5, 4.2, 6, 8.4), k=2):
+    """The same thing the console will do, computed here: HOME menu camera, its turning and model light."""
     from PIL import Image
-    ps, sheet = parts(), Image.new("RGB", (400 * 3, 240 * 2))
+    ps, sheet = parts(), Image.new("RGB", (400 * 3, 172 * 2))
     for f, t in enumerate(times):
-        a, b, h = pose(t); W, H = 400 * k, 240 * k
+        W, H = 400 * k, 240 * k
         img = np.linspace([.93, .94, .96], [.80, .83, .88], H)[:, None, :].repeat(W, 1); zb = np.full((H, W), -1e9)
         world = {}
         for name, parent, pos, turn in NODES:
             r = rot(*turn) if turn else np.eye(3); pos = np.array(pos, float)
-            if name == "Turn": r = rot("z", a)
-            if name == "CloudSpin": r = rot("z", b)
-            if name == "CloudMove": pos[1] = h
-            pr, pp = world.get(parent, (np.eye(3), np.zeros(3))); world[name] = (pr @ r, pr @ pos + pp)
+            if name in SPINS: r = rot(SPINS[name][0], 360 * SPINS[name][1] * t / LOOP)
+            if name == "Cloud": pos[1] = pose(t)
+            pr, pp = world.get(parent, (np.eye(3) if name in FACING else rot("y", -360 * t / LOOP), np.zeros(3))); world[name] = (pr @ r, pr @ pos + pp)
             for mat, m in ps.get(name, []):
                 p, n, tri = move(m, *world[name]); col, glow, rough = MATS[mat]; col = np.array(col)
                 z = 44.786 - p[:, 2]; fl = H / 2 / math.tan(.523599 / 2)
@@ -281,7 +334,7 @@ def preview(out, times=(0, 1.3, 2.6, 5.7, 6.2, 7), k=2):
                     ok = (w0 >= 0) & (w1 >= 0) & (w2 >= 0) & (zz > s); s[ok] = zz[ok]
                     img[ya:yb, xa:xb][ok] = (w0[..., None] * c[i0] + w1[..., None] * c[i1] + w2[..., None] * c[i2])[ok]
         im = Image.fromarray((img * 255).astype("uint8")).resize((400, 240), Image.LANCZOS)
-        sheet.paste(im, (f % 3 * 400, f // 3 * 240))
+        sheet.paste(im.crop((0, 40, 400, 212)), (f % 3 * 400, f // 3 * 172))  # what the HOME menu's bars leave in view
     sheet.save(out)
 
 

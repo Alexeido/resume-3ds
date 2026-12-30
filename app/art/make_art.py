@@ -2,7 +2,7 @@
 The results are stored in this folder: only run it when something changes."""
 import math, struct, wave
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
 K = 16  # drawn 16 times larger and scaled down, for smooth edges
@@ -117,11 +117,47 @@ def emblem(p, x, y, s):
 
 
 def icon():
-    p = Pen(48, bg=BLUE)
-    p.d.rectangle([0, 30 * K, 48 * K, 48 * K], fill=DEEP)
-    p.d.ellipse([-14 * K, 18 * K, 62 * K, 44 * K], fill=BLUE)
-    emblem(p, 4, 8, 40)
-    p.image().convert("RGB").save(HERE / "icon.png")
+    """In the style of the system's own: a gradient with a light inner edge, and a figure with some volume."""
+    n = 48 * K
+
+    def mask(draw):
+        m = Image.new("L", (n, n), 0); draw(ImageDraw.Draw(m)); return m
+
+    def grad(*stops):  # (height from 0 to 1, colour)
+        at = [s[0] for s in stops]
+        row = lambda y: tuple(round(lerp(at, [s[1][c] for s in stops], y / n)) for c in range(3))
+        im = Image.new("RGB", (1, n)); im.putdata([row(y) for y in range(n)]); return im.resize((n, n))
+
+    def lerp(xs, ys, x):
+        for x0, x1, y0, y1 in zip(xs, xs[1:], ys, ys[1:]):
+            if x <= x1: return y0 + (y1 - y0) * max(0, x - x0) / (x1 - x0)
+        return ys[-1]
+
+    def put(what, m, amount=1.0):
+        what = what if isinstance(what, Image.Image) else Image.new("RGB", (n, n), what)
+        im.paste(what, (0, 0), m.point(lambda v: int(v * amount)))
+
+    def disc(d, x, y, r): d.ellipse([(x - r) * K, (y - r) * K, (x + r) * K, (y + r) * K], fill=255)
+
+    def cloud(d, x, y, s):
+        disc(d, x + .23 * s, y + .43 * s, .20 * s); disc(d, x + .50 * s, y + .30 * s, .28 * s); disc(d, x + .78 * s, y + .42 * s, .21 * s)
+        d.rounded_rectangle([(x + .05 * s) * K, (y + .36 * s) * K, (x + .97 * s) * K, (y + .63 * s) * K], .135 * s * K, fill=255)
+
+    def arrow(x, up, y=18.4, h=14.2, w=2.3, head=5.4, tall=6.2):
+        k, tip, end = (1, y, y + h) if up else (-1, y + h, y)
+        m = mask(lambda d: d.polygon([(a * K, b * K) for a, b in ((x, tip), (x + head, tip + k * tall), (x + w, tip + k * tall), (x + w, end),
+                                                                  (x - w, end), (x - w, tip + k * tall), (x - head, tip + k * tall))], fill=255))
+        return m.filter(ImageFilter.GaussianBlur(.35 * K)).point(lambda v: max(0, min(255, (v - 128) * 6 + 128)))  # rounded corners
+
+    im, dark = grad((0, (122, 205, 248)), (.5, (52, 150, 226)), (1, (24, 98, 190))), (8, 50, 120)
+    put((20, 84, 168), ImageChops.invert(mask(lambda d: d.rounded_rectangle([1.1 * K, 1.1 * K, n - 1.1 * K, n - 1.1 * K], 2.2 * K, fill=255))), .9)
+    m = mask(lambda d: cloud(d, 3.6, 10.2, 40.8))
+    put(dark, ImageChops.offset(m, 0, int(1.3 * K)).filter(ImageFilter.GaussianBlur(1.1 * K)), .55)
+    put(grad((0, WHITE), (.57, WHITE), (1, (214, 232, 248))), m)
+    put(dark, ImageChops.subtract(m, ImageChops.offset(m, 0, int(-.8 * K))), .28)  # its lower edge, in shadow
+    put(grad((.38, (60, 160, 235)), (.72, (22, 96, 190))), arrow(18.6, True))
+    put(grad((.38, (140, 200, 60)), (.72, (70, 160, 40))), arrow(29.4, False))
+    im.resize((48, 48), Image.LANCZOS).save(HERE / "icon.png")
 
 
 def banner():  # the old flat image: the banner3d.py model is used now
