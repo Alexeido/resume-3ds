@@ -100,13 +100,32 @@ def ui():
     for x, y in ((13.5, 13.5), (18.8, 13.5), (16.1, 16.1), (13.5, 18.8), (18.8, 18.8)): p.box(x, y, 3.1, 3.1, .4)
     out["qr"] = p
     p = Pen(24); p.line([(6.2, 17.8), (16.6, 7.4)], 5); p.poly([(2.4, 21.6), (4, 15), (9, 20)]); p.line([(18.6, 5.4), (19, 5)], 5); out["pen"] = p
+    p = Pen(24); p.disc(7, 18.4, 3.6); p.disc(17.6, 16, 3.6); p.line([(9.5, 18), (9.5, 5.6)], 2.3); p.line([(20.1, 15.6), (20.1, 3.4)], 2.3)
+    p.poly([(8.4, 4.4), (21.2, 1.8), (21.2, 6.6), (8.4, 9.2)]); out["note"] = p
     p = Pen(48)
     for i in range(8):
         a = i * math.pi / 4
         p.disc(24 + 17 * math.sin(a), 24 - 17 * math.cos(a), 4.2, (255, 255, 255, 60 + 195 * i // 7))
     out["spin"] = p
+    p = Pen(120, 80); p.cloud(2, 0, 116); out["puff"] = p  # the sky behind the cards
+    for name, mood in (("buddy", 0), ("buddy2", 1), ("buddy3", 2)): out[name] = buddy(mood)
     for name, pen in out.items():
         pen.image().save(HERE / "ui" / f"{name}.png")
+
+
+def buddy(mood):
+    """The cloud of the icon with a face made from the logo's "u": two pause bars and a smile. Moods: happy, blinking, worried."""
+    p = Pen(72, 50)
+    edge, ink, leaf = (92, 172, 232, 255), (24, 84, 160, 255), (104, 182, 48, 255)
+    p.cloud(1.5, 1, 69, edge); p.cloud(1.5, 1.8, 69, edge)
+    p.cloud(4.2, 2.8, 63.6, (206, 229, 248, 255)); p.cloud(4.2, 2.8, 62.4, WHITE)
+    for x in (30.5, 41.5):
+        if mood == 1: p.box(x - 3.2, 23.4, 6.4, 2.6, 1.3, ink)
+        else: p.box(x - 2.3, 17.4 + mood, 4.6, 11 - mood, 2.1, ink)
+    for x in (22.5, 49.5): p.disc(x, 30.5, 3, (255, 190, 178, 255))
+    if mood == 2: p.arc(36, 39.4, 5, 215, 325, 2.6, (214, 126, 24, 255))
+    else: p.arc(36, 28.6, 6.6, 30, 150, 2.8, leaf)
+    return p
 
 
 def icon():

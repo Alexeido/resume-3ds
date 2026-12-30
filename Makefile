@@ -31,8 +31,11 @@ QUIRC        := $(B)/quirc-1.2
 QUIRC_SHA256 := 73c12ea33d337ec38fb81218c7674f57dba7ec0570bddd5c7f7a977c0deb64c5
 QUIRC_SRC    := $(addprefix $(QUIRC)/lib/,quirc.c decode.c identify.c version_db.c)
 QUIRC_OPT    := -I$(QUIRC)/lib -DQUIRC_FLOAT_TYPE=float -DQUIRC_USE_TGMATH -w -O2
+# Music (app/source/music.c). It comes with devkitPro.
+OGG    := -I/opt/devkitpro/portlibs/3ds/include
+OGG_LD := -L/opt/devkitpro/portlibs/3ds/lib -lvorbisidec -logg
 # Same order as Icon in app/source/ui.h.
-UI_ART := dot cloud check warn up down star clock gear sync undo server link power game spin bell console pin calendar qr pen logo
+UI_ART := dot cloud check warn up down star clock gear sync undo server link power game spin bell console pin calendar qr pen logo note puff buddy buddy2 buddy3
 UI_PNG := $(UI_ART:%=app/art/ui/%.png)
 APP_SRC := $(wildcard app/source/*.c) app/source/luma_svc.s \
            common/savesync.c common/state.c common/proto.c common/http.c common/net.c common/github.c common/github_app.c common/sha256.c common/rand_3ds.c common/savetime_3ds.c common/tz.c
@@ -84,6 +87,9 @@ $(B)/romfs/c/.ok: $(DESIGNS:%=app/art/consoles/big/%.png)
 	for d in $(DESIGNS); do $(TOOLS)/tex3ds -f rgba8 -z auto -o $(@D)/$$d.t3x app/art/consoles/big/$$d.png || exit 1; done
 	touch $@
 
+$(B)/romfs/m/%.ogg: app/art/music/%.ogg
+	mkdir -p $(@D) && cp $< $@
+
 # The emulator is tested with a made-up one (tests/fake_github.py).
 $(B)/ghapp.h: app/art/github.py server/qr.py github.mk | $(B)/romfs
 	python3 app/art/github.py "$(GH_CLIENT_ID)" "$(GH_APP_SLUG)" "$(GH_OAUTH_ID)" > $@.new && mv $@.new $@
@@ -97,7 +103,7 @@ $(B)/version.txt: FORCE | $(B)/romfs
 FORCE:
 
 $(B)/app.elf: $(B)/version.txt $(B)/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a
-	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $@
+	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(OGG) $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) $(OGG_LD) -lcitro2d -lcitro3d -lctru -lm -o $@
 
 $(B)/app.smdh: app/art/icon.png | $(B)/romfs
 	$(TOOLS)/smdhtool --create "Resume" "Tus partidas, a salvo y en todas tus consolas" "Resume" $< $@
@@ -105,7 +111,7 @@ $(B)/app.smdh: app/art/icon.png | $(B)/romfs
 $(B)/app.bnr: app/art/banner.cgfx app/art/banner.wav | $(B)/romfs
 	$(TOOLS)/bannertool makebanner -ci app/art/banner.cgfx -a app/art/banner.wav -o $@
 
-ROMFS := $(B)/romfs/savesync.cxi $(B)/romfs/clock.cxi $(LUMAS:%=$(B)/romfs/pm-%.cxi) $(B)/romfs/ui.t3x $(B)/romfs/consoles.t3x $(B)/romfs/c/.ok
+ROMFS := $(B)/romfs/savesync.cxi $(B)/romfs/clock.cxi $(LUMAS:%=$(B)/romfs/pm-%.cxi) $(B)/romfs/ui.t3x $(B)/romfs/consoles.t3x $(B)/romfs/c/.ok $(B)/romfs/m/1.ogg $(B)/romfs/m/2.ogg
 
 $(B)/Resume.3dsx: $(B)/app.elf $(ROMFS) $(B)/app.smdh tests/check_cxi.py
 	python3 tests/check_cxi.py $(B)/romfs
@@ -119,7 +125,7 @@ $(B)/Resume.cia: $(B)/version.txt $(B)/app.elf $(ROMFS) $(B)/app.smdh $(B)/app.b
 # To test the console layer in an emulator (see tests/test_emu.py).
 emu: $(B)/emu_engine.3dsx $(B)/emu_clock.3dsx $(B)/emu_module.3dsx $(B)/emu_app.3dsx
 $(B)/emu_app.3dsx: $(B)/version.txt $(B)/emu/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a $(ROMFS) $(B)/app.smdh
-	$(DKA)gcc $(CF) -DSS_EMU -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B)/emu -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $(B)/emu_app.elf
+	$(DKA)gcc $(CF) -DSS_EMU -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B)/emu -I$(QUIRC)/lib $(OGG) $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) $(OGG_LD) -lcitro2d -lcitro3d -lctru -lm -o $(B)/emu_app.elf
 	$(TOOLS)/3dsxtool $(B)/emu_app.elf $@ --smdh=$(B)/app.smdh --romfs=$(B)/romfs
 $(B)/emu_module.3dsx: tests/emu_module.c sysmodule/source/main.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) $(B)/bear_3ds.a
 	$(DKA)gcc $(CF) -DSS_EMU -DSOC_ADDR=0x0A000000 -Isysmodule/source $(filter-out sysmodule/source/main.c,$(filter %.c,$^)) $(BEAR_3DS) $(LD3) -lctru -o $(B)/emu_module.elf

@@ -1,5 +1,6 @@
 // Resume - app. Here: what can be done on each screen. The drawing is in
 // screens.c; the rest, in games, cloud, module and ui.
+#include "music.h"
 #include "app.h"
 #include "ghapp.h"
 #include <stdarg.h>
@@ -606,6 +607,7 @@ static void leaveApp(void) { s_quit = true; }
 
 static void restart(void)
 {
+    musicStop();
     if (R_FAILED(APT_HardwareResetAsync())) say(COL_WARN, "No se ha podido reiniciar. Apaga la consola y enciéndela otra vez.");
 }
 
@@ -729,7 +731,7 @@ static void rowsGame(const Title *t)
         add(A_CLOUD, I_CLOUD, COL_WARN, "Usar la de la nube");
         add(A_LOCAL, I_CONSOLE, COL_WARN, "Usar la de esta consola");
     }
-    r = add(A_TOGGLE, I_SYNC, COL_MAIN, "Sincronizar este juego");
+    r = add(A_TOGGLE, I_SYNC, COL_LEAF, "Sincronizar este juego");
     snprintf(r->sub, sizeof(r->sub), "%s", onlyOne() ? "Su partida se guarda en la nube" : "En todas tus consolas");
     r->sw = on ? SW_ON : SW_OFF;
     if (g_paired && (t->cloud.version || t->st.remote)) {
@@ -737,7 +739,7 @@ static void rowsGame(const Title *t)
         snprintf(r->sub, sizeof(r->sub), "Volver a un punto anterior");
     }
     if (on && t->st.backups) {
-        r = add(A_UNDO, I_UNDO, COL_MAIN, "Deshacer la última descarga");
+        r = add(A_UNDO, I_UNDO, COL_SUN, "Deshacer la última descarga");
         snprintf(r->sub, sizeof(r->sub), "Recupera la copia guardada en la SD");
     }
 }
@@ -771,10 +773,11 @@ static void rowsNews(void)
         }
         r->game = t;
         whenText(t->cloud.saved ? t->cloud.saved : t->cloud.created, when, sizeof(when));
-        if (ssIsConflict(t->st.status)) { snprintf(r->sub, sizeof(r->sub), "Dos partidas distintas: elige una"); r->pill = "Elegir"; }
+        if (ssIsConflict(t->st.status)) { snprintf(r->sub, sizeof(r->sub), "Dos partidas distintas: elige una"); r->pill = "Elegir"; r->todo = true; }
         else {
             snprintf(r->sub, sizeof(r->sub), "De %s, %s", t->cloud.device, when);
             r->pill = !t->installed ? "En la nube" : t->st.base >= t->cloud.version ? "Ya está" : "Por bajar";
+            r->todo = t->installed && t->st.base < t->cloud.version;
         }
     }
 }
@@ -804,12 +807,12 @@ static void rowsServer(void)
         snprintf(r->sub, sizeof(r->sub), "Lo creas tú, y solo se entra en ese");
     }
     if (GH_OAUTH[0]) {
-        r = add(A_GHALL, I_CLOUD, COL_MAIN, "GitHub automático");
+        r = add(A_GHALL, I_CLOUD, COL_LEAF, "GitHub automático");
         snprintf(r->sub, sizeof(r->sub), "Entras con el móvil y se hace solo");
     }
-    r = add(A_SCAN, I_QR, COL_MAIN, GH_ANY ? "Mi servidor, con el código QR" : "Escanear el código QR");
+    r = add(A_SCAN, I_QR, COL_GRAPE, GH_ANY ? "Mi servidor, con el código QR" : "Escanear el código QR");
     snprintf(r->sub, sizeof(r->sub), "El que sale en su web, con la cámara");
-    r = add(A_TYPE, I_PEN, COL_MAIN, GH_ANY ? "Mi servidor, escribiéndolo" : "Escribir la dirección");
+    r = add(A_TYPE, I_PEN, COL_GRAPE, GH_ANY ? "Mi servidor, escribiéndolo" : "Escribir la dirección");
     snprintf(r->sub, sizeof(r->sub), "Por ejemplo, saves.midominio.com");
     if (!g_paired || g_cfg.repo[0]) return;
     r = add(A_CODE, I_LINK, COL_MAIN, "Emparejar con un código nuevo");
@@ -851,7 +854,7 @@ static void rowsWho(void)
         snprintf(r->sub, sizeof(r->sub), "Una nueva, u otra de la cuenta");
         return;
     }
-    r = add(A_NEWONE, I_STAR, COL_MAIN, "Es una consola nueva");
+    r = add(A_NEWONE, I_STAR, COL_SUN, "Es una consola nueva");
     snprintf(r->sub, sizeof(r->sub), "Se añade a tu cuenta");
     for (int i = 0; i < (int)g_deviceCount; i++) {
         if (i == g_me) continue;
@@ -866,7 +869,7 @@ static void rowsWho(void)
 
 static void rowsSettings(void)
 {
-    Row *r = add(A_SERVER, I_SERVER, COL_MAIN, "Servidor");
+    Row *r = add(A_SERVER, I_SERVER, COL_GRAPE, "Servidor");
     if (g_paired) ssFormatAddress(&g_cfg, r->sub, sizeof(r->sub));
     else snprintf(r->sub, sizeof(r->sub), GH_ANY ? "GitHub o uno tuyo" : "Con un código QR o escribiéndolo");
     if (g_paired) {
@@ -874,16 +877,19 @@ static void rowsSettings(void)
         r->design = myDesign();
         snprintf(r->sub, sizeof(r->sub), "%s", g_me >= 0 ? g_devices[g_me].name : "Nombre y dibujo");
     }
-    r = add(A_AUTO, I_POWER, COL_MAIN, "Arranque automático");
+    r = add(A_AUTO, I_POWER, COL_LEAF, "Arranque automático");
     snprintf(r->sub, sizeof(r->sub), "Sincroniza sin abrir esta app");
     r->sw = g_autoOn ? SW_ON : SW_OFF;
     r = add(A_LIVE, I_CLOUD, COL_MAIN, "Subir mientras juegas");
     snprintf(r->sub, sizeof(r->sub), "Y al cerrar la tapa");
     r->sw = access(SD(SS_NOLIVE_FILE), F_OK) != 0 ? SW_ON : SW_OFF;
-    r = add(A_CLOCK, I_CLOCK, COL_MAIN, "Reloj");
+    r = add(A_CLOCK, I_CLOCK, COL_SUN, "Reloj");
     snprintf(r->sub, sizeof(r->sub), "%s", g_app.city >= 0 ? tzCities[g_app.city].name : "Desactivado: la hora la pones tú");
-    if (g_paired) add(A_TEST, I_CLOUD, COL_MAIN, "Probar la conexión");
-    r = add(A_MODULE, I_SYNC, COL_MAIN, "Módulo de sincronización");
+    r = add(A_MUSIC, I_NOTE, COL_ROSE, "Música");
+    snprintf(r->sub, sizeof(r->sub), "%s", !musicOn() ? "Sin música" : musicNoDsp() ? "Falta el archivo dspfirm.cdc" : "Suave, de fondo");
+    r->sw = musicOn() ? SW_ON : SW_OFF;
+    if (g_paired) add(A_TEST, I_LINK, COL_GRAPE, "Probar la conexión");
+    r = add(A_MODULE, I_SYNC, COL_LEAF, "Módulo de sincronización");
     snprintf(r->sub, sizeof(r->sub), g_running ? "Funcionando" : "Parado. Pulsa A para arrancarlo");
     r = add(A_UPDATE, I_DOWN, g_newVersion[0] ? COL_WARN : COL_MAIN, "Actualizar Resume");
     if (g_newVersion[0]) snprintf(r->sub, sizeof(r->sub), "Hay una versión nueva: %s", g_newVersion);
@@ -892,7 +898,7 @@ static void rowsSettings(void)
 
 static void rowsClock(void)
 {
-    Row *r = add(A_CLOCKSW, I_CLOCK, COL_MAIN, "Poner en hora al encender");
+    Row *r = add(A_CLOCKSW, I_CLOCK, COL_SUN, "Poner en hora al encender");
     snprintf(r->sub, sizeof(r->sub), "%s", g_app.city >= 0 ? "Apágalo si prefieres otra hora" : "Apagado: la hora la pones tú");
     r->sw = g_app.city >= 0 ? SW_ON : SW_OFF;
     if (g_app.city >= 0) add(A_CLOCKNOW, I_SYNC, COL_MAIN, "Poner en hora ahora");
@@ -949,6 +955,14 @@ static void setCity(int city)
     bool ok = clockSet(city, msg, sizeof(msg));
     say(ok ? COL_OK : COL_BAD, "%s", msg);
     g_app.city = clockCity();
+}
+
+static void toggleMusic(void)
+{
+    bool on = !musicOn();
+    if (!musicSet(on)) say(COL_BAD, "No se pudo guardar en la SD.");
+    else if (on && musicNoDsp()) say(COL_WARN, "Falta el programa de sonido. Pulsa L + abajo + SELECT y, en Miscellaneous options, Dump DSP firmware. Luego abre Resume otra vez.");
+    else g_app.status[0] = '\0';
 }
 
 static void toggleLive(void)
@@ -1023,6 +1037,7 @@ static void act(const Row *r)
     case A_TEST: startJob(JOB_TEST, "Probando la conexión...", 0); break;
     case A_AUTO: setAuto(); break;
     case A_LIVE: toggleLive(); break;
+    case A_MUSIC: toggleMusic(); break;
     case A_CLOCK: go(S_CLOCK); break;
     case A_UPDATE: if (g_newVersion[0]) offerUpdate(); else lookForUpdate(true); break;
     case A_CLOCKSW: setCity(g_app.city >= 0 ? -1 : 0); break;
@@ -1211,6 +1226,7 @@ int main(int argc, char **argv)
     g_app.city = clockCity();
     if (updated) askUser("Falta reiniciar", "Reiniciar", restart, "Se ha actualizado la parte de Resume que funciona sola, por detrás.\n\n"
                          "Hasta que reinicies la consola sigue en marcha la anterior.");
+    musicStart();
     if (!listOk) say(COL_BAD, "No se pudo leer la lista de juegos: revisa la SD.");
     hidSetRepeatParameters(20, 5);
     if (!g_paired || access(SD(SS_SEEN_FILE), F_OK) != 0) { // not started or halfway
@@ -1254,6 +1270,7 @@ int main(int argc, char **argv)
         draw();
     }
 
+    musicStop();
     scanStop();
     jobCancel();
     jobWait();

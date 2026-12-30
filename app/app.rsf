@@ -115,6 +115,7 @@ AccessControlInfo:
     - am:u
     - cam:u
     - cfg:u
+    - dsp::DSP
     - fs:USER
     - gsp::Gpu
     - hid:USER

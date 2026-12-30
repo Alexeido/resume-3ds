@@ -3,6 +3,8 @@
 #include <string.h>
 #include "designs.h"
 
+#include <math.h>
+
 #define Z 0.5f // everything at the same depth: the last thing drawn is on top
 
 static C3D_RenderTarget *s_top, *s_bot;
@@ -43,17 +45,50 @@ void uiBegin(void)
     C2D_TargetClear(s_bot, COL_BG);
     C2D_SceneBegin(s_top);
 }
-void uiBottom(void) { C2D_SceneBegin(s_bot); }
+void uiBottom(void)
+{
+    C2D_SceneBegin(s_bot);
+    uiGrad(0, 0, 320, 240, RGB(0xF3F8FC), RGB(0xD9E9F5));
+}
 void uiEnd(void) { C3D_FrameEnd(0); }
 
 void uiRect(float x, float y, float w, float h, u32 color) { C2D_DrawRectSolid(x, y, Z, w, h, color); }
+
+void uiGrad(float x, float y, float w, float h, u32 a, u32 b) { C2D_DrawRectangle(x, y, Z, w, h, a, a, b, b); }
+
+u32 uiMix(u32 a, u32 b, float t)
+{
+    u32 out = 0;
+    for (int i = 0; i < 32; i += 8) out |= (u32)((a >> i & 0xFF) * (1 - t) + (b >> i & 0xFF) * t + 0.5f) << i;
+    return out;
+}
+
+static float seconds(void) { return (float)(svcGetSystemTick() / (SYSCLOCK_ARM11 / 1000) % 3600000) / 1000; }
+float uiWave(float s) { return 0.5f - 0.5f * cosf(6.2832f * fmodf(seconds(), s) / s); }
+
+void uiSky(void)
+{
+    static const struct { float y, size, speed, from; } puffs[] = {{128, 130, 5, 40}, {146, 96, 8, 290}, {172, 150, 3.5f, 200}};
+    uiGrad(0, 34, 400, 206, RGB(0xBBE1F9), RGB(0xEEF7FD));
+    for (u32 i = 0; i < sizeof(puffs) / sizeof(*puffs); i++) {
+        float w = puffs[i].size;
+        uiIcon(I_PUFF, fmodf(puffs[i].from + seconds() * puffs[i].speed, 400 + w) - w, puffs[i].y, w, C2D_Color32(255, 255, 255, 120));
+    }
+}
+
+void uiBuddy(float x, float y, bool worried)
+{
+    bool blink = !worried && fmodf(seconds(), 4.2f) < 0.14f;
+    y += 3 * uiWave(3) - 1.5f;
+    C2D_DrawImageAt(C2D_SpriteSheetGetImage(s_art, blink ? I_BUDDY2 : worried ? I_BUDDY3 : I_BUDDY), x, y, Z, NULL, 1, 1);
+}
 
 void uiIcon(Icon i, float x, float y, float size, u32 color)
 {
     C2D_Image img = C2D_SpriteSheetGetImage(s_art, i);
     C2D_ImageTint t;
     C2D_PlainImageTint(&t, color, 1.0f);
-    C2D_DrawImageAt(img, x, y, Z, &t, size / img.subtex->width, size / img.subtex->height);
+    C2D_DrawImageAt(img, x, y, Z, &t, size / img.subtex->width, size / img.subtex->width);
 }
 
 void uiLogo(float x, float y) { C2D_DrawImageAt(C2D_SpriteSheetGetImage(s_art, I_LOGO), x, y, Z, NULL, 1, 1); }
@@ -91,6 +126,19 @@ void uiRound(float x, float y, float w, float h, float r, u32 color)
     uiIcon(I_DOT, x + w - d, y + h - d, d, color);
     uiRect(x + r, y, w - d, h, color);
     uiRect(x, y + r, w, h - d, color);
+}
+
+void uiCard(float x, float y, float w, float h, float r)
+{
+    uiRound(x, y + 2, w, h, r, COL_SHADE);
+    uiRound(x, y, w, h, r, COL_CARD);
+}
+
+void uiButton(float x, float y, float w, float h, u32 color, const char *text)
+{
+    uiRound(x, y + 2, w, h, 9, uiMix(color, COL_INK, 0.35f));
+    uiRound(x, y, w, h, 9, color);
+    uiText(x + w / 2, y + h / 2 - 8, 0.52f, COL_WHITE, CENTER, w - 14, text);
 }
 
 void uiSpinner(float cx, float cy, float size, u32 color)
@@ -133,6 +181,12 @@ float uiText(float x, float y, float size, u32 color, Align a, float max, const 
     if (a == RIGHT) x -= w;
     C2D_DrawText(&t, C2D_WithColor, (int)x, y, Z, size, size, color);
     return w;
+}
+
+int uiLines(float size, float w, const char *s)
+{
+    C2D_Text t;
+    return (int)(width(s, size, &t) * 1.06f / w) + 1; // words don't always reach the edge
 }
 
 void uiWrap(float x, float y, float size, u32 color, float w, const char *s)

@@ -103,6 +103,14 @@ Until then, the old ones keep running.
 
 The app can't update your own server: when the release notes ask for it, do that first.
 
+## Music
+
+Two quiet songs take turns while the app is open. *Ajustes → Música* (Settings → Music) turns them off.
+
+If there is no sound, `/3ds/dspfirm.cdc` is missing: the console's own sound program, which can't be
+handed out with the app. Press L + down + SELECT and choose *Miscellaneous options → Dump DSP
+firmware*, then open Resume again. It only has to be done once, and most homebrew needs it too.
+
 ## Clock
 
 The clock is off until you turn it on, and you can turn it off again whenever you like. With it off,
