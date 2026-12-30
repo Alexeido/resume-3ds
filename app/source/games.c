@@ -392,6 +392,7 @@ bool gamesMerge(const char *text, size_t len)
             if (!ssWord(&q, nl, d->id, sizeof(d->id)) || !ssDeviceName(&q, nl, d->name) || !ssWord(&q, nl, w, sizeof(w)) ||
                 !ssNumber(&q, nl, &d->seen)) break;
             d->design = uiDesign(w);
+            if (!ssWord(&q, nl, d->hw, sizeof(d->hw))) d->hw[0] = '\0'; // older server
             if (strcmp(d->id, g_cfg.device) == 0) g_me = (int)g_deviceCount;
             g_deviceCount++;
         } else if (*p == 'g' && !mergeGame(q, nl)) break;
@@ -423,6 +424,16 @@ void gamesLoadCloudFile(void)
     if (b && fread(b, 1, n, f) == (size_t)n) gamesMerge(b, n);
     free(b);
     fclose(f);
+}
+
+u32 gamesOf(int device)
+{
+    u32 n = 0;
+    for (u32 i = 0; i < g_count; i++) {
+        const Cloud *c = &g_titles[i].cloud;
+        n += c->version && ((c->where & BIT(device)) || strcmp(c->dev, g_devices[device].id) == 0);
+    }
+    return n;
 }
 
 u8 gamesNewest(const Title *t)

@@ -328,6 +328,37 @@ def automatic():
     gh.shutdown()
 
 
+def comeback():
+    """The SD card died: the same console comes back empty, says who it was and gets everything back."""
+    gh, repo, old, other = world(); new, last = Console(gh, "Nueva"), Console(gh, "Otra")
+    ident = lambda c: (c.sd / "server.txt").read_text().split()[3]
+    lines = lambda k: [l.split() for l in repo.files["index.txt"].decode().split("\n") if l.startswith(k + " ")]
+    old.join(); other.join(); n = len(repo.log); hw = "00112233aabbccdd"
+    old.api("POST", "/v1/me", f"{hx('Majora')} new3dsxl-majora"); old.api("POST", "/v1/hw", hw); old.api("POST", "/v1/hw", hw); eq(len(repo.log), n + 2)
+    for bad in ("xx", hw + "0", hw.upper()): old.api("POST", "/v1/hw", bad, want=400)
+    old.api("POST", "/v1/library", f"{A} 1 {hx('Zelda')}\n{B} 1 {hx('Mario')}\n")
+    old.select(A, B); old.write(A, b"zelda"); old.write(B, b"mario"); old.ok(); eq([l[6:] for l in lines("d")], [[hw], []])
+    new.join(); d = [l.split() for l in new.api("GET", "/v1/overview").decode().split("\n") if l.startswith("d ")]
+    eq([(i[1], i[5]) for i in d], [(ident(old), hw), (ident(other), "-"), (ident(new), "-")])
+    new.api("POST", "/v1/adopt", ident(new), want=400); new.api("POST", "/v1/adopt", hw, want=409)
+    # Another console saves in between, and then the answer is lost: done once, and only once.
+    n, steps = len(repo.log), [1, 1]
+    def before(path):
+        if path != "POST /graphql": return
+        if steps[0]: steps[0] = 0; gh.before = None; other.select(C); other.write(C, b"otra"); other.ok(); gh.before = before
+        elif steps[1]: steps[1] = 0; return "swallow"
+    gh.lock = __import__("contextlib").nullcontext()
+    gh.before = before; new.api("POST", "/v1/adopt", ident(old)); gh.before = None
+    eq((steps, [m for m in repo.log[n:] if "recuperada" in m]), ([0, 0], ["Consola recuperada: Majora"]))
+    eq({(l[2], l[3], l[4]) for l in lines("d")}, {(ident(new), "Majora", "new3dsxl-majora"), (ident(other), "Viaje", "-")})
+    other.api("POST", "/v1/adopt", ident(old), want=409)
+    new.ok(); eq((new.read(A), new.read(B), new.selected()), (b"zelda", b"mario", sorted([A, B, C])))
+    old.write(A, b"tarde"); eq(old.sync() % 100, AUTH); new.ok(); eq(new.read(A), b"zelda")
+    # The number it leaves free goes to the next console, without the games the old one had.
+    last.join(); g = [l.split() for l in last.api("GET", "/v1/overview").decode().split("\n") if l.startswith("g ")]
+    eq({l[11] for l in g if l[1] in (A, B)}, {"-"}); gh.shutdown()
+
+
 def many():
     """Four consoles registering at once, each uploading its own."""
     gh = GitHub(Repo(REPO)); cs = [Console(gh, f"C{i}") for i in range(4)]; tids = [A, B, C, "0004000000033600"]
@@ -343,7 +374,7 @@ def many():
 
 t0 = time.time()
 with ThreadPoolExecutor(8) as pool:
-    jobs = [pool.submit(f) for f in (basics, tokens, races, account, big, moving, automatic, many)]
+    jobs = [pool.submit(f) for f in (basics, tokens, races, account, big, moving, automatic, comeback, many)]
     for j in jobs:
         if j.exception(): traceback.print_exception(j.exception())
     done = [j.result() for j in jobs]

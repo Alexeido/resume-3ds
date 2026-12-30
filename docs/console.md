@@ -8,8 +8,9 @@ The app is only in Spanish for now, so its buttons are quoted as they appear, wi
    from the Homebrew Launcher. They are the same app: one is enough.
 4. With your own server, press "Emparejar una consola" (Pair a console) on its web page: it shows a
    QR code with the address and the code below it.
-5. The app guides you: GitHub or server (scan the QR code or type it in), console name, picture,
-   which games to sync and, if a game has a save both here and in the cloud, which one to keep.
+5. The app guides you: GitHub or server (scan the QR code or type it in), whether the console is new
+   or [one you already had](#getting-a-console-back), its name and picture, which games to sync and, if
+   a game has a save both here and in the cloud, which one to keep.
 6. Once you trust it, turn on *Ajustes → Arranque automático* (Settings → Autostart) and reboot.
 
 The list also shows games that are only on other consoles, with a cloud in the corner. You can
@@ -22,6 +23,33 @@ The address can be a domain (uses HTTPS) or an IP address on your network (uses 
 Without autostart, the module uploads saves for as long as it stays alive, but only **downloads**
 with the app open (Y button): without the modified `pm` there is no safe way to keep a game from
 opening in the middle of a write.
+
+## Getting a console back
+
+If the SD card dies or you format it, set Luma and Resume up again and sign in to the same account.
+The app recognises the console and asks "¿Eres tú?" (Is that you?) with its name and picture:
+
+![The app asking "¿Eres tú, Salón?"](recover.png)
+
+- **"Sí, soy yo"** (Yes, it's me): it gets its name, picture and chosen games back, and downloads the
+  latest save of each one, even if the game hasn't been opened yet. The saves of games that aren't
+  installed come down when you install them.
+- **"No, es otra"** (No, it's another one): it shows the other consoles in the account, in case this
+  one replaces one that broke, or you can add it as a new one.
+
+If a game already has a save on the new card, the app asks which one to keep and preselects the cloud
+one, even if the local one is newer: it is probably a game you had just started.
+
+An entry in the account belongs to one console only. If you pick one that is still in use somewhere
+else, that other console stops syncing until you set it up again. Nothing on it is deleted.
+
+**How it recognises it.** By the device ID, which belongs to the hardware and doesn't change with the
+SD card. The ID itself isn't sent: your account only gets a fingerprint worked out from it, different
+for every account. It is stored the first time a version with this feature reads the account, so
+consoles that haven't connected since then have to be picked from the list. It is only there to
+suggest which console this is: signing in still takes your account.
+
+With your own server, both the server and the app need this version.
 
 ## At boot
 
@@ -56,7 +84,8 @@ mind that:
 The dates on which each save was written are compared, and the newest one is recommended. If a date
 is unknown, the app says so and preselects the cloud one. The date depends on the clock being right
 when the game was saved. The save you don't choose isn't lost: it stays in the history or in the
-backup on the SD card.
+backup on the SD card. When [getting a console back](#getting-a-console-back), the cloud one is
+preselected instead.
 
 ## What it does with each save
 

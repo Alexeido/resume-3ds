@@ -206,7 +206,7 @@ static SsResult overview(const SsReq *q, int *status)
     for (const char *p = NULL; ok && (p = ghNext(&g_ghIndex, p));) {
         if (!ghDeviceParse(p, &d)) continue;
         ghToHex(d.name, name, sizeof(name));
-        snprintf(line, sizeof(line), "d %s %s %s %lu\n", d.id, name, d.design, (unsigned long)localTime(d.seen));
+        snprintf(line, sizeof(line), "d %s %s %s %lu %s\n", d.id, name, d.design, (unsigned long)localTime(d.seen), d.hw[0] ? d.hw : "-");
         ok = say2(q, line);
     }
     for (const char *p = NULL; ok && (p = ghNext(&s_lib, p));) {
@@ -330,6 +330,60 @@ static void planMe(void *ctx, GhPlan *p)
     say(p, "Nombre y dibujo de la consola", x->cfg);
 }
 
+// ---- /v1/hw: a fingerprint of the hardware, to recognise the console if it ever comes back empty ----
+
+static bool isId(const char *s) { return strlen(s) == 16 && strspn(s, "0123456789abcdef") == 16; }
+
+static void planHw(void *ctx, GhPlan *p)
+{
+    const Ctx *x = ctx;
+    GhDevice me;
+    if (!ghDevice(x->cfg->device, &me)) { p->result = SS_ERR_AUTH; return; }
+    if (!isId(x->q->text)) { p->status = 400; return; }
+    if (strcmp(me.hw, x->q->text) == 0) return;
+    strcpy(me.hw, x->q->text);
+    if (!ghPutDevice(&me) || !ghChangeIndex(p)) { p->status = 413; return; }
+    say(p, "Huella de la consola", x->cfg);
+}
+
+// ---- /v1/adopt: this console is one that was already in the account. It takes over its name and
+// picture, and the old entry is gone, so whoever was using it can't save any more. ----
+
+typedef struct { const SsConfig *cfg; const char *id; char name[80]; } AdoptCtx;
+
+static void planAdopt(void *ctx, GhPlan *p)
+{
+    static LibGame g;
+    AdoptCtx *x = ctx;
+    GhDevice me, old;
+    char name[80];
+    if (!ghDevice(x->cfg->device, &me)) { p->result = SS_ERR_AUTH; return; }
+    if (!isId(x->id) || strcmp(x->id, me.id) == 0) { p->status = 400; return; }
+    if (!ghDevice(x->id, &old)) {
+        if (!p->tries || strcmp(me.name, x->name) != 0) p->status = 409; // otherwise it had already arrived
+        return;
+    }
+    strcpy(x->name, old.name);
+    p->result = loadLibrary();
+    if (p->result != SS_OK) return;
+    // The old number will go to another console some day: it must not inherit its games.
+    bool ok = true, dirty = false;
+    s_new.len = 0;
+    for (const char *l = NULL; ok && (l = ghNext(&s_lib, l));) {
+        if (!libParse(l, &g)) continue;
+        dirty |= g.where >> old.slot & 1;
+        g.where &= ~(1u << old.slot);
+        ok = libAdd(&s_new, &g);
+    }
+    if (ok && dirty) useLibrary(p);
+    strcpy(me.name, old.name);
+    strcpy(me.design, old.design);
+    ghDropDevice(old.slot);
+    if (!ok || !ghPutDevice(&me) || !ghChangeIndex(p)) { p->status = 413; return; }
+    ghPlain(me.name, name, sizeof(name));
+    snprintf(p->message, sizeof(p->message), "Consola recuperada: %.80s", name);
+}
+
 static SsResult whoami(const SsConfig *cfg, const SsReq *q, int *status)
 {
     char user[48], hex[100], name[170], line[300];
@@ -354,6 +408,11 @@ SsResult ghAppRequest(const SsConfig *cfg, const SsReq *q, int *status)
     if (strcmp(path, "/v1/icons") == 0) return ghEdit(planIcons, &x, status);
     if (strcmp(path, "/v1/icons/get") == 0) return getIcons(q, status);
     if (strcmp(path, "/v1/me") == 0) return ghEdit(planMe, &x, status);
+    if (strcmp(path, "/v1/hw") == 0) return ghEdit(planHw, &x, status);
+    if (strcmp(path, "/v1/adopt") == 0) {
+        AdoptCtx a = {.cfg = cfg, .id = q->text};
+        return ghEdit(planAdopt, &a, status);
+    }
     if (strcmp(path, "/v1/whoami") == 0) return whoami(cfg, q, status);
     if (strncmp(path, "/v1/history/", 12) == 0 && strlen(path) == 28 && ssParseTid(path + 12, 16, &x.tid)) return history(q, x.tid, status);
     bool pin = strncmp(path, "/v1/pin/", 8) == 0, back = strncmp(path, "/v1/restore/", 12) == 0;

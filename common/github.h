@@ -81,7 +81,7 @@ typedef struct {
     uint32_t selected, version, file, size, created, saved; // file: the package that version uses
     char digest[65], dev[17], devName[80], design[32], name[250];
 } GhGame;
-typedef struct { uint32_t slot, seen; char id[17], name[80], design[32]; } GhDevice;
+typedef struct { uint32_t slot, seen; char id[17], name[80], design[32], hw[17]; } GhDevice; // hw: empty if unknown
 typedef struct { uint32_t version, file, size, created, saved, pinned; char dev[17], devName[80], design[32], digest[65]; } GhVersion;
 const char *ghNext(const GhText *t, const char *line); // next line; NULL to start and at the end
 bool ghGameParse(const char *line, GhGame *g);
@@ -91,6 +91,7 @@ bool ghFind(uint64_t tid, GhGame *g); // false: not there; left empty with its t
 bool ghPut(const GhGame *g);
 bool ghDevice(const char *id, GhDevice *d);
 bool ghPutDevice(const GhDevice *d);
+void ghDropDevice(uint32_t slot);
 bool ghPutVersion(const GhVersion *v); // new, at the front; or changes the existing one
 
 typedef struct { char path[48]; const void *data; uint32_t len; PlFile file; bool del; } GhChange;

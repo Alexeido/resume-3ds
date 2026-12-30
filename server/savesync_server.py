@@ -162,7 +162,8 @@ class Store:
         self.db.executescript(SCHEMA)
         for table, column, kind in (("versions", "pinned", "INTEGER NOT NULL DEFAULT 0"), ("versions", "dev_id", "TEXT NOT NULL DEFAULT ''"),
                                     ("versions", "design", "TEXT NOT NULL DEFAULT ''"), ("versions", "saved", "INTEGER NOT NULL DEFAULT 0"),
-                                    ("devices", "design", "TEXT NOT NULL DEFAULT ''")):
+                                    ("devices", "design", "TEXT NOT NULL DEFAULT ''"), ("devices", "hw", "TEXT NOT NULL DEFAULT ''"),
+                                    ("devices", "prev", "TEXT NOT NULL DEFAULT ''")):
             if column not in [c["name"] for c in self.db.execute(f"PRAGMA table_info({table})")]:
                 self.run(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
@@ -209,6 +210,23 @@ class Store:
     def set_device(self, dev_id, name, design):
         self.run("UPDATE devices SET name=?, design=? WHERE id=?", name, design, dev_id)
 
+    def adopt(self, dev, old_id):
+        """This console is one that was already in the account (wiped SD card, replacement...): it takes
+        over its name, picture and history, and the old entry can't sign in any more. False = no such console."""
+        with self.lock, self.db:
+            me = self.db.execute("SELECT * FROM devices WHERE id=?", (dev["id"],)).fetchone()
+            if me and me["prev"] == old_id:  # the console didn't get the first answer
+                return True
+            old = self.db.execute("SELECT * FROM devices WHERE id=? AND user_id=?", (old_id, dev["user_id"])).fetchone()
+            if not me or not old or old["id"] == me["id"]:
+                return False
+            self.db.execute("UPDATE devices SET name=?, design=?, created=?, prev=? WHERE id=?",
+                            (old["name"], old["design"], old["created"], old["id"], me["id"]))
+            self.db.execute("UPDATE versions SET dev_id=? WHERE user_id=? AND dev_id=?", (me["id"], dev["user_id"], old["id"]))
+            self.db.execute("DELETE FROM library WHERE device=?", (old["id"],))
+            self.db.execute("DELETE FROM devices WHERE id=?", (old["id"],))
+            return True
+
     def set_library(self, dev, text):
         """What a console has installed: "TITLEID 0|1 name_in_hex" per line."""
         rows = []
@@ -248,7 +266,7 @@ class Store:
         hx = lambda s: (s or "").encode().hex() or "-"
         devices = self.all("SELECT * FROM devices WHERE user_id=? ORDER BY created, rowid", user_id)
         out = [f"t {local(time.time())}\n"]
-        out += [f"d {d['id']} {hx(d['name'])} {d['design'] or '-'} {local(d['seen'])}\n" for d in devices]
+        out += [f"d {d['id']} {hx(d['name'])} {d['design'] or '-'} {local(d['seen'])} {d['hw'] or '-'}\n" for d in devices]
         where = {}
         for i, d in enumerate(devices):
             for r in self.all("SELECT tid FROM library WHERE device=?", d["id"]):
@@ -643,6 +661,15 @@ class Handler(BaseHTTPRequestHandler):
                     self.store.set_device(dev["id"], name, design)
             except ValueError:
                 raise Reject(400, "peticion") from None
+            return 200, b"ok\n"
+        if self.command == "POST" and url.path in ("/v1/hw", "/v1/adopt"):
+            word = data.decode("ascii", "replace")
+            if not re.fullmatch(r"[0-9a-f]{16}", word):
+                raise Reject(400, "peticion")
+            if url.path == "/v1/hw":  # a fingerprint of the hardware, to recognise it if it ever comes back empty
+                self.store.run("UPDATE devices SET hw=? WHERE id=?", word, dev["id"])
+            elif not self.store.adopt(dev, word):
+                raise Reject(409, "esa consola ya no esta")
             return 200, b"ok\n"
         if url.path == "/v1/whoami" and self.command == "GET":
             user = self.store.one("SELECT name FROM users WHERE id=?", dev["user_id"])

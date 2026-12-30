@@ -31,7 +31,7 @@ typedef struct {
 } Title;
 enum { KEEP_NONE, KEEP_LOCAL, KEEP_CLOUD };
 
-typedef struct { char id[17], name[24]; int design; u32 seen; } Device;
+typedef struct { char id[17], name[24], hw[17]; int design; u32 seen; } Device;
 typedef struct { u64 tid; int device; } News; // tid 0: new console
 
 extern Title *g_titles;
@@ -58,6 +58,7 @@ char *gamesLibrary(void);             // what is installed, for the server. Must
 bool gamesMerge(const char *text, size_t len); // response of /v1/overview
 void gamesLoadCloudFile(void);
 void newsUpdate(void);                // compares with what was seen last time and writes it down
+u32 gamesOf(int device);             // how many of its games have a save in the cloud
 u8 gamesNewest(const Title *t);       // KEEP_NONE if there is no way to know
 void configLoad(void);
 bool configSave(const SsConfig *c);

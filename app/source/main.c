@@ -14,6 +14,9 @@ const Row *g_rowsView;
 static Row s_rows[MAX_ROWS];
 
 static u64 s_syncStart;
+static bool s_askWho;    // the next look at the account decides whether this console is new
+static char s_who[17];   // the console it was
+static bool s_recovered; // the first pass after recovering: say what came back
 static u32 s_pick;                 // version chosen in the history
 static SsConfig s_newCfg;          // new address, not saved yet
 static Job s_queued;               // waiting for the one in the background to finish
@@ -59,6 +62,7 @@ static void go(Screen s)
     // On a conflict, the cursor starts on the recommended one.
     if (s == S_GAME && cur() && gamesChosen(cur()) && ssIsConflict(cur()->st.status) && gamesNewest(cur()) == KEEP_LOCAL) g_app.row = 1;
 }
+bool onlyOne(void) { return g_deviceCount < 2; }
 static int myDesign(void) { return g_me >= 0 ? g_devices[g_me].design : -1; }
 
 // ---- Server ----
@@ -109,6 +113,15 @@ static void defaultName(char *out, size_t cap)
     snprintf(out, cap, "%s%s%s", user, user[0] ? " " : "", models[g_app.model]);
 }
 
+// Before naming a console: does the account already know it?
+static void lookAccount(void)
+{
+    s_askWho = true;
+    refreshAccount("Mirando tu cuenta...");
+}
+
+static void pairNow(void);
+
 // ---- Which server: with the QR code from its web page or by typing ----
 
 static void askName(void)
@@ -124,14 +137,14 @@ static void saveAddress(void)
     configLoad();
     moduleReload();
     s_pair.addr[0] = '\0'; // still the same console: no need to pair
-    if (g_app.setup) askName(); else go(S_SETTINGS);
+    if (g_app.setup) lookAccount(); else go(S_SETTINGS);
     say(COL_OK, "Servidor guardado.");
 }
 
 static void needCode(void)
 {
     if (!s_pair.code[0] && !typeText("Código que da la web del servidor", "", s_pair.code, sizeof(s_pair.code))) return;
-    askName();
+    pairNow();
 }
 
 // With the address in s_pair.addr. If the console is already paired, first check whether it
@@ -175,7 +188,6 @@ static void joinRepo(void)
     s_pair.kind = JOB_GHJOIN;
     s_pair.cfg = g_cfg;
     if (!g_paired) s_pair.cfg.repo[0] = '\0';
-    snprintf(s_pair.name, sizeof(s_pair.name), "%s", g_app.name[0] || g_me < 0 ? g_app.name : g_devices[g_me].name);
     runJob(&s_pair, "Preparando el repositorio...");
 }
 
@@ -184,8 +196,7 @@ static void pickRepo(const GhRepo *r)
     if (!r->closed) { say(COL_WARN, "Ese repositorio es público y cualquiera vería tus partidas. Hazlo privado en GitHub o usa otro."); return; }
     s_pair.repo = *r;
     strcpy(s_pair.addr, "github");
-    if (g_paired && strcmp(g_cfg.repo, r->name) == 0 && !g_app.setup) joinRepo(); // it was only signing in again
-    else askName();
+    pairNow();
 }
 
 static void reposDone(const Job *j)
@@ -254,16 +265,16 @@ static void pollScan(void)
     useServer();
 }
 
-static void nameDone(void);
-
 // ---- Which console is this ----
 
 static void openDesigns(void)
 {
     static const u8 family[] = {0, 0, 1, 0, 1, 1}; // New or not
     int now = myDesign();
+    bool typed = g_app.screen == S_NAME; // just written there: the account still has the previous one
     go(S_DESIGN);
-    if (g_me >= 0) snprintf(g_app.name, sizeof(g_app.name), "%s", g_devices[g_me].name);
+    if (typed) {}
+    else if (g_me >= 0) snprintf(g_app.name, sizeof(g_app.name), "%s", g_devices[g_me].name);
     else if (!g_app.name[0]) defaultName(g_app.name, sizeof(g_app.name));
     // First this exact model, then the rest of its family and, if asked, all of them.
     g_app.designCount = 0;
@@ -283,14 +294,60 @@ static void saveDesign(void)
     runJob(&j, "Guardando...");
 }
 
-// Server and name are known: pair if needed and go on to the picture.
-static void nameDone(void)
+// With a provisional name: the real one comes later, once it is clear whether the console is new.
+static void pairNow(void)
 {
-    if (!s_pair.addr[0]) { openDesigns(); return; }
+    if (g_me >= 0) snprintf(s_pair.name, sizeof(s_pair.name), "%s", g_devices[g_me].name);
+    else defaultName(s_pair.name, sizeof(s_pair.name));
     if (s_pair.repo.name[0]) { joinRepo(); return; }
     s_pair.kind = JOB_PAIR;
-    snprintf(s_pair.name, sizeof(s_pair.name), "%s", g_app.name);
     runJob(&s_pair, "Emparejando...");
+}
+
+// ---- Is this console new, or one the account already had? ----
+
+// The same hardware, if the account has seen it before.
+static int sameConsole(void)
+{
+    int best = -1;
+    for (int i = 0; g_hw[0] && i < (int)g_deviceCount; i++) {
+        const Device *d = &g_devices[i], *b = &g_devices[best < 0 ? 0 : best];
+        if (i == g_me || strcmp(d->hw, g_hw) != 0) continue;
+        if (best < 0 || (d->design >= 0) > (b->design >= 0) || ((d->design >= 0) == (b->design >= 0) && d->seen > b->seen)) best = i;
+    }
+    return best;
+}
+
+static void whoIsIt(void)
+{
+    if ((g_me >= 0 && myDesign() >= 0) || g_deviceCount < (g_me >= 0 ? 2u : 1u)) { askName(); return; }
+    g_app.match = sameConsole();
+    go(S_WHO);
+}
+
+static void adopt(void)
+{
+    Job j = {.kind = JOB_ADOPT, .cfg = g_cfg};
+    snprintf(j.name, sizeof(j.name), "%s", s_who);
+    runJob(&j, "Recuperando la consola...");
+}
+
+static void pickWho(int device)
+{
+    const Device *d = &g_devices[device];
+    snprintf(s_who, sizeof(s_who), "%s", d->id);
+    if (device == g_app.match) { adopt(); return; }
+    askUser("Es una que ya tenía", "Sí, es esta", adopt,
+            "Esta consola pasa a ser \"%s\", con sus partidas. Si \"%s\" es otra que sigues usando, dejará de sincronizar.", d->name, d->name);
+}
+
+static void adopted(const Job *j)
+{
+    if (j->status == 404) { say(COL_BAD, "Tu servidor es de una versión anterior y no sabe hacer esto. Actualízalo y prueba otra vez."); return; }
+    if (j->status != 200) { say(COL_WARN, "Esa consola ya no está en tu cuenta."); lookAccount(); return; }
+    g_app.recovering = true;
+    writeAtomic(SD(SS_BACK_FILE), "1", 1);
+    refreshAccount("Buscando tus partidas...");
 }
 
 // ---- Syncing ----
@@ -329,12 +386,13 @@ static void pollSync(void)
     aptSetHomeAllowed(true);
     gamesLoadSelection();
     gamesLoadStates();
-    u32 conflicts = 0, chosen = 0, none = 0, open = 0;
+    u32 conflicts = 0, chosen = 0, none = 0, open = 0, back = 0, away = 0;
     for (u32 i = 0; i < g_count; i++) {
         const Title *t = &g_titles[i];
         if (!gamesChosen(t)) continue;
         chosen++;
-        if (!t->installed) continue;
+        if (!t->installed) { away += t->cloud.version != 0; continue; }
+        back += t->st.status == ST_OK && t->st.base;
         conflicts += ssIsConflict(t->st.status);
         open += t->st.status == ST_NOSAVE;
         none += t->st.status == ST_NONE;
@@ -344,8 +402,11 @@ static void pollSync(void)
     else if (conflicts) say(COL_WARN, "Hay %lu juego(s) con dos partidas distintas. Ábrelos con A y elige una.", conflicts);
     else if (!chosen) say(COL_WARN, "No hay ningún juego marcado. Márcalos con X.");
     else if (open) say(COL_WARN, "En %lu juego(s) no se ha podido crear la partida. Ábrelos una vez y vuelve a sincronizar.", open);
+    else if (s_recovered && away) say(COL_OK, "Partidas recuperadas: %lu. Otras %lu son de juegos sin instalar: se bajarán cuando los instales.", back, away);
+    else if (s_recovered) say(COL_OK, "Partidas recuperadas: %lu. Sigue por donde ibas.", back);
     else if (none) say(COL_OK, "Hecho. %lu juego(s) aún no tienen partida: se subirá cuando la haya.", none);
-    else say(COL_OK, "Todo sincronizado.");
+    else say(COL_OK, onlyOne() ? "Todo guardado en la nube." : "Todo sincronizado.");
+    if (r.ok && r.result == SS_OK) s_recovered = false;
     if (g_app.screen == S_HISTORY) startJob(JOB_HISTORY, "Leyendo el historial...", 0);
     else refreshAccount(NULL);
     if (s_offerAuto && !g_autoOn)
@@ -413,6 +474,9 @@ static void finishSetup(void)
     }
     for (u32 i = 0; i < g_count; i++) g_titles[i].pick = false;
     g_app.setup = false;
+    s_recovered = g_app.recovering;
+    g_app.recovering = false;
+    remove(SD(SS_BACK_FILE));
     newsUpdate(); // creates seen.txt: setup is done
     go(S_HOME);
     if (!ok) { say(COL_BAD, "No se pudo escribir en la SD."); return; }
@@ -431,7 +495,9 @@ static void endPick(void)
         Title *t = &g_titles[i];
         if (!needsChoice(t)) continue;
         choices++;
-        t->keep = gamesNewest(t) == KEEP_LOCAL ? KEEP_LOCAL : KEEP_CLOUD;
+        // Recovering: a game opened on the new card has a newer save with nothing in it. Unless this
+        // console knows which version it started from, the cloud one is the one to go back to.
+        t->keep = gamesNewest(t) == KEEP_LOCAL && !(g_app.recovering && !t->st.base) ? KEEP_LOCAL : KEEP_CLOUD;
     }
     if (choices) go(S_MERGE); else finishSetup();
 }
@@ -448,14 +514,22 @@ static void accountDone(const Job *j)
         return;
     }
     if (j->result != SS_OK) {
-        if (g_app.setup) { say(COL_BAD, "No se pudo leer tu cuenta: %s.", whyNot(j)); beginPick(); }
+        if (g_app.setup && s_askWho) { go(S_SERVER); say(COL_BAD, "No se pudo leer tu cuenta: %s. Prueba otra vez con \"Seguir como está\".", whyNot(j)); }
+        else if (g_app.setup) { say(COL_BAD, "No se pudo leer tu cuenta: %s.", whyNot(j)); beginPick(); }
+        s_askWho = false;
         return;
     }
     if (!gamesMerge(g_overview, g_overviewLen)) say(COL_BAD, "La nube ha contestado algo que no se entiende.");
     gamesLoadStates();
     for (u32 i = 0; i < g_count; i++) if (g_titles[i].id == keep) g_app.cursor = i;
     if (g_app.cursor >= g_count) g_app.cursor = 0;
-    if (g_app.setup) { s_firstLook = false; beginPick(); return; }
+    if (g_app.setup) {
+        s_firstLook = false;
+        if (s_askWho) { s_askWho = false; whoIsIt(); }
+        else if (myDesign() < 0 && g_me >= 0) openDesigns(); // recovered, but it never had a picture
+        else beginPick();
+        return;
+    }
     if (!s_firstLook) return;
     s_firstLook = false;
     newsUpdate();
@@ -491,7 +565,11 @@ static void jobDone(const Job *j)
         s_pair.addr[0] = '\0';
         g_me = -1;
         g_app.setup = true;
-        openDesigns();
+        g_app.recovering = false;
+        remove(SD(SS_BACK_FILE));
+        g_app.name[0] = '\0';
+        go(S_SERVER);
+        lookAccount();
         return;
     }
     if (j->result != SS_OK) {
@@ -510,6 +588,7 @@ static void jobDone(const Job *j)
         if (!g_app.setup) go(S_SETTINGS);
         refreshAccount(g_app.setup ? "Buscando tus juegos..." : "Guardando...");
         break;
+    case JOB_ADOPT: adopted(j); break;
     case JOB_CLOCK: {
         char msg[200] = "";
         if (clockNow(msg, sizeof(msg))) { s_clockWait = 60 * 40; g_app.busy = "Poniendo en hora..."; }
@@ -565,7 +644,7 @@ static void rowsGame(const Title *t)
         add(A_LOCAL, I_CONSOLE, COL_WARN, "Usar la de esta consola");
     }
     r = add(A_TOGGLE, I_SYNC, COL_MAIN, "Sincronizar este juego");
-    snprintf(r->sub, sizeof(r->sub), "En todas tus consolas");
+    snprintf(r->sub, sizeof(r->sub), "%s", onlyOne() ? "Su partida se guarda en la nube" : "En todas tus consolas");
     r->sw = on ? SW_ON : SW_OFF;
     if (g_paired && (t->cloud.version || t->st.remote)) {
         r = add(A_HISTORY, I_CLOCK, COL_MAIN, "Historial de partidas");
@@ -673,6 +752,32 @@ static void rowsName(void)
     add(A_NAMETYPE, I_PEN, COL_MAIN, "Escribir otro");
 }
 
+static void rowsWho(void)
+{
+    char when[48];
+    Row *r;
+    if (g_app.match >= 0 && g_app.match < (int)g_deviceCount) {
+        r = add(A_WHO, I_CHECK, COL_OK, "Sí, soy yo");
+        r->design = g_devices[g_app.match].design;
+        r->value = g_app.match;
+        snprintf(r->sub, sizeof(r->sub), "Recuperar mis partidas");
+        r = add(A_NOTME, I_CONSOLE, COL_MAIN, "No, es otra");
+        snprintf(r->sub, sizeof(r->sub), "Una nueva, u otra de la cuenta");
+        return;
+    }
+    r = add(A_NEWONE, I_STAR, COL_MAIN, "Es una consola nueva");
+    snprintf(r->sub, sizeof(r->sub), "Se añade a tu cuenta");
+    for (int i = 0; i < (int)g_deviceCount; i++) {
+        if (i == g_me) continue;
+        u32 n = gamesOf(i);
+        r = add(A_WHO, I_CONSOLE, COL_MAIN, g_devices[i].name);
+        r->design = g_devices[i].design;
+        r->value = i;
+        whenText(g_devices[i].seen, when, sizeof(when));
+        snprintf(r->sub, sizeof(r->sub), n == 1 ? "%lu partida. Vista %s" : "%lu partidas. Vista %s", n, when);
+    }
+}
+
 static void rowsSettings(void)
 {
     Row *r = add(A_SERVER, I_SERVER, COL_MAIN, "Servidor");
@@ -720,6 +825,7 @@ static void buildRows(void)
     case S_SERVER: rowsServer(); break;
     case S_NAME: rowsName(); break;
     case S_GHREPO: rowsRepo(); break;
+    case S_WHO: rowsWho(); break;
     default: break;
     }
     u32 n = g_app.rowCount, vis = visibleRows();
@@ -778,7 +884,7 @@ static void act(const Row *r)
         break;
     case A_LOCAL:
         askUser("Usar la de esta consola", "Usar esta", useLocal,
-                "La de esta consola pasará a ser la principal y reemplazará a la de las demás. La otra queda en el historial.");
+                "La de esta consola pasará a ser la principal y reemplazará a la de la nube. La otra queda en el historial.");
         break;
     case A_UNDO:
         askUser("Deshacer", "Deshacer", useUndo, "Vuelve la partida que había en esta consola antes de la última descarga.");
@@ -788,10 +894,18 @@ static void act(const Row *r)
         s_pick = g_history[g_app.row].version;
         whenText(g_history[g_app.row].time, when, sizeof(when));
         askUser("Volver a esta partida", "Volver", restorePicked,
+                onlyOne() ? "Esta consola volverá a la partida de %s, %s. La de ahora queda en el historial." :
                 "Todas tus consolas pasarán a la partida de %s, %s. La de ahora queda en el historial.", g_history[g_app.row].device, when);
         break;
     case A_SERVER: go(S_SERVER); break;
-    case A_KEEPSRV: s_pair.addr[0] = '\0'; askName(); break;
+    case A_KEEPSRV: s_pair.addr[0] = '\0'; lookAccount(); break;
+    case A_WHO: pickWho(r->value); break;
+    case A_NOTME:
+        g_app.match = -1;
+        g_app.row = 0;
+        if (g_deviceCount < 3) askName(); // there is no other one it could be
+        break;
+    case A_NEWONE: askName(); break;
     case A_GITHUB: openGithub(false); break;
     case A_GHALL: openGithub(true); break;
     case A_GHPICK: pickRepo(&g_ghRepos[r->value]); break;
@@ -801,7 +915,7 @@ static void act(const Row *r)
     case A_SCAN: openScan(); break;
     case A_TYPE: typeServer(false); break;
     case A_CODE: typeServer(true); break;
-    case A_NAMEOK: nameDone(); break;
+    case A_NAMEOK: openDesigns(); break;
     case A_NAMETYPE: typeText("Nombre de esta consola", g_app.name, g_app.name, sizeof(g_app.name)); break;
     case A_CONSOLE: openDesigns(); break;
     case A_TEST: startJob(JOB_TEST, "Probando la conexión...", 0); break;
@@ -929,7 +1043,7 @@ static void inputDesign(u32 down, u32 rep, touchPosition tp)
 
 static void inputRows(u32 down, u32 rep, touchPosition tp)
 {
-    static const Screen back[] = {S_HOME, S_HOME, S_GAME, S_HOME, S_HOME, S_SETTINGS, S_SETTINGS, S_SETTINGS, S_PICK, S_SETTINGS, S_SERVER, S_SERVER, S_SERVER, S_SERVER};
+    static const Screen back[] = {S_HOME, S_HOME, S_GAME, S_HOME, S_HOME, S_SETTINGS, S_SETTINGS, S_SETTINGS, S_PICK, S_SETTINGS, S_SERVER, S_SERVER, S_SERVER, S_SERVER, S_SERVER};
     Screen s = g_app.screen;
     u32 n = g_app.rowCount, vis = visibleRows();
     if ((s == S_SETTINGS || s == S_NEWS) && inputNav(down, tp)) return;
@@ -985,6 +1099,7 @@ int main(void)
     hidSetRepeatParameters(20, 5);
     if (!g_paired || access(SD(SS_SEEN_FILE), F_OK) != 0) { // not started or halfway
         g_app.setup = true;
+        g_app.recovering = access(SD(SS_BACK_FILE), F_OK) == 0;
         g_app.screen = S_SERVER; // without go(): anything to be said stays
     }
     else refreshAccount(NULL);

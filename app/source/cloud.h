@@ -8,7 +8,7 @@
 
 typedef struct { u32 version, time, size, pinned, saved; char device[24]; int design; } SaveVersion;
 
-typedef enum { JOB_NONE, JOB_PAIR, JOB_TEST, JOB_HISTORY, JOB_RESTORE, JOB_PIN, JOB_OVERVIEW, JOB_ME, JOB_CLOCK, JOB_GHLOGIN /* on: whole account */, JOB_GHREPOS, JOB_GHJOIN } JobKind;
+typedef enum { JOB_NONE, JOB_PAIR, JOB_TEST, JOB_HISTORY, JOB_RESTORE, JOB_PIN, JOB_OVERVIEW, JOB_ME, JOB_ADOPT /* name: id of the console it was */, JOB_CLOCK, JOB_GHLOGIN /* on: whole account */, JOB_GHREPOS, JOB_GHJOIN } JobKind;
 typedef struct {
     JobKind kind;
     SsConfig cfg;                      // filled in by PAIR; used by the others
@@ -30,6 +30,7 @@ extern u32 g_historyCount;
 void netRelease(void);                 // when leaving the app
 extern char g_overview[192 * 1024]; // OVERVIEW: for gamesMerge
 extern u32 g_overviewLen;
+extern char g_hw[17];           // OVERVIEW: fingerprint of this console for this account; empty if unknown
 extern char g_ghCode[16];       // GHLOGIN: what has to be typed on github.com; empty until it arrives
 #define GH_REPOS 20
 extern GhRepo g_ghRepos[GH_REPOS]; // GHLOGIN and GHREPOS

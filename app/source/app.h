@@ -10,12 +10,12 @@
 #include "ui.h"
 
 // back[] in inputRows and hints[] in screens.c follow this order.
-typedef enum { S_HOME, S_GAME, S_HISTORY, S_SETTINGS, S_NEWS, S_DESIGN, S_CLOCK, S_PICK, S_MERGE, S_SERVER, S_NAME, S_SCAN, S_GHCODE, S_GHREPO } Screen;
+typedef enum { S_HOME, S_GAME, S_HISTORY, S_SETTINGS, S_NEWS, S_DESIGN, S_CLOCK, S_PICK, S_MERGE, S_SERVER, S_NAME, S_SCAN, S_GHCODE, S_GHREPO, S_WHO } Screen;
 
 typedef enum {
     A_NONE, A_RESET, A_TOGGLE, A_HISTORY, A_CLOUD, A_LOCAL, A_UNDO, A_VERSION, A_OPEN, A_KEEP,
     A_SERVER, A_CONSOLE, A_TEST, A_AUTO, A_MODULE, A_CLOCK, A_CLOCKSW, A_CLOCKNOW, A_CITY,
-    A_KEEPSRV, A_GITHUB, A_GHALL, A_GHPICK, A_GHNEW, A_GHGIVE, A_GHAGAIN, A_SCAN, A_TYPE, A_CODE, A_NAMEOK, A_NAMETYPE,
+    A_KEEPSRV, A_GITHUB, A_GHALL, A_GHPICK, A_GHNEW, A_GHGIVE, A_GHAGAIN, A_SCAN, A_TYPE, A_CODE, A_NAMEOK, A_NAMETYPE, A_WHO, A_NOTME, A_NEWONE,
 } Action;
 typedef enum { SW_NONE, SW_OFF, SW_ON } Switch;
 typedef struct { // one row: what is shown and what it does
@@ -53,6 +53,8 @@ typedef struct {
     char status[256];
     u32 statusColor;
     bool syncing, setup, newsSeen;
+    bool recovering;                 // setup of a console that was already in the account
+    int match;                       // S_WHO: index of the console this one seems to be, -1 if unknown
     u8 offline;      // 1: the account could not be read; 2: it no longer lets us in
     u32 syncSecs;                    // progress of the current pass
     const char *busy;                // must wait; the text
@@ -62,6 +64,7 @@ extern App g_app;
 extern const Row *g_rowsView;
 
 Title *cur(void);
+bool onlyOne(void);              // the account has no other console
 u32 visibleRows(void);
 void say(u32 color, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 

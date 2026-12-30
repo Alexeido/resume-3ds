@@ -395,8 +395,10 @@ bool ghDeviceParse(const char *p, GhDevice *d)
     char w[4];
     const char *end = lineEnd(p);
     memset(d, 0, sizeof(*d));
-    return ssWord(&p, end, w, sizeof(w)) && strcmp(w, "d") == 0 && ssNumber(&p, end, &d->slot) && d->slot < 32 && ssWord(&p, end, d->id, sizeof(d->id)) &&
-           ssWord(&p, end, d->name, sizeof(d->name)) && ssWord(&p, end, d->design, sizeof(d->design)) && ssNumber(&p, end, &d->seen);
+    if (!ssWord(&p, end, w, sizeof(w)) || strcmp(w, "d") != 0 || !ssNumber(&p, end, &d->slot) || d->slot >= 32 || !ssWord(&p, end, d->id, sizeof(d->id)) ||
+        !ssWord(&p, end, d->name, sizeof(d->name)) || !ssWord(&p, end, d->design, sizeof(d->design)) || !ssNumber(&p, end, &d->seen)) return false;
+    if (!ssWord(&p, end, d->hw, sizeof(d->hw))) d->hw[0] = '\0'; // written by an older version
+    return true;
 }
 
 bool ghDevice(const char *id, GhDevice *d)
@@ -408,10 +410,17 @@ bool ghDevice(const char *id, GhDevice *d)
 
 bool ghPutDevice(const GhDevice *d)
 {
-    char key[16], line[200];
+    char key[16], line[220];
     snprintf(key, sizeof(key), "d %lu ", (unsigned long)d->slot);
-    int n = snprintf(line, sizeof(line), "%s%s %s %s %lu\n", key, d->id, d->name, d->design, (unsigned long)d->seen);
+    int n = snprintf(line, sizeof(line), "%s%s %s %s %lu%s%s\n", key, d->id, d->name, d->design, (unsigned long)d->seen, d->hw[0] ? " " : "", d->hw);
     return n > 0 && n < (int)sizeof(line) && setLine(&g_ghIndex, key, line, false);
+}
+
+void ghDropDevice(uint32_t slot)
+{
+    char key[16];
+    snprintf(key, sizeof(key), "d %lu ", (unsigned long)slot);
+    setLine(&g_ghIndex, key, "", false);
 }
 
 bool ghVersionParse(const char *p, GhVersion *v)
@@ -661,6 +670,8 @@ static void planSync(void *ctx, GhPlan *p)
     uint32_t selected = 0;
     bool dirty = false;
     GhDevice me;
+    // Another console has taken this one's place (/v1/adopt): the same as being removed on a server.
+    if (!ghDevice(s_cfg->device, &me)) { p->result = SS_ERR_AUTH; return; }
     while (s < end) {
         const char *nl = memchr(s, '\n', (size_t)(end - s)), *w = s + 1;
         uint64_t tid;
@@ -680,7 +691,6 @@ static void planSync(void *ctx, GhPlan *p)
     if (!dirty) return;
     for (const char *l = NULL; (l = ghNext(&g_ghIndex, l));) if (ghGameParse(l, &g)) selected += g.selected;
     if (selected > SS_MAX_GAMES) { p->status = 400; return; }
-    ghDevice(s_cfg->device, &me);
     ghPlain(me.name, name, sizeof(name));
     snprintf(p->message, sizeof(p->message), "Juegos elegidos, desde %.100s", name);
     if (!ghChangeIndex(p)) p->status = 413;
@@ -753,13 +763,13 @@ static void planSave(void *ctx, GhPlan *p)
     const SaveCtx *s = ctx;
     GhDevice me;
     char t[17];
+    if (!ghDevice(s_cfg->device, &me)) { p->result = SS_ERR_AUTH; return; }
     ghFind(s->tid, &g);
     // It was cut off last time, but it had arrived.
     if (p->tries && g.version == s->parent + 1 && strcmp(g.digest, s->digest) == 0 && strcmp(g.dev, s_cfg->device) == 0) return;
     if (g.version != s->parent) { p->status = 409; return; }
     p->result = ghLoadHistory(s->tid, g.version);
     if (p->result != SS_OK) return;
-    ghDevice(s_cfg->device, &me);
     memset(&v, 0, sizeof(v));
     v.version = v.file = s->parent + 1;
     v.size = s->q->len;
@@ -767,10 +777,10 @@ static void planSave(void *ctx, GhPlan *p)
     v.saved = s->saved;
     strcpy(v.digest, s->digest);
     strcpy(v.dev, s_cfg->device);
-    strcpy(v.devName, me.name[0] ? me.name : "3DS");
-    strcpy(v.design, me.design[0] ? me.design : "-");
-    if (me.id[0]) { me.seen = g_ghDate; ghPutDevice(&me); }
-    if (!ghAddVersion(p, &g, &v)) { p->status = 413; return; }
+    strcpy(v.devName, me.name);
+    strcpy(v.design, me.design);
+    me.seen = g_ghDate;
+    if (!ghPutDevice(&me) || !ghAddVersion(p, &g, &v)) { p->status = 413; return; }
     ssFormatTid(s->tid, t);
     GhChange *c = ghChange(p, "saves/%s/%05lu.sspk", t, (unsigned long)v.file);
     c->file = s->q->file;

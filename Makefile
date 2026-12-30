@@ -1,7 +1,7 @@
 # Runs inside the container (see build.sh).
 .DEFAULT_GOAL := all
 # Shown in the app's settings and stored in the .cia. Release tags are v$(VERSION).
-VERSION := 0.1.0
+VERSION := 0.2.0
 DKA   := /opt/devkitpro/devkitARM/bin/arm-none-eabi-
 CTRU  := /opt/devkitpro/libctru
 TOOLS := /opt/devkitpro/tools/bin
@@ -90,7 +90,7 @@ $(B)/app.elf: $(B)/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/be
 	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $@
 
 $(B)/app.smdh: app/art/icon.png | $(B)/romfs
-	$(TOOLS)/smdhtool --create "Resume" "Tus partidas, en todas tus consolas" "Resume" $< $@
+	$(TOOLS)/smdhtool --create "Resume" "Tus partidas, a salvo y en todas tus consolas" "Resume" $< $@
 
 $(B)/app.bnr: app/art/banner.cgfx app/art/banner.wav | $(B)/romfs
 	$(TOOLS)/bannertool makebanner -ci app/art/banner.cgfx -a app/art/banner.wav -o $@

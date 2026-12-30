@@ -1,10 +1,13 @@
 <p align="center"><img src="docs/logo.png" alt="Resume" width="420"></p>
 
-<p align="center"><b>Pick up your game where you left off, on any of your 3DS consoles.</b></p>
+<p align="center"><b>Your 3DS saves, safe in the cloud and on all your consoles.</b></p>
 
-Resume syncs save data between several Nintendo 3DS consoles running
-[Luma3DS](https://github.com/LumaTeam/Luma3DS). Close the game on one console and its save is
-uploaded; turn on another one and it is already there.
+Resume keeps the save data of your Nintendo 3DS in the cloud, on consoles running
+[Luma3DS](https://github.com/LumaTeam/Luma3DS). Close a game and its save is uploaded.
+
+- **With one console**, it is your backup: if the SD card dies, put in a new one, open Resume and get
+  your saves back.
+- **With several**, it also keeps them in sync: turn on another one and the save is already there.
 
 ![The app: signing in to GitHub, choosing a console and games; news, history and clock](docs/app.png)
 
@@ -21,6 +24,8 @@ uploaded; turn on another one and it is already there.
   each save when you close the game. A purple light tells you that something was synced.
 - **Without losing saves.** If there are two different ones, it asks which to keep. It makes a backup
   on the SD card before every download.
+- **It knows your console.** Come back with an empty SD card and it asks "¿Eres tú?" (Is that you?).
+  Say yes and it gets back its name, its games and all their saves.
 - **History.** 30 versions per game, plus up to 50 pinned ones that never expire.
 - **Your saves stay yours.** They go to a private repository in your GitHub account or to a server
   you run yourself.

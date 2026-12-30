@@ -192,6 +192,51 @@ static void syncIcons(SsSession *s, const char *library)
     free(buf);
 }
 
+// ---- Which console this is ----
+//
+// The device ID comes with the hardware, so it survives a new SD card or a format. It never leaves
+// the console as it is: the account gets a slow hash of it, different for every account.
+char g_hw[17];
+
+static void findHw(const char *acct)
+{
+    static char done[17];
+    u32 id = 0;
+    char text[32];
+    u8 h[32], next[32];
+    if (strcmp(done, acct) == 0) return;
+    g_hw[0] = '\0';
+#ifdef SS_EMU
+    FILE *f = fopen("sdmc:/hw.txt", "r");
+    if (f) { if (fscanf(f, "%lu", &id) != 1) id = 0; fclose(f); }
+#else
+    if (R_SUCCEEDED(psInit())) {
+        if (R_FAILED(PS_GetDeviceId(&id))) id = 0;
+        psExit();
+    }
+#endif
+    if (!id) return;
+    snprintf(text, sizeof(text), "Resume console %08lX", id);
+    hmacSha256((const u8 *)acct, strlen(acct), text, strlen(text), h);
+    for (int i = 0; i < 4000; i++) {
+        hmacSha256((const u8 *)acct, strlen(acct), h, sizeof(h), next);
+        memcpy(h, next, sizeof(h));
+    }
+    toHex(h, 8, g_hw);
+    snprintf(done, sizeof(done), "%s", acct);
+}
+
+static void sendHw(SsSession *s, const SsConfig *cfg)
+{
+    char key[24];
+    int status;
+    findHw(cfg->acct);
+    snprintf(key, sizeof(key), "d %s ", cfg->device);
+    const char *p = strstr(g_overview, key), *nl = p ? strchr(p, '\n') : NULL, *q = p && g_hw[0] ? strstr(p, g_hw) : NULL;
+    if (!nl || !g_hw[0] || (q && q < nl)) return;
+    talk(s, "/v1/hw", g_hw, 16, &status); // an older server doesn't know about this: it can wait
+}
+
 static SsResult overview(SsSession *s, Job *j)
 {
     SsResult r = talk(s, "/v1/library", j->library, strlen(j->library), &j->status);
@@ -205,6 +250,7 @@ static SsResult overview(SsSession *s, Job *j)
     if (j->status != 200) return SS_ERR_SERVER;
     g_overviewLen = s_len;
     writeAtomic(SD(SS_CLOUD_FILE), g_overview, g_overviewLen);
+    sendHw(s, &j->cfg);
     syncIcons(s, j->library); // if it fails they just look worse: it will be done some other time
     return SS_OK;
 }
@@ -276,6 +322,7 @@ static SsResult work(Job *j)
         snprintf(body, sizeof(body), "%s %s", hex, j->design);
         return talk(&s, "/v1/me", body, strlen(body), &j->status);
     }
+    case JOB_ADOPT: return talk(&s, "/v1/adopt", j->name, strlen(j->name), &j->status);
     case JOB_RESTORE:
         snprintf(path, sizeof(path), "/v1/restore/%s/%lu?parent=%lu", tid, j->version, j->parent);
         r = call(&s, "POST", path, &j->status);

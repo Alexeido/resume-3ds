@@ -397,7 +397,7 @@ def account(srv, data, a, b):
     eq(api(a, "POST", "/v1/icons", icon("0004000000999900", 1))[0], 400, "icon of a game nobody has")
     eq(api(b, "POST", "/v1/icons/get", f"{M} {N} {C}".encode()), (200, icon(M, 1) + icon(C, 9)))
     lines = [l.split() for l in api(b, "GET", "/v1/overview")[1].decode().split("\n")]
-    eq(lines[-2], ["end"]); eq([len(l) for l in lines if l and l[0] in "dg"], [5, 5, 13, 13, 13])
+    eq(lines[-2], ["end"]); eq([len(l) for l in lines if l and l[0] in "dg"], [6, 6, 13, 13, 13])
     eq([(l[2], l[3]) for l in lines if l and l[0] == "d"], [(hx("Majora de Ana"), "new3dsxl-majora"), (hx("Azul"), "new2dsxl-turquesa")])
     g = {l[1]: l[2:] for l in lines if l and l[0] == "g"}
     eq((g[M][0], g[M][1], g[M][2], g[M][9], g[M][10]), ("0", "1", "0", "0", hx("Majora")))
@@ -422,11 +422,48 @@ def account(srv, data, a, b):
     b.ask(M, f"cloud {b.state(M)[2]}"); eq(seen(b), ["LIGHT"]); eq(b.read(M), {"main": b"una"})
 
 
+def comeback(srv, data):
+    """The SD card died: the same console comes back empty, says who it was and gets everything back."""
+    cli(data, "adduser", "sola", stdin="contrasena5\n")
+    def join(name):
+        c = Console(name); c.pair(srv.addr, cli(data, "code", "sola")); return c
+    def api(c, method, path, body=b"", want=200):
+        f = TMP / "cuerpo"; f.write_bytes(body)
+        r = subprocess.run([SIM, "api", method, path, f], env={**os.environ, "SIM_ROOT": str(c.root)}, capture_output=True, timeout=30)
+        eq(r.returncode, OK); st, _, out = r.stdout.partition(b"\n"); eq(int(st), want, (path, out)); return out.decode()
+    ident = lambda c: (c.sd / "server.txt").read_text().split()[4]
+    def view(c):
+        rows = [l.split() for l in api(c, "GET", "/v1/overview").split("\n")]
+        return [l[1:] for l in rows if l and l[0] == "d"], {l[1]: l[2:] for l in rows if l and l[0] == "g"}
+    hx, hw = (lambda t: t.encode().hex()), b"00112233aabbccdd"
+    old, other = join("vieja"), join("otra-mas")
+    api(old, "POST", "/v1/me", f"{hx('Majora')} new3dsxl-majora".encode()); api(old, "POST", "/v1/hw", hw)
+    api(old, "POST", "/v1/library", f"{A} 1 {hx('Zelda')}\n{B} 1 {hx('Mario')}\n".encode())
+    for bad in (b"", b"xx", hw + b"0", hw.upper()): api(old, "POST", "/v1/hw", bad, 400)
+    old.select(A, B); old.write(A, V1, secure=0x77); old.write(B, {"main": b"mario"}); eq(old.sync(), OK, old.out)
+    # A new card: it pairs again, and the fingerprint tells which one it was.
+    new = join("vuelta"); d, g = view(new)
+    eq([(i[0], i[4]) for i in d], [(ident(old), hw.decode()), (ident(other), "-"), (ident(new), "-")])
+    for bad in (b"", ident(new).encode() + b"0"): api(new, "POST", "/v1/adopt", bad, 400)
+    api(new, "POST", "/v1/adopt", ident(new).encode(), 409); api(new, "POST", "/v1/adopt", b"0123456789abcdef", 409)
+    api(new, "POST", "/v1/adopt", ident(old).encode()); api(new, "POST", "/v1/adopt", ident(old).encode())  # the answer got lost
+    api(other, "POST", "/v1/adopt", ident(old).encode(), 409)
+    d, g = view(new); eq({(i[0], bytes.fromhex(i[1]).decode(), i[2]) for i in d}, {(ident(new), "Majora", "new3dsxl-majora"), (ident(other), "otra-mas", "-")})
+    eq((g[A][0], g[A][6], g[A][8], g[A][9]), ("1", ident(new), "new3dsxl-majora", "-"), "its saves are still its own")
+    # Its saves come down on their own, even with the games never opened on the new card.
+    eq(new.sync(), OK, new.out); eq(new.selected(), sorted([A, B])); eq((new.read(A), new.secure(A), new.read(B)), (V1, 0x77, {"main": b"mario"}))
+    new.write(A, V2); eq(new.sync(), OK, new.out); eq(new.state(A), ("O", 2, 2))
+    # The old entry can no longer save anything, and nothing of what it had is touched.
+    old.write(A, {"main": b"tarde"}); eq(old.sync() % 100, AUTH); eq(old.read(A), {"main": b"tarde"}); eq(new.sync(), OK); eq(new.read(A), V2)
+    # Another user's consoles can't be taken.
+    api(new, "POST", "/v1/adopt", ident(Console("salon")).encode(), 409)
+
+
 def upgrade(srv, data, a, b):
     """A database from the previous version is still valid."""
     srv.stop()
     db = sqlite3.connect(data / "savesync.db")
-    for t, cols in (("versions", ("dev_id", "design", "saved")), ("devices", ("design",))):
+    for t, cols in (("versions", ("dev_id", "design", "saved")), ("devices", ("design", "hw", "prev"))):
         for c in cols:
             db.execute(f"ALTER TABLE {t} DROP COLUMN {c}")
     db.execute("DROP TABLE library"); db.execute("DROP TABLE icons")
@@ -517,6 +554,7 @@ try:
     a, b = tunnel(srv, data)
     history(srv, data, a, b)
     account(srv, data, a, b)
+    comeback(srv, data)
     srv = upgrade(srv, data, a, b)
     web(srv, y)
     assert "ERROR" not in (TMP / "server.log").read_text(), (TMP / "server.log").read_text()[-3000:]
