@@ -19,6 +19,7 @@ The version number is `VERSION` in the `Makefile`. The app and the QR code in th
 - The tag is `v` plus the number, and the release **isn't marked as a pre-release**.
 - It has `Resume.cia`, `Resume.3dsx` and `SHA256SUMS.txt` (from `sha256sum`), with those names. The
   app doesn't install anything whose hash isn't in that file.
+- It also has `THIRD-PARTY-LICENSES.txt`, `LICENSE` and the server's `.zip`, which carries a copy of `LICENSE`.
 - The repository is public. A fork changes `REPO` in the `Makefile`, and the QR code with
   `python3 app/art/qr_fbi.py`.
 

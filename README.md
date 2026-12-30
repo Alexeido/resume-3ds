@@ -61,6 +61,8 @@ the two.
 > **Turn autostart off before updating Luma.** If the console ever won't boot,
 > [deleting three files from the SD card fixes it](docs/console.md#if-the-console-wont-boot).
 
+**Resume is free.** If you paid for it, you were ripped off: get it here for nothing.
+
 Any questions? [How it works on the console](docs/console.md) covers getting a console back, the
 history, the clock, and what happens in each case.
 
@@ -104,7 +106,16 @@ With Docker and an internet connection, `./build.sh` leaves `Resume.cia` and `Re
 | `server/` | Server with a web panel. Python, no dependencies |
 | `tests/` | The engine against the real server and a simulated GitHub, with power cuts |
 
+### Licence
+
+Copyright (C) 2026 Alexeido. Resume is free software under the
+[GNU Affero General Public License, version 3](LICENSE). You can use it, change it and share it. If you
+share it, changed or not, or let others use a modified server over a network, you have to give them the
+full source code under this same licence. It comes with no warranty.
+
 ### Third-party licences
+
+The parts below keep their own.
 
 Full texts in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 
