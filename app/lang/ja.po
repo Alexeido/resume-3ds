@@ -157,11 +157,14 @@ msgstr "Lumaを更新してください"
 msgid "Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."
 msgstr "お使いのLumaは%sです。自動起動には%s以降、%sまでのバージョンが必要です。\n\n更新してから、ここでオンにしてください。"
 
+msgid "Comprueba tu Luma"
+msgstr "Lumaの確認"
+
 msgid "Comprobar"
 msgstr "確認する"
 
-msgid "Tienes Luma %s y el arranque automático llega hasta la %s.\n\nQuizá valga también para la tuya: Resume puede mirarlo en GitHub."
-msgstr "お使いのLumaは%sですが、自動起動が使えるのは%sまでです。\n\nそのまま使える場合もあります。ResumeがGitHubで確認します。"
+msgid "Tienes Luma %s, más nueva que la última que conoce Resume, la %s.\n\nPuede mirar en GitHub si el arranque automático vale también para la tuya."
+msgstr "お使いのLumaは%sで、Resumeが対応を確認した%sより新しいものです。\n\n自動起動を使えるかどうか、GitHubで確認できます。"
 
 msgid "Tienes Luma %s. El arranque automático llega hasta la %s: no pases a una más nueva hasta que Resume la admita.\n\nSi lo haces, se desactiva solo."
 msgstr "お使いのLumaは%sです。自動起動が使えるのは%sまでなので、Resumeが対応するまで新しいものに更新しないでください。\n\n更新すると自動でオフになります。"
@@ -519,6 +522,9 @@ msgstr "アプリを開かずに同期します"
 
 msgid "Tienes la %s. Actualízala"
 msgstr "%sです。更新してください"
+
+msgid "Tienes la %s. Pulsa para comprobarla"
+msgstr "%sです。押すと確認します"
 
 msgid "Tienes la %s. Resume llega hasta la %s"
 msgstr "%sです。Resumeは%sまで対応"

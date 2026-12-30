@@ -425,8 +425,8 @@ static void lumaTalk(void)
                 v, LUMA_OLDEST_TEXT, LUMA_NEWEST_TEXT);
         break;
     case LUMA_NEW:
-        askUser(T("Todavía no está disponible"), T("Comprobar"), lumaCheck,
-                T("Tienes Luma %s y el arranque automático llega hasta la %s.\n\nQuizá valga también para la tuya: Resume puede mirarlo en GitHub."),
+        askUser(T("Comprueba tu Luma"), T("Comprobar"), lumaCheck,
+                T("Tienes Luma %s, más nueva que la última que conoce Resume, la %s.\n\nPuede mirar en GitHub si el arranque automático vale también para la tuya."),
                 v, last);
         break;
     case LUMA_FITS:
@@ -982,6 +982,7 @@ static void rowsSettings(void)
     if (fit != LUMA_NONE) {
         r = add(A_LUMA, fit == LUMA_FITS ? I_CHECK : I_WARN, fit == LUMA_FITS ? COL_LEAF : COL_WARN, "Luma3DS");
         if (fit == LUMA_OLD) snprintf(r->sub, sizeof(r->sub), T("Tienes la %s. Actualízala"), luma);
+        else if (fit == LUMA_NEW) snprintf(r->sub, sizeof(r->sub), T("Tienes la %s. Pulsa para comprobarla"), luma);
         else snprintf(r->sub, sizeof(r->sub), T("Tienes la %s. Resume llega hasta la %s"), luma, last);
     }
     if (g_paired) {

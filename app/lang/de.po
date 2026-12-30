@@ -157,11 +157,14 @@ msgstr "Aktualisiere Luma"
 msgid "Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."
 msgstr "Du hast Luma %s. Der Autostart braucht %s oder neuer, bis %s.\n\nAktualisiere es und schalte ihn dann hier ein."
 
+msgid "Comprueba tu Luma"
+msgstr "Prüfe dein Luma"
+
 msgid "Comprobar"
 msgstr "Prüfen"
 
-msgid "Tienes Luma %s y el arranque automático llega hasta la %s.\n\nQuizá valga también para la tuya: Resume puede mirarlo en GitHub."
-msgstr "Du hast Luma %s, der Autostart geht bis %s.\n\nVielleicht läuft er auch mit deinem: Resume kann auf GitHub nachsehen."
+msgid "Tienes Luma %s, más nueva que la última que conoce Resume, la %s.\n\nPuede mirar en GitHub si el arranque automático vale también para la tuya."
+msgstr "Du hast Luma %s, neuer als das letzte, das Resume kennt: %s.\n\nResume kann auf GitHub nachsehen, ob der Autostart auch damit läuft."
 
 msgid "Tienes Luma %s. El arranque automático llega hasta la %s: no pases a una más nueva hasta que Resume la admita.\n\nSi lo haces, se desactiva solo."
 msgstr "Du hast Luma %s. Der Autostart geht bis %s: Nimm keine neuere Version, bevor Resume sie unterstützt.\n\nSonst schaltet er sich selbst aus."
@@ -519,6 +522,9 @@ msgstr "Synchronisiert ohne diese App"
 
 msgid "Tienes la %s. Actualízala"
 msgstr "Du hast %s. Aktualisiere es"
+
+msgid "Tienes la %s. Pulsa para comprobarla"
+msgstr "Du hast %s. Zum Prüfen drücken"
 
 msgid "Tienes la %s. Resume llega hasta la %s"
 msgstr "Du hast %s. Resume geht bis %s"
