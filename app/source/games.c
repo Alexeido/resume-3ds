@@ -11,7 +11,7 @@
 #define SMDH_ICON_OFF 0x24C0
 
 Title *g_titles;
-u32 g_count;
+u32 g_count, g_official;
 SsGameList g_sel;
 SsConfig g_cfg;
 bool g_paired;
@@ -108,10 +108,10 @@ static SaveState checkSave(u64 tid)
 static int cmpTitle(const void *a, const void *b)
 {
     const Title *x = a, *y = b;
+    if (ssIsOfficial(x->id) != ssIsOfficial(y->id)) return ssIsOfficial(x->id) ? -1 : 1; // two sections
     bool sx = gamesChosen(x) || x->pick, sy = gamesChosen(y) || y->pick;
     if (sx != sy) return sx ? -1 : 1; // selected ones first
     if (x->installed != y->installed) return x->installed ? -1 : 1;
-    if (ssIsOfficial(x->id) != ssIsOfficial(y->id)) return ssIsOfficial(x->id) ? -1 : 1;
     if ((x->save == SAVE_NO) != (y->save == SAVE_NO)) return x->save == SAVE_NO ? 1 : -1;
     return strcasecmp(x->name, y->name);
 }
@@ -179,7 +179,11 @@ void gamesLoad(void (*progress)(u32, u32))
     gamesSort();
 }
 
-void gamesSort(void) { if (g_count) qsort(g_titles, g_count, sizeof(Title), cmpTitle); }
+void gamesSort(void)
+{
+    if (g_count) qsort(g_titles, g_count, sizeof(Title), cmpTitle);
+    for (g_official = 0; g_official < g_count && ssIsOfficial(g_titles[g_official].id); g_official++) {}
+}
 
 Title *gamesFind(u64 tid)
 {

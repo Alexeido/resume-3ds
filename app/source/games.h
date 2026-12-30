@@ -37,6 +37,7 @@ typedef struct { u64 tid; int device; } News; // tid 0: new console
 
 extern Title *g_titles;
 extern u32 g_count;
+extern u32 g_official;                 // how many are official: they come first
 extern SsGameList g_sel;
 extern SsConfig g_cfg;
 extern bool g_paired;

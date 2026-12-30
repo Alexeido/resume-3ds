@@ -40,10 +40,15 @@ typedef struct { bool open, yes; char title[64], text[256]; const char *ok; void
 #define COLS     5
 #define GRID_VIS 3
 #define NAV_Y    204
+#define GAMES_Y  27                  // the grid of games, under its two tabs
+#define GAMES_H  59
+#define PICS_Y   8                   // and the one of console pictures
+#define PICS_H   65
 
 typedef struct {
     Screen screen;
-    u32 cursor, gridTop;             // games
+    u32 cursor, gridTop;             // games: index in g_titles, and first row shown of its section
+    bool homebrew;                   // which section
     u32 row, rowTop, rowCount;       // lists
     u32 dcursor, dtop, designCount;  // console pictures
     u8 designs[DESIGN_COUNT];
@@ -64,7 +69,9 @@ typedef struct {
 extern App g_app;
 extern const Row *g_rowsView;
 
-Title *cur(void);
+Title *cur(void);                // NULL if the section is empty
+u32 sectionStart(void);
+u32 sectionCount(void);
 bool onlyOne(void);              // the account has no other console
 u32 visibleRows(void);
 void say(u32 color, const char *fmt, ...) __attribute__((format(printf, 2, 3)));

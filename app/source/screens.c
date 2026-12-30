@@ -335,7 +335,7 @@ static void drawTop(void)
         cardChoice(t, r && r->act == A_CLOUD ? KEEP_CLOUD : r && r->act == A_LOCAL ? KEEP_LOCAL : KEEP_NONE);
         choice = true;
     } else if (t) cardGame(t);
-    else { uiRound(12, 44, 376, 104, 10, COL_CARD); uiText(200, 84, 0.6f, COL_INK, CENTER, 350, "No hay juegos instalados en la SD"); }
+    else { uiRound(12, 44, 376, 104, 10, COL_CARD); uiText(200, 84, 0.6f, COL_INK, CENTER, 350, g_count ? "No hay nada en esta sección" : "No hay juegos instalados en la SD"); }
 
     if (s == S_GHCODE || (s == S_GHREPO && r && (r->act == A_GHNEW || r->act == A_GHGIVE))) {
         // the QR takes the place of the messages
@@ -347,7 +347,7 @@ static void drawTop(void)
         uiWrap(20, 156, 0.48f, COL_DIM, 360, "Se guardan las 30 últimas partidas. Las que fijes con una estrella no se borran nunca.");
     else if (s == S_PICK)
         uiWrap(20, 156, 0.48f, COL_DIM, 360, g_app.recovering ? "Estos son los que guardabas. Al seguir se bajan sus partidas; las de juegos sin instalar, cuando los instales." :
-               onlyOne() ? "¿Qué juegos quieres guardar en la nube? Con \uE002 se marcan todos los que tienen partida." :
+               onlyOne() ? "¿Qué juegos quieres guardar en la nube? Con \uE002 se marcan todos los de la sección que tienen partida." :
                "¿Qué juegos quieres sincronizar? Salen los de esta consola y los que tienen las demás.");
     else if (s == S_CLOCK)
         uiWrap(20, 156, 0.48f, COL_DIM, 360, g_app.city >= 0 ? "Al encender, la consola coge la hora de internet, con el cambio de verano. Nunca con un juego abierto." :
@@ -401,12 +401,21 @@ static void scrollbar(float y, float h, u32 top, u32 vis, u32 total)
     uiRound(313, y + (h - k) * top / (total - vis), 4, k, 2, COL_DIM);
 }
 
-static void cell(u32 i, u32 top, bool on, float *x, float *y)
+static void cell(u32 i, u32 top, bool on, int y0, int h, float *x, float *y)
 {
     *x = 8 + (i % COLS) * 61;
-    *y = 8 + (i / COLS - top) * 65;
-    if (on) uiRound(*x - 3, *y - 3, 62, 64, 9, COL_MAIN);
-    uiRound(*x, *y, 56, 58, 7, COL_CARD);
+    *y = y0 + (i / COLS - top) * h;
+    h = h > 60 ? 58 : 56;
+    if (on) uiRound(*x - 3, *y - 3, 62, h + 6, 9, COL_MAIN);
+    uiRound(*x, *y, 56, h, 7, COL_CARD);
+}
+
+static void tab(float x, bool on, const char *name, u32 count)
+{
+    char s[40];
+    if (on) uiRound(x, 2, 134, 20, 8, COL_MAIN);
+    snprintf(s, sizeof(s), "%s  %lu", name, count);
+    uiText(x + 67, 5, 0.43f, on ? COL_WHITE : COL_DIM, CENTER, 126, s);
 }
 
 static void gridGames(void)
@@ -415,30 +424,35 @@ static void gridGames(void)
     Icon icon;
     u32 color;
     float x, y;
-    for (u32 i = g_app.gridTop * COLS; i < g_count && i < (g_app.gridTop + GRID_VIS) * COLS; i++) {
-        const Title *t = &g_titles[i];
-        cell(i, g_app.gridTop, i == g_app.cursor, &x, &y);
+    u32 from = sectionStart(), n = sectionCount();
+    uiText(5, 4, 0.5f, COL_DIM, LEFT, 20, "\uE004");
+    tab(24, !g_app.homebrew, "Oficiales", g_official);
+    tab(162, g_app.homebrew, "Homebrew y otros", g_count - g_official);
+    uiText(315, 4, 0.5f, COL_DIM, RIGHT, 20, "\uE005");
+    if (!n) uiText(160, 104, 0.5f, COL_DIM, CENTER, 300, "Aquí no hay nada");
+    for (u32 i = g_app.gridTop * COLS; i < n && i < (g_app.gridTop + GRID_VIS) * COLS; i++) {
+        const Title *t = &g_titles[from + i];
+        cell(i, g_app.gridTop, from + i == g_app.cursor, GAMES_Y, GAMES_H, &x, &y);
         bool on = stateLook(t, &icon, &color, s, sizeof(s));
-        if (!ssIsOfficial(t->id)) uiRound(x, y, 56, 58, 7, COL_LINE);
         if (g_app.screen == S_PICK) { on = t->pick; icon = I_CHECK; color = COL_OK; }
-        gamesDrawIcon(t, x + 4, y + 5, 48, !on);
+        gamesDrawIcon(t, x + 4, y + 4, 48, !on);
         if (!t->installed) { // only on other consoles
             uiRound(x + 1, y + 1, 20, 18, 7, COL_CARD);
             uiIcon(I_CLOUD, x + 3, y + 2, 16, COL_DIM);
         }
         if (!on || (!t->installed && g_app.screen != S_PICK)) continue;
-        uiRound(x + 37, y + 39, 22, 22, 11, COL_CARD);
-        uiRound(x + 39, y + 41, 18, 18, 9, color);
-        uiIcon(icon, x + 41, y + 43, 14, COL_WHITE);
+        uiRound(x + 37, y + 36, 22, 22, 11, COL_CARD);
+        uiRound(x + 39, y + 38, 18, 18, 9, color);
+        uiIcon(icon, x + 41, y + 40, 14, COL_WHITE);
     }
-    scrollbar(8, 188, g_app.gridTop, GRID_VIS, (g_count + COLS - 1) / COLS);
+    scrollbar(GAMES_Y, 172, g_app.gridTop, GRID_VIS, (n + COLS - 1) / COLS);
 }
 
 static void gridDesigns(void)
 {
     float x, y;
     for (u32 i = g_app.dtop * COLS; i < g_app.designCount && i < (g_app.dtop + GRID_VIS) * COLS; i++) {
-        cell(i, g_app.dtop, i == g_app.dcursor, &x, &y);
+        cell(i, g_app.dtop, i == g_app.dcursor, PICS_Y, PICS_H, &x, &y);
         uiRound(x + 2, y + 2, 52, 54, 6, COL_SOFT);
         uiConsole(g_app.designs[i], x + 4, y + 5, 48);
     }

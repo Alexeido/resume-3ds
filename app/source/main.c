@@ -53,7 +53,18 @@ static void askUser(const char *title, const char *ok, void (*run)(void), const 
     a->yes = false;
 }
 
-Title *cur(void) { return g_app.cursor < g_count ? &g_titles[g_app.cursor] : NULL; }
+u32 sectionStart(void) { return g_app.homebrew ? g_official : 0; }
+u32 sectionCount(void) { return g_app.homebrew ? g_count - g_official : g_official; }
+Title *cur(void) { return g_app.cursor - sectionStart() < sectionCount() ? &g_titles[g_app.cursor] : NULL; }
+static void selectTitle(u32 i) { g_app.cursor = i; g_app.homebrew = i >= g_official; }
+static void openSection(bool homebrew)
+{
+    if (homebrew == g_app.homebrew) return;
+    g_app.homebrew = homebrew;
+    g_app.cursor = sectionStart();
+    g_app.gridTop = 0;
+    g_app.status[0] = '\0';
+}
 static void go(Screen s)
 {
     g_app.screen = s;
@@ -458,7 +469,8 @@ static void beginPick(void)
 {
     for (u32 i = 0; i < g_count; i++) g_titles[i].pick = gamesChosen(&g_titles[i]) || g_titles[i].cloud.selected;
     gamesSort();
-    g_app.cursor = g_app.gridTop = 0;
+    g_app.gridTop = 0;
+    selectTitle(0);
     go(S_PICK);
 }
 
@@ -528,8 +540,8 @@ static void accountDone(const Job *j)
     }
     if (!gamesMerge(g_overview, g_overviewLen)) say(COL_BAD, "La nube ha contestado algo que no se entiende.");
     gamesLoadStates();
-    for (u32 i = 0; i < g_count; i++) if (g_titles[i].id == keep) g_app.cursor = i;
-    if (g_app.cursor >= g_count) g_app.cursor = 0;
+    if (!keep) selectTitle(0);
+    for (u32 i = 0; i < g_count; i++) if (g_titles[i].id == keep) selectTitle(i);
     if (g_app.setup) {
         s_firstLook = false;
         if (s_askWho) { s_askWho = false; whoIsIt(); }
@@ -955,7 +967,7 @@ static void act(const Row *r)
     switch (r->act) {
     case A_TOGGLE: toggleGame(); break;
     case A_OPEN:
-        for (u32 i = 0; i < g_count; i++) if (g_titles[i].id == r->tid) g_app.cursor = i;
+        for (u32 i = 0; i < g_count; i++) if (g_titles[i].id == r->tid) selectTitle(i);
         go(S_GAME);
         break;
     case A_KEEP:
@@ -1070,7 +1082,7 @@ static bool inputNav(u32 down, touchPosition tp)
 }
 
 // Moves the cursor over a grid. true if the tap was on what was already chosen.
-static bool moveGrid(u32 rep, u32 down, touchPosition tp, u32 count, u32 *cursor, u32 *top)
+static bool moveGrid(u32 rep, u32 down, touchPosition tp, u32 count, u32 *cursor, u32 *top, int y0, int h)
 {
     s32 i = (s32)*cursor;
     bool open = false;
@@ -1079,12 +1091,10 @@ static bool moveGrid(u32 rep, u32 down, touchPosition tp, u32 count, u32 *cursor
     if (rep & KEY_RIGHT) i++;
     if (rep & KEY_UP && i >= COLS) i -= COLS;
     if (rep & KEY_DOWN) i += COLS;
-    if (rep & KEY_L) i -= COLS * GRID_VIS;
-    if (rep & KEY_R) i += COLS * GRID_VIS;
     if (i < 0) i = 0;
     if (i >= (s32)count) i = (s32)count - 1;
-    if ((down & KEY_TOUCH) && inside(tp, 5, 5, COLS * 61, GRID_VIS * 65)) {
-        u32 hit = (*top + (tp.py - 5) / 65) * COLS + (tp.px - 5) / 61;
+    if ((down & KEY_TOUCH) && inside(tp, 5, y0 - 3, COLS * 61, GRID_VIS * h)) {
+        u32 hit = (*top + (tp.py - y0 + 3) / h) * COLS + (tp.px - 5) / 61;
         if (hit < count) { open = hit == *cursor; i = (s32)hit; }
     }
     if (i != (s32)*cursor) g_app.status[0] = '\0';
@@ -1094,11 +1104,22 @@ static bool moveGrid(u32 rep, u32 down, touchPosition tp, u32 count, u32 *cursor
     return open;
 }
 
+static bool moveGames(u32 rep, u32 down, touchPosition tp)
+{
+    if (down & KEY_L) openSection(false);
+    if (down & KEY_R) openSection(true);
+    if ((down & KEY_TOUCH) && tp.py < GAMES_Y - 3) { openSection(tp.px >= 160); return false; }
+    u32 at = g_app.cursor - sectionStart();
+    bool open = moveGrid(rep, down, tp, sectionCount(), &at, &g_app.gridTop, GAMES_Y, GAMES_H);
+    g_app.cursor = sectionStart() + at;
+    return open;
+}
+
 static void inputHome(u32 down, u32 rep, touchPosition tp)
 {
     if (inputNav(down, tp)) return;
-    bool open = moveGrid(rep, down, tp, g_count, &g_app.cursor, &g_app.gridTop);
-    if (!g_count) return;
+    bool open = moveGames(rep, down, tp);
+    if (!cur()) return;
     if (down & KEY_X) toggleGame();
     else if (open || (down & KEY_A)) go(S_GAME);
 }
@@ -1109,17 +1130,18 @@ static void inputPick(u32 down, u32 rep, touchPosition tp)
 {
     if (button(down, tp)) { endPick(); return; }
     if (down & KEY_B) { leaveSetup(); return; }
-    moveGrid(rep, down, tp, g_count, &g_app.cursor, &g_app.gridTop);
-    bool hit = (down & KEY_A) || ((down & KEY_TOUCH) && inside(tp, 5, 5, COLS * 61, GRID_VIS * 65));
+    moveGames(rep, down, tp);
+    bool hit = (down & KEY_A) || ((down & KEY_TOUCH) && inside(tp, 5, GAMES_Y - 3, COLS * 61, GRID_VIS * GAMES_H));
     if (hit && cur()) {
         Title *t = cur();
         if (t->cloud.selected && t->pick) say(COL_DIM, "Ya se sincroniza en tu cuenta. Para quitarlo, hazlo luego desde la lista de juegos.");
         else t->pick = !t->pick;
     }
-    if (down & KEY_X) { // all those with a save, or none
+    if (down & KEY_X) { // all those of the section with a save, or none
         bool all = true;
-        for (u32 i = 0; i < g_count; i++) if (g_titles[i].save == SAVE_YES || g_titles[i].cloud.version) all &= g_titles[i].pick;
-        for (u32 i = 0; i < g_count; i++)
+        u32 from = sectionStart(), to = from + sectionCount();
+        for (u32 i = from; i < to; i++) if (g_titles[i].save == SAVE_YES || g_titles[i].cloud.version) all &= g_titles[i].pick;
+        for (u32 i = from; i < to; i++)
             if (g_titles[i].save == SAVE_YES || g_titles[i].cloud.version) g_titles[i].pick = !all || g_titles[i].cloud.selected;
     }
 }
@@ -1129,7 +1151,7 @@ static void inputDesign(u32 down, u32 rep, touchPosition tp)
     if (down & KEY_Y) { typeText("Nombre de esta consola", g_app.name, g_app.name, sizeof(g_app.name)); return; }
     if (down & KEY_X) { g_app.allDesigns = !g_app.allDesigns; openDesigns(); return; }
     if (down & KEY_B) { if (g_app.setup) leaveSetup(); else go(S_SETTINGS); return; }
-    bool open = moveGrid(rep, down, tp, g_app.designCount, &g_app.dcursor, &g_app.dtop);
+    bool open = moveGrid(rep, down, tp, g_app.designCount, &g_app.dcursor, &g_app.dtop, PICS_Y, PICS_H);
     if (open || (down & KEY_A) || button(down, tp)) saveDesign();
 }
 
@@ -1181,7 +1203,7 @@ int main(int argc, char **argv)
 
     bool listOk = gamesLoadSelection();
     configLoad();
-    if (ready) gamesLoad(drawLoading);
+    if (ready) { gamesLoad(drawLoading); selectTitle(0); }
     if (g_paired) gamesLoadCloudFile();
     gamesLoadStates();
     bool updated = moduleUpdate();
