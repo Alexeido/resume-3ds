@@ -1,13 +1,17 @@
 # Runs inside the container (see build.sh).
 .DEFAULT_GOAL := all
 # Shown in the app's settings and stored in the .cia. Release tags are v$(VERSION).
-VERSION := 0.2.0
+VERSION := 0.3.0
+# Where the app looks for new versions.
+REPO    := Alexeido/resume-3ds
+# Certificates are never checked against a date before this one (common/net.c).
+BUILD_TIME := $(shell date +%s)
 DKA   := /opt/devkitpro/devkitARM/bin/arm-none-eabi-
 CTRU  := /opt/devkitpro/libctru
 TOOLS := /opt/devkitpro/tools/bin
 ARCH  := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CF    := -std=gnu11 -Wall -Wextra -O2 -g -mword-relocations -ffunction-sections -fdata-sections \
-         $(ARCH) -D__3DS__ -Icommon -I$(CTRU)/include
+         $(ARCH) -D__3DS__ -DBUILD_TIME=$(BUILD_TIME)u -Icommon -I$(CTRU)/include
 LD3   := -specs=3dsx.specs $(ARCH) -Wl,--gc-sections -L$(CTRU)/lib
 B     := build
 # Luma versions with autostart support. Also listed in app/source/module.c and tests/check_cxi.py.
@@ -87,7 +91,7 @@ $(B)/emu/ghapp.h: app/art/github.py server/qr.py | $(B)/romfs
 	mkdir -p $(@D) && python3 app/art/github.py Iv23prueba resume-prueba Ov23prueba > $@.new && mv $@.new $@
 
 $(B)/app.elf: $(B)/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a
-	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $@
+	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $@
 
 $(B)/app.smdh: app/art/icon.png | $(B)/romfs
 	$(TOOLS)/smdhtool --create "Resume" "Tus partidas, a salvo y en todas tus consolas" "Resume" $< $@
@@ -108,7 +112,7 @@ $(B)/Resume.cia: $(B)/app.elf $(ROMFS) $(B)/app.smdh $(B)/app.bnr app/app.rsf te
 # To test the console layer in an emulator (see tests/test_emu.py).
 emu: $(B)/emu_engine.3dsx $(B)/emu_clock.3dsx $(B)/emu_module.3dsx $(B)/emu_app.3dsx
 $(B)/emu_app.3dsx: $(B)/emu/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a $(ROMFS) $(B)/app.smdh
-	$(DKA)gcc $(CF) -DSS_EMU -DVERSION='"$(VERSION)"' $(APP_SRC) -I$(B)/emu -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $(B)/emu_app.elf
+	$(DKA)gcc $(CF) -DSS_EMU -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B)/emu -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $(B)/emu_app.elf
 	$(TOOLS)/3dsxtool $(B)/emu_app.elf $@ --smdh=$(B)/app.smdh --romfs=$(B)/romfs
 $(B)/emu_module.3dsx: tests/emu_module.c sysmodule/source/main.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) $(B)/bear_3ds.a
 	$(DKA)gcc $(CF) -DSS_EMU -DSOC_ADDR=0x0A000000 -Isysmodule/source $(filter-out sysmodule/source/main.c,$(filter %.c,$^)) $(BEAR_3DS) $(LD3) -lctru -o $(B)/emu_module.elf
@@ -120,7 +124,7 @@ $(B)/emu_engine.3dsx: tests/emu_engine.c sysmodule/source/plat_3ds.c common/rand
 	$(DKA)gcc $(CF) -DSS_EMU -DSOC_ADDR=0x0A000000 -Isysmodule/source $(filter %.c,$^) $(BEAR_3DS) $(LD3) -lctru -o $(B)/emu_engine.elf
 	$(TOOLS)/3dsxtool $(B)/emu_engine.elf $@
 
-HOSTCF := -std=gnu11 -g -O1 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined
+HOSTCF := -DBUILD_TIME=$(BUILD_TIME)u -std=gnu11 -g -O1 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined
 $(BEAR)/.ok: | $(B)/romfs
 	curl -fsSL -o $(B)/bearssl.tar.gz https://www.bearssl.org/bearssl-0.6.tar.gz
 	echo "$(BEAR_SHA256)  $(B)/bearssl.tar.gz" | sha256sum -c -

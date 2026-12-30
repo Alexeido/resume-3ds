@@ -111,6 +111,7 @@ AccessControlInfo:
   ServiceAccessControl:
     - APT:U
     - ac:u
+    - am:net
     - am:u
     - cam:u
     - cfg:u

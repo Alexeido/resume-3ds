@@ -11,12 +11,23 @@ server's files and the repository's), so that updating never loses anything.
     python3 app/art/banner3d.py PYCGFX_FOLDER preview.png   # 3D model for the HOME menu
     python3 app/art/consoles.py   # console pictures, for the app and the web
 
-The version number is `VERSION` in the `Makefile`; releases are tagged `v` plus that number.
+## Releasing
+
+The version number is `VERSION` in the `Makefile`. The app and the QR code in the README look for
+`releases/latest`, so for people to get a version:
+
+- The tag is `v` plus the number, and the release **isn't marked as a pre-release**.
+- It has `Resume.cia`, `Resume.3dsx` and `SHA256SUMS.txt` (from `sha256sum`), with those names. The
+  app doesn't install anything whose hash isn't in that file.
+- The repository is public. A fork changes `REPO` in the `Makefile`, and the QR code with
+  `python3 app/art/qr_fbi.py`.
 
 If Docker Desktop isn't running, use `DOCKER_CONTEXT=default ./build.sh`.
 
 With GitHub, the console validates the certificate: the authorities it trusts are in
-`common/roots.h`, and if GitHub switched to another one it would have to be added.
+`common/roots.h`, and if GitHub switched to another one it would have to be added. If the certificate
+isn't valid on the console's date, it asks for the real one over plain HTTP and tries again, never
+accepting a date before the build. That way it works with the clock set to anything.
 `tests/fake_github.py` imitates GitHub for the tests.
 
 With your own server it speaks TLS 1.2 through BearSSL and **doesn't validate the certificate**. It

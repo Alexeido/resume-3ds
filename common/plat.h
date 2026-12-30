@@ -59,8 +59,8 @@ bool plSecureGet(uint64_t tid, bool *has, uint64_t *value);
 bool plSecureSet(uint64_t tid, bool has, uint64_t value);
 
 // ---- Everything else ----
-uint32_t plNow(void);                                          // seconds since 1970 according to the console's clock, which runs on local time
-uint32_t plSaveTime(uint64_t tid);                             // last write, seconds since 1970 in local time; 0: unknown
+uint32_t plNow(void);                                          // seconds since 1970 according to the console's clock, which says whatever the user wants
+uint32_t plSaveTime(uint64_t tid);                             // last write, by the same clock; 0: unknown
 // Things only the user can sort out: shown as a notification in the HOME menu.
 typedef enum { PL_NEWS_CHOOSE, PL_NEWS_OPEN, PL_NEWS_PAIR } PlNewsKind;
 void plNews(uint64_t tid, PlNewsKind kind);

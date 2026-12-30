@@ -24,6 +24,8 @@ static const char *s_queuedText;
 static bool s_firstLook = true;    // the account's first response: time to show the news
 static bool s_offerAuto;
 static u32 s_clockWait;            // frames to wait for the clock
+static bool s_lookUp = true;       // on opening, once: is there a new version?
+static bool s_quit, s_looking;
 static Job s_pair;                 // new server: address and code, only the name is missing
 #define SYNC_LONG 90               // seconds; from then on it can be left
 
@@ -71,8 +73,13 @@ static const char *whyNot(const Job *j) { return j->why[0] ? j->why : ssResultTe
 
 static void runJob(const Job *j, const char *busy)
 {
-    if (jobRunning()) { s_queued = *j; s_queuedText = busy; }
+    if (jobRunning()) {
+        s_queued = *j;
+        s_queuedText = busy;
+        if (s_looking) jobCancel(); // looking for new versions can wait
+    }
     else if (!jobStart(j)) { say(COL_BAD, "No hay memoria para conectar."); free(j->library); return; }
+    else s_looking = j->kind == JOB_UPLOOK && !j->on;
     g_app.busy = busy; // NULL: in the background, the app can still be used
 }
 
@@ -536,11 +543,73 @@ static void accountDone(const Job *j)
     if (g_newsCount && g_app.screen == S_HOME && !g_app.ask.open) go(S_NEWS);
 }
 
+// ---- New versions of the app ----
+
+static void lookForUpdate(bool asked)
+{
+    Job j = {.kind = JOB_UPLOOK, .on = asked};
+    s_lookUp = false;
+    if (updatePossible()) runJob(&j, asked ? "Buscando una versión nueva..." : NULL);
+    else if (asked) say(COL_WARN, "No se sabe dónde está el archivo de la app. Descarga la nueva desde GitHub.");
+}
+
+static void installUpdate(void)
+{
+    static char text[48];
+    Job j = {.kind = JOB_UPGET};
+    snprintf(text, sizeof(text), "Instalando la %s...", g_newVersion);
+    aptSetHomeAllowed(false); // halfway through is a bad moment to leave
+    aptSetSleepAllowed(false);
+    runJob(&j, text);
+    if (!jobRunning()) { aptSetHomeAllowed(true); aptSetSleepAllowed(true); }
+}
+
+static void offerUpdate(void)
+{
+    askUser("Hay una versión nueva", "Actualizar", installUpdate, "Resume %s. Tienes la " VERSION ".\n\nSe descarga de GitHub. %s Tus partidas y ajustes se quedan como están.",
+            g_newVersion, updateRestarts() ? "Al acabar, la app se abre otra vez sola." : "Al acabar, tendrás que abrir la app otra vez.");
+}
+
+static void updateFound(const Job *j)
+{
+    char was[16] = "";
+    if (j->on) {
+        if (j->result != SS_OK) say(COL_BAD, "No se pudo mirar: %s.", whyNot(j));
+        else if (g_newVersion[0]) offerUpdate();
+        else if (j->status == 200) say(COL_OK, "Ya tienes la última versión.");
+        else say(COL_WARN, "En GitHub no hay ninguna versión publicada.");
+        return;
+    }
+    // On its own it is offered only once; from then on, it is in the settings.
+    FILE *f = fopen(SD(SS_ASKED_FILE), "r");
+    if (f) { if (fscanf(f, "%15s", was) != 1) was[0] = '\0'; fclose(f); }
+    Screen s = g_app.screen;
+    if (!g_newVersion[0] || strcmp(was, g_newVersion) == 0 || g_app.ask.open || g_app.syncing || s_queued.kind != JOB_NONE ||
+        (s != S_HOME && s != S_NEWS && s != S_SETTINGS && s != S_SERVER)) return;
+    writeAtomic(SD(SS_ASKED_FILE), g_newVersion, strlen(g_newVersion));
+    offerUpdate();
+}
+
+static void leaveApp(void) { s_quit = true; }
+
+static void updateDone(const Job *j)
+{
+    g_upDone = 0;
+    aptSetHomeAllowed(true);
+    aptSetSleepAllowed(true);
+    if (j->result != SS_OK) say(COL_BAD, "No se pudo actualizar: %s. Sigues con la de antes.", whyNot(j));
+    else if (j->status != 200) say(COL_BAD, j->status == 500 ? "La consola no ha dejado instalarla. Sigues con la de antes." : "Esa versión ya no está en GitHub.");
+    else if (updateRestarts()) { aptSetChainloaderToSelf(); leaveApp(); }
+    else askUser("Actualizada", "Salir", leaveApp, "La versión %s se pone al salir. Vuelve a abrir la app desde el Homebrew Launcher.", g_newVersion);
+}
+
 static void jobDone(const Job *j)
 {
     char addr[96];
     g_app.busy = NULL;
     if (j->kind == JOB_OVERVIEW) { accountDone(j); return; }
+    if (j->kind == JOB_UPLOOK) { updateFound(j); return; }
+    if (j->kind == JOB_UPGET) { updateDone(j); return; }
     if (j->kind == JOB_GHLOGIN || j->kind == JOB_GHREPOS) { reposDone(j); return; }
     if (j->kind == JOB_GHJOIN && j->result == SS_OK && g_paired && !g_app.setup && strcmp(j->cfg.device, g_cfg.device) == 0) {
         if (!configSave(&j->cfg)) { say(COL_BAD, "No se pudo guardar en la SD."); return; }
@@ -792,15 +861,19 @@ static void rowsSettings(void)
     snprintf(r->sub, sizeof(r->sub), "Sincroniza sin abrir esta app");
     r->sw = g_autoOn ? SW_ON : SW_OFF;
     r = add(A_CLOCK, I_CLOCK, COL_MAIN, "Reloj");
-    snprintf(r->sub, sizeof(r->sub), "%s", g_app.city >= 0 ? tzCities[g_app.city].name : "Poner la consola en hora sola");
+    snprintf(r->sub, sizeof(r->sub), "%s", g_app.city >= 0 ? tzCities[g_app.city].name : "Desactivado: la hora la pones tú");
     if (g_paired) add(A_TEST, I_CLOUD, COL_MAIN, "Probar la conexión");
     r = add(A_MODULE, I_SYNC, COL_MAIN, "Módulo de sincronización");
     snprintf(r->sub, sizeof(r->sub), g_running ? "Funcionando" : "Parado. Pulsa A para arrancarlo");
+    r = add(A_UPDATE, I_DOWN, g_newVersion[0] ? COL_WARN : COL_MAIN, "Actualizar Resume");
+    if (g_newVersion[0]) snprintf(r->sub, sizeof(r->sub), "Hay una versión nueva: %s", g_newVersion);
+    else snprintf(r->sub, sizeof(r->sub), "Tienes la " VERSION);
 }
 
 static void rowsClock(void)
 {
     Row *r = add(A_CLOCKSW, I_CLOCK, COL_MAIN, "Poner en hora al encender");
+    snprintf(r->sub, sizeof(r->sub), "%s", g_app.city >= 0 ? "Apágalo si prefieres otra hora" : "Apagado: la hora la pones tú");
     r->sw = g_app.city >= 0 ? SW_ON : SW_OFF;
     if (g_app.city >= 0) add(A_CLOCKNOW, I_SYNC, COL_MAIN, "Poner en hora ahora");
     for (int i = 0; i < tzCount; i++) {
@@ -921,6 +994,7 @@ static void act(const Row *r)
     case A_TEST: startJob(JOB_TEST, "Probando la conexión...", 0); break;
     case A_AUTO: setAuto(); break;
     case A_CLOCK: go(S_CLOCK); break;
+    case A_UPDATE: if (g_newVersion[0]) offerUpdate(); else lookForUpdate(true); break;
     case A_CLOCKSW: setCity(g_app.city >= 0 ? -1 : 0); break;
     case A_CITY: setCity(r->value); break;
     case A_CLOCKNOW:
@@ -1074,10 +1148,11 @@ static void inputRows(u32 down, u32 rep, touchPosition tp)
     }
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     static const char *const dirs[] = {"sdmc:/3ds", SD(SS_DIR), "sdmc:/luma", "sdmc:/luma/sysmodules", SD(SS_STATE_DIR),
                                        SD(SS_REQ_DIR), SD(SS_BACKUP_DIR), SD(SS_TMP_DIR), SD(SS_ICON_DIR)};
+    updateInit(argc > 0 ? argv[0] : NULL);
     romfsInit();
     bool ready = uiInit();
     cfguInit();
@@ -1119,6 +1194,8 @@ int main(void)
             jobDone(&j);
             if (next.kind != JOB_NONE) { runJob(&next, s_queuedText); }
         }
+        if (s_quit) break;
+        if (s_lookUp && !jobRunning() && !g_app.busy && !g_app.syncing && !g_app.ask.open) lookForUpdate(false);
         buildRows();
         if (g_app.syncing && g_app.syncSecs >= SYNC_LONG && (down & KEY_B)) leaveSync();
         else if (!g_app.syncing && !g_app.busy) {
@@ -1147,5 +1224,6 @@ int main(void)
     cfguExit();
     uiExit();
     romfsExit();
+    updateFinish();
     return 0;
 }

@@ -30,6 +30,7 @@
 #define SS_CLOUD_FILE   SS_DIR "/cloud.txt"    // the last thing seen of the account, to show it when offline
 #define SS_SEEN_FILE    SS_DIR "/seen.txt"     // how far the news have been seen
 #define SS_BACK_FILE    SS_DIR "/recover.txt"  // setup is recovering a console that was already in the account
+#define SS_ASKED_FILE   SS_DIR "/update.txt"   // the new version of the app that has already been offered
 #define SS_CLOCK_FILE   SS_DIR "/clock.txt"    // city, if the clock is enabled
 #define SS_CLOCK_NOW    SS_DIR "/clock.now"    // the app asks for the time now
 #define SS_CLOCK_LAST   SS_DIR "/clock.last"   // result of the last time

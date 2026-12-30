@@ -164,7 +164,7 @@ bool clockSet(int city, char *msg, size_t cap)
     if (city < 0) {
         remove(SD(SS_CLOCK_CXI));
         bool ok = remove(SD(SS_CLOCK_FILE)) == 0;
-        say(ok ? "La consola ya no se pondrá en hora sola." : "No se pudo borrar de la SD.");
+        say(ok ? "La consola ya no cambia la hora: la que pongas se queda. Las fechas de tus partidas salen bien igual." : "No se pudo borrar de la SD.");
         return ok;
     }
     if (installFile("romfs:/clock.cxi", SD(SS_CLOCK_CXI)) < 0 ||

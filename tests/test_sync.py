@@ -1,6 +1,6 @@
 """Several simulated consoles (the same C engine the sysmodule has) against the
 real server, over the network. Usage: test_sync.py build/simcon"""
-import http.client, os, re, shutil, socket, sqlite3, struct, subprocess, sys, tempfile, threading, time
+import calendar, http.client, os, re, shutil, socket, sqlite3, struct, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from proxy import Proxy, chunked, make_cert
@@ -407,9 +407,9 @@ def account(srv, data, a, b):
     a.write(M, {"main": b"tres dias"}); eq(a.sync(SIM_TIME=1790000000), OK, a.out); eq(a.state(M), ("O", 1, 1))
     lines = [l.split() for l in api(b, "GET", "/v1/overview")[1].decode().split("\n")]
     g = {l[1]: l[2:] for l in lines if l and l[0] == "g"}
-    eq((g[M][0], g[M][2], g[M][4], g[M][8]), ("1", "1", "1790000000", "new3dsxl-majora"))
+    eq((g[M][0], g[M][2], abs(int(g[M][4]) - server.local(1790000000)) < 5, g[M][8]), ("1", "1", True, "new3dsxl-majora"))
     h = api(b, "GET", f"/v1/history/{M}")[1].decode().split()
-    eq((h[5], h[6]), ("new3dsxl-majora", "1790000000"))
+    eq((h[5], h[6]), ("new3dsxl-majora", g[M][4]))
     # First time on b: choose right away, without going through the conflict first.
     b.write(M, {"main": b"vieja de b"}); b.ask(M, "cloud 1"); eq(b.sync(SIM_TRACE=1), OK, b.out)
     eq(b.read(M), {"main": b"tres dias"}); assert "LIGHT" in b.out and "NEWS" not in b.out, b.out
@@ -420,6 +420,19 @@ def account(srv, data, a, b):
     a.write(M, {"main": b"una"}); b.write(M, {"main": b"otra"}); eq(seen(a), ["LIGHT"])
     eq(seen(b), ["NEWS 0"]); eq(b.state(M)[0], "C"); eq(seen(b), [])
     b.ask(M, f"cloud {b.state(M)[2]}"); eq(seen(b), ["LIGHT"]); eq(b.read(M), {"main": b"una"})
+    # Each console on whatever date it likes: what is stored is when it really happened, and each one
+    # sees it in its own time. A console from before 0.3 doesn't say what time it has: the server's zone.
+    def dates(clock):
+        now = int(time.time()) + clock
+        o = [l.split() for l in api(b, "GET", f"/v1/overview?now={now}")[1].decode().split("\n") if l.startswith("g " + M)][0]
+        h = api(b, "GET", f"/v1/history/{M}?now={now}")[1].decode().split()
+        eq((o[5], o[6]), (h[1], h[6])); return int(o[5]) - clock, int(o[6]) - clock
+    near = lambda got, want: eq(abs(got - want) < 30, True, (got, want))
+    for off, ago in ((3 * 365 * 86400 + 777, 5000), (-20 * 365 * 86400, 90000), (3600, 0)):
+        a.write(M, {"main": b"a %d" % off}); eq(a.sync(SIM_CLOCK=off, SIM_AGO=ago), OK, a.out)
+        for clock in (0, 7200, 12345, -25 * 365 * 86400):
+            made, saved = dates(clock); near(made, time.time()); near(saved, time.time() - ago)
+    a.write(M, {"main": b"sin fecha"}); eq(a.sync(SIM_CLOCK=5000), OK, a.out); eq(dates(0)[1], 0, "unknown stays unknown")
 
 
 def comeback(srv, data):
@@ -463,18 +476,23 @@ def upgrade(srv, data, a, b):
     """A database from the previous version is still valid."""
     srv.stop()
     db = sqlite3.connect(data / "savesync.db")
-    for t, cols in (("versions", ("dev_id", "design", "saved")), ("devices", ("design", "hw", "prev"))):
+    for t, cols in (("versions", ("dev_id", "design")), ("devices", ("design", "hw", "prev"))):
         for c in cols:
             db.execute(f"ALTER TABLE {t} DROP COLUMN {c}")
-    db.execute("DROP TABLE library"); db.execute("DROP TABLE icons")
+    old = db.execute("SELECT rowid, saved FROM versions WHERE saved>0").fetchall(); assert old
+    local = lambda t: calendar.timegm(time.localtime(t))
+    for summer in (1782900000, 1798700000): db.execute("UPDATE versions SET saved=? WHERE rowid=?", (local(summer), old[summer > 1790000000][0]))
+    db.execute("PRAGMA user_version=0"); db.execute("DROP TABLE library"); db.execute("DROP TABLE icons")
     before = db.execute("SELECT COUNT(*) FROM versions").fetchone()
     db.commit(); db.close()
     srv = Srv(data, srv.port)
+    db = sqlite3.connect(data / "savesync.db")  # save dates, which used to be in local time, now in real time
+    eq([db.execute("SELECT saved FROM versions WHERE rowid=?", (old[i][0],)).fetchone()[0] for i in (0, 1)], [1782900000, 1798700000]); db.close()
     a.write(C, {"main": b"tras actualizar"}); eq(a.sync(SIM_TIME=1790000001), OK, a.out); eq(b.sync(), OK, b.out)
     eq(b.read(C), {"main": b"tras actualizar"})
     db = sqlite3.connect(data / "savesync.db")
     eq(db.execute("SELECT COUNT(*) FROM versions").fetchone()[0] >= before[0], True)
-    eq(db.execute("SELECT MAX(saved) FROM versions").fetchone()[0], 1790000001); db.close()
+    eq(abs(db.execute("SELECT saved FROM versions WHERE tid=? ORDER BY version DESC", (C,)).fetchone()[0] - 1790000001) < 5, True); db.close()
     return srv
 
 

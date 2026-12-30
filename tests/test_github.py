@@ -227,11 +227,11 @@ def account():
         return [l.split() for l in out if l.startswith("d ")], {l.split()[1]: l.split()[2:] for l in out if l.startswith("g ")}
     d, g = view(y)
     eq([(bytes.fromhex(i[2]).decode(), i[3]) for i in d], [("La Salón", "new3dsxl-majora"), ("La Viaje", "new2dsxl-black")])
-    eq((g[A][:3], g[A][4], g[A][6], g[A][8], g[A][9], g[A][10]), (["1", "1", "1"], "1790000000", d[0][1], "new3dsxl-majora", "0", hx("Juego ñ 351488")))
+    eq((g[A][:3], abs(int(g[A][4]) - 1790000000) < 5, g[A][6], g[A][8], g[A][9], g[A][10]), (["1", "1", "1"], True, d[0][1], "new3dsxl-majora", "0", hx("Juego ñ 351488")))
     eq(bytes.fromhex(g[C][10]).decode(), "Kirby + 100% ñ-Ñ"); assert "Kirby+%2B+100%25+ñ-Ñ" in repo.files["library.txt"].decode()
     eq((bytes.fromhex(g[A][7]).decode(), g[B][0], g[B][2], g[B][9], g[C][1], g[C][9]), ("La Salón", "0", "0", "0,1", "0", "1"))
     # Dates come out in each console's time.
-    for off in (0, 3600, -5 * 3600, 20700):
+    for off in (0, 3600, -5 * 3600, 20700, 12345, -25 * 365 * 86400):
         t = int(view(y, SIM_CLOCK=off)[1][A][3]); assert abs(t - time.time() - off) < 30, (off, t)
     eq(bytes.fromhex(x.api("GET", "/v1/whoami").split()[0].decode()), b"ana")
     # Uninstalled on one: it no longer has it.
@@ -257,6 +257,12 @@ def account():
         x.ok(); x.write(A, b"v%d" % i); x.ok()
     assert f"saves/{A}/00009.sspk" in repo.files; eq(9 in [int(i[0]) for i in h(x)], False)
     x.api("POST", f"/v1/restore/{A}/39?parent={h(x)[0][0]}", ""); x.ok(); eq(x.read(A), b"v9")
+    # Each console on whatever date it likes: what is stored is when it really happened.
+    for off, ago in ((3 * 365 * 86400 + 777, 5000), (-20 * 365 * 86400, 90000), (3600, 0)):
+        x.write(A, b"uno, a %d" % off); x.ok(SIM_CLOCK=off, SIM_AGO=ago)
+        real = int([l for l in repo.files["index.txt"].decode().split("\n") if l.startswith("g " + A)][0].split()[8]); assert abs(time.time() - ago - real) < 30, (off, real)
+        t = int(view(y, SIM_CLOCK=-86400 * 1000)[1][A][4]); assert abs(t - (time.time() - 86400 * 1000 - ago)) < 30, (off, t)
+    x.write(A, b"sin fecha"); x.ok(SIM_CLOCK=99999); eq(view(y)[1][A][4], "0", "unknown stays unknown")
     gh.shutdown()
 
 

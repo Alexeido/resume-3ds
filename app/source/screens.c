@@ -344,7 +344,8 @@ static void drawTop(void)
                onlyOne() ? "¿Qué juegos quieres guardar en la nube? Con \uE002 se marcan todos los que tienen partida." :
                "¿Qué juegos quieres sincronizar? Salen los de esta consola y los que tienen las demás.");
     else if (s == S_CLOCK)
-        uiWrap(20, 156, 0.48f, COL_DIM, 360, "Al encender, la consola coge la hora de internet, con el cambio de verano. Nunca con un juego abierto.");
+        uiWrap(20, 156, 0.48f, COL_DIM, 360, g_app.city >= 0 ? "Al encender, la consola coge la hora de internet, con el cambio de verano. Nunca con un juego abierto." :
+               "Pon la hora que quieras en Configuración de la consola: aquí no se toca. Las fechas de las partidas se corrigen solas.");
     else if (s == S_HOME && g_count) {
         char line[96];
         snprintf(line, sizeof(line), "%lu juegos se sincronizan", g_sel.count);
@@ -502,7 +503,11 @@ static void drawBottom(void)
         drawWait("Sincronizando...", g_app.syncSecs >= 90 ? "Está tardando mucho.  \uE001 Dejarlo" : "No apagues la consola");
         return;
     }
-    if (g_app.busy) { drawWait(g_app.busy, NULL); return; }
+    if (g_app.busy) {
+        if (g_upDone) snprintf(s, sizeof(s), "%lu KB. No apagues la consola", g_upDone / 1024);
+        drawWait(g_app.busy, g_upDone ? s : NULL);
+        return;
+    }
     switch (g_app.screen) {
     case S_HOME: gridGames(); nav(); break;
     case S_PICK:

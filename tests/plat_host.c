@@ -251,6 +251,7 @@ void plLog(const char *fmt, ...)
 }
 
 uint32_t plNow(void) { return (uint32_t)time(NULL) + (uint32_t)env("SIM_CLOCK"); } // SIM_CLOCK: how many seconds it runs ahead
-uint32_t plSaveTime(uint64_t tid) { (void)tid; return (uint32_t)env("SIM_TIME"); }
+// SIM_TIME: by that same clock. SIM_AGO: how long ago it was.
+uint32_t plSaveTime(uint64_t tid) { (void)tid; return getenv("SIM_AGO") ? plNow() - (uint32_t)env("SIM_AGO") : (uint32_t)env("SIM_TIME"); }
 void plNews(uint64_t tid, PlNewsKind kind) { (void)tid; if (getenv("SIM_TRACE")) printf("NEWS %d\n", kind); }
 void plLight(void) { if (getenv("SIM_TRACE")) puts("LIGHT"); }

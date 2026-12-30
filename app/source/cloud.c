@@ -12,6 +12,7 @@
 #include "plat.h"
 #include "sha256.h"
 #include "ui.h"
+#include "update.h"
 
 #define SOC_SIZE 0x100000
 
@@ -104,7 +105,7 @@ static SsResult call(SsSession *s, const char *method, const char *path, int *st
 static SsResult getHistory(SsSession *s, const char *tid, int *status)
 {
     char path[64], w[8], slug[40];
-    snprintf(path, sizeof(path), "/v1/history/%s", tid);
+    snprintf(path, sizeof(path), "/v1/history/%s?now=%lu", tid, localNow());
     SsResult r = call(s, "GET", path, status);
     if (r != SS_OK || *status != 200) return r;
     const char *p = s_reply, *end = s_reply + s_len;
@@ -239,11 +240,14 @@ static void sendHw(SsSession *s, const SsConfig *cfg)
 
 static SsResult overview(SsSession *s, Job *j)
 {
+    char path[40];
     SsResult r = talk(s, "/v1/library", j->library, strlen(j->library), &j->status);
     if (r != SS_OK) return r;
     s_reply = g_overview;
     s_cap = sizeof(g_overview);
-    r = talk(s, "/v1/overview", NULL, 0, &j->status);
+    // The dates come back in this console's time, whatever it is.
+    snprintf(path, sizeof(path), "/v1/overview?now=%lu", localNow());
+    r = talk(s, path, NULL, 0, &j->status);
     s_reply = s_small;
     s_cap = sizeof(s_small);
     if (r != SS_OK) return r;
@@ -301,6 +305,8 @@ static SsResult work(Job *j)
     if (j->kind == JOB_PAIR) return ssPair(j->addr, j->code, j->name, &j->cfg);
     if (j->kind == JOB_GHLOGIN) return ghLogin(j);
     if (j->kind == JOB_GHREPOS) return findRepos(j);
+    if (j->kind == JOB_UPLOOK) return updateLook(&j->status);
+    if (j->kind == JOB_UPGET) return updateGet(&j->status);
     if (j->kind == JOB_GHJOIN) {
         SsConfig old = j->cfg;
         return ghJoin(&j->repo, j->name, old.repo[0] ? &old : NULL, &j->cfg);
@@ -418,7 +424,7 @@ static void explain(Job *j)
     else {
         bool gh = j->cfg.repo[0] || j->kind >= JOB_GHLOGIN, clock = gh && netClockWrong();
         code = plainWeb(web, sizeof(web));
-        if (clock) snprintf(j->why, sizeof(j->why), "la fecha de la consola está mal, y así no se puede comprobar que esto es GitHub. Ponla en hora en Ajustes, Reloj");
+        if (clock) snprintf(j->why, sizeof(j->why), "no se puede comprobar que esto es GitHub: su certificado no vale para la fecha de hoy. Mira si hay una versión nueva de Resume");
         else if (code == 204 && gh) snprintf(j->why, sizeof(j->why), "hay internet, pero GitHub no responde (%s)", step[0] ? step : "se ha cortado");
         else if (code == 204 && step[0]) snprintf(j->why, sizeof(j->why), "hay internet, pero tu servidor no responde (%s). Mira si la dirección ha cambiado", step);
         else if (code == 204) snprintf(j->why, sizeof(j->why), "hay internet, pero la conexión con tu servidor se ha cortado");
@@ -448,7 +454,7 @@ static void run(void *arg)
     bool online = goOnline();
     if (soc && R_SUCCEEDED(socInit(soc, SOC_SIZE))) {
         s_job.result = !online ? SS_OFFLINE : s_job.kind == JOB_CLOCK ? SS_OK : work(&s_job);
-        if (s_job.result == SS_OFFLINE || s_job.result == SS_ERR_NET) explain(&s_job);
+        if ((s_job.result == SS_OFFLINE || s_job.result == SS_ERR_NET) && (s_job.kind != JOB_UPLOOK || s_job.on)) explain(&s_job);
         ssClose();
         socExit();
     } else s_job.result = SS_OFFLINE;

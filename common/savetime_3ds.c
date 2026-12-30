@@ -37,9 +37,10 @@ uint32_t plSaveTime(uint64_t tid)
     if (!openSd(tid, &sd, &file)) return 0;
     Result res = FSUSER_ControlArchive(sd, ARCHIVE_ACTION_GET_TIMESTAMP, (void *)file.data, file.size, &ms, sizeof(ms));
     FSUSER_CloseArchive(sd);
-    // An impossible date (clock not set, SD card without dates) is worse than none.
+    // An impossible date (saved before moving the clock back, SD card without dates) is worse than
+    // none. Before 2011 it is only believed if the clock is also set back there.
     u32 t = (u32)(ms / 1000) + UNIX_2000, now = plNow();
-    return R_SUCCEEDED(res) && ms && t > 1300000000u && t <= now + 86400 ? t : 0;
+    return R_SUCCEEDED(res) && ms && (t > 1300000000u || now < 1300000000u) && t <= now + 86400 ? t : 0;
 }
 
 // When a game is installed, the console reserves its save file: a 32-byte header and the

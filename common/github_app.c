@@ -152,11 +152,11 @@ static SsResult getIcons(const SsReq *q, int *status)
 // ---- /v1/overview ----
 
 // Dates are stored in UTC. The app gets them in the console's time: what its clock says
-// minus GitHub's time, rounded to quarters of an hour.
+// minus GitHub's time, whatever it is set to. If it is about a time zone, exactly that.
 static uint32_t localTime(uint32_t t)
 {
-    int32_t off = (int32_t)(plNow() - g_ghDate);
-    off = (off + (off < 0 ? -450 : 450)) / 900 * 900;
+    int32_t off = (int32_t)(plNow() - g_ghDate), zone = (off + (off < 0 ? -450 : 450)) / 900 * 900;
+    if (off - zone < 120 && zone - off < 120) off = zone;
     return t ? t + (uint32_t)off : 0;
 }
 
@@ -187,7 +187,7 @@ static bool overviewGame(const SsReq *q, const GhGame *g, const LibGame *l)
     ghToHex(l && strcmp(g->name, "-") == 0 ? l->name : g->name, name, sizeof(name));
     if (strlen(name) > 160) name[160] = '\0'; // 80 bytes, same as the server
     snprintf(line, sizeof(line), "g %s %lu %lu %lu %lu %lu %lu %s %s %s %s %s\n", t, (unsigned long)g->selected, (unsigned long)(l ? l->icon : 0),
-             (unsigned long)g->version, (unsigned long)localTime(g->created), (unsigned long)g->saved, (unsigned long)g->size, g->dev, dev,
+             (unsigned long)g->version, (unsigned long)localTime(g->created), (unsigned long)localTime(g->saved), (unsigned long)g->size, g->dev, dev,
              designOf(g->dev, g->design), where[0] ? where : "-", name);
     return say2(q, line);
 }
@@ -242,7 +242,7 @@ static SsResult history(const SsReq *q, uint64_t tid, int *status)
         if (!ghVersionParse(p, &v)) continue;
         ghToHex(v.devName, dev, sizeof(dev));
         snprintf(line, sizeof(line), "%lu %lu %lu %lu %s %s %lu\n", (unsigned long)v.version, (unsigned long)localTime(v.created), (unsigned long)v.size,
-                 (unsigned long)v.pinned, dev, designOf(v.dev, v.design), (unsigned long)v.saved);
+                 (unsigned long)v.pinned, dev, designOf(v.dev, v.design), (unsigned long)localTime(v.saved));
         ok = say2(q, line);
     }
     *status = 200;
@@ -403,7 +403,7 @@ SsResult ghAppRequest(const SsConfig *cfg, const SsReq *q, int *status)
 {
     Ctx x = {.cfg = cfg, .q = q};
     const char *path = q->path;
-    if (strcmp(path, "/v1/overview") == 0) return overview(q, status);
+    if (strcspn(path, "?") == 12 && strncmp(path, "/v1/overview", 12) == 0) return overview(q, status);
     if (strcmp(path, "/v1/library") == 0) return ghEdit(planLibrary, &x, status);
     if (strcmp(path, "/v1/icons") == 0) return ghEdit(planIcons, &x, status);
     if (strcmp(path, "/v1/icons/get") == 0) return getIcons(q, status);
@@ -414,7 +414,7 @@ SsResult ghAppRequest(const SsConfig *cfg, const SsReq *q, int *status)
         return ghEdit(planAdopt, &a, status);
     }
     if (strcmp(path, "/v1/whoami") == 0) return whoami(cfg, q, status);
-    if (strncmp(path, "/v1/history/", 12) == 0 && strlen(path) == 28 && ssParseTid(path + 12, 16, &x.tid)) return history(q, x.tid, status);
+    if (strncmp(path, "/v1/history/", 12) == 0 && strcspn(path, "?") == 28 && ssParseTid(path + 12, 16, &x.tid)) return history(q, x.tid, status);
     bool pin = strncmp(path, "/v1/pin/", 8) == 0, back = strncmp(path, "/v1/restore/", 12) == 0;
     const char *t = path + (pin ? 8 : 12);
     if ((pin || back) && strlen(t) > 17 && ssParseTid(t, 16, &x.tid)) {

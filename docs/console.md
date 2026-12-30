@@ -67,7 +67,27 @@ The notification carries the Resume icon if the `.cia` is installed.
 
 The app opens on **Novedades** (News) if other consoles have uploaded something since last time.
 
+## New versions
+
+When you open the app it checks whether there is a new version on GitHub, and offers it once. After
+that it stays in *Ajustes → Actualizar Resume* (Settings → Update Resume), where you can also check
+by hand. Nothing is installed without asking.
+
+The download is checked against the hash published with the release before anything is replaced. The
+`.cia` is installed and the app reopens; with the `.3dsx`, you have to open it again yourself. If the
+background modules have changed, the app updates them the next time it opens and asks for a reboot.
+
+The app can't update your own server: when the release notes ask for it, do that first.
+
 ## Clock
+
+The clock is off until you turn it on, and you can turn it off again whenever you like. With it off,
+Resume never touches the console's time.
+
+**Any date will do.** You can keep the console years ahead or behind. When a save is uploaded, the
+console says when it was saved and what time it has now; from the difference, the real date is
+worked out and stored. Each console then sees the dates in its own time. The one thing it can't know
+is that you changed the clock between saving and uploading: that save gets a wrong date, or none.
 
 *Ajustes → Reloj* (Settings → Clock): choose a city. At boot, once there is Wi-Fi and no game open,
 it gets the time from the internet (NTP), including daylight saving, and corrects the console if it
@@ -82,8 +102,8 @@ mind that:
 ## Which save is recommended
 
 The dates on which each save was written are compared, and the newest one is recommended. If a date
-is unknown, the app says so and preselects the cloud one. The date depends on the clock being right
-when the game was saved. The save you don't choose isn't lost: it stays in the history or in the
+is unknown, the app says so and preselects the cloud one. It doesn't matter if
+the consoles are set to different times. The save you don't choose isn't lost: it stays in the history or in the
 backup on the SD card. When [getting a console back](#getting-a-console-back), the cloud one is
 preselected instead.
 

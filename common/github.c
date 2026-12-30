@@ -182,20 +182,6 @@ static SsResult renew(void)
 
 // ---- Requests ----
 
-static uint32_t parseDate(const char *s) // "Tue, 29 Dec 2026 12:19:11 GMT"
-{
-    static const char mon[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
-    char m[4];
-    if (strlen(s) < 25) return 0;
-    snprintf(m, sizeof(m), "%.3s", s + 8);
-    const char *k = strstr(mon, m);
-    int d = atoi(s + 5), y = atoi(s + 12), mo = k ? (int)(k - mon) / 3 + 1 : 0;
-    if (!mo || y < 2020) return 0;
-    if (mo <= 2) { y--; mo += 12; } // days since 1970, with the year starting in March
-    long days = 365L * y + y / 4 - y / 100 + y / 400 + (153 * (mo - 3) + 2) / 5 + d - 719469;
-    return (uint32_t)days * 86400u + (uint32_t)(atoi(s + 17) * 3600 + atoi(s + 20) * 60 + atoi(s + 23));
-}
-
 static SsResult attempt(const GhCall *c, int *status, bool *answered)
 {
     static char req[2048];
@@ -219,7 +205,7 @@ static SsResult attempt(const GhCall *c, int *status, bool *answered)
     if (r == SS_OK) r = httpHead(&h);
     if (r != SS_OK) return r;
     *answered = true;
-    if (parseDate(h.date)) g_ghDate = parseDate(h.date);
+    if (httpDate(h.date)) g_ghDate = httpDate(h.date);
     bool good = h.status == 200 || h.status == 201;
     for (;;) {
         r = httpBody(&data, &got);
@@ -753,7 +739,7 @@ bool ghAddVersion(GhPlan *p, GhGame *g, const GhVersion *v)
     return true;
 }
 
-typedef struct { const SsReq *q; uint64_t tid; uint32_t parent, saved; char digest[65]; } SaveCtx;
+typedef struct { const SsReq *q; uint64_t tid; uint32_t parent, saved, now; char digest[65]; } SaveCtx;
 
 static void planSave(void *ctx, GhPlan *p)
 {
@@ -774,7 +760,8 @@ static void planSave(void *ctx, GhPlan *p)
     v.version = v.file = s->parent + 1;
     v.size = s->q->len;
     v.created = g_ghDate;
-    v.saved = s->saved;
+    // The console's clock may say anything: what counts is how long ago it was saved.
+    v.saved = s->saved ? g_ghDate - (s->now > s->saved ? s->now - s->saved : 0) : 0;
     strcpy(v.digest, s->digest);
     strcpy(v.dev, s_cfg->device);
     strcpy(v.devName, me.name);
@@ -799,7 +786,7 @@ static uint32_t param(const char *path, const char *key)
 
 static SsResult putSave(const SsReq *q, uint64_t tid, int *status)
 {
-    SaveCtx c = {.q = q, .tid = tid, .parent = param(q->path, "parent="), .saved = param(q->path, "saved=")};
+    SaveCtx c = {.q = q, .tid = tid, .parent = param(q->path, "parent="), .saved = param(q->path, "saved="), .now = param(q->path, "now=")};
     char b[16];
     const char *d = strstr(q->path, "digest=");
     if (!d || strlen(d + 7) < 64) { *status = 400; return SS_OK; }

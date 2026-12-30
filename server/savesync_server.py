@@ -113,6 +113,28 @@ def local(t):
     return calendar.timegm(time.localtime(t)) if t else 0
 
 
+def console_clock(q):
+    """How to turn a real date into the time a console's clock would say, whatever it is set to. If it is
+    about a time zone, exactly that. Versions before 0.3 don't say what time they have: the server's zone."""
+    now = q.get("now", [""])[0]
+    if not re.fullmatch(r"\d{1,10}", now):
+        return local
+    off = int(now) - int(time.time())
+    zone = round(off / 900) * 900
+    off = zone if abs(off - zone) < 120 else off
+    return lambda t: max(1, t + off) if t else 0
+
+
+def real_time(saved, q):
+    """When it was saved, in real time: by the console's clock, how long ago it was."""
+    now = q.get("now", [""])[0]
+    if not saved:
+        return 0
+    if re.fullmatch(r"\d{1,10}", now):
+        return max(1, int(time.time()) - max(0, int(now) - saved))
+    return int(time.mktime((*time.gmtime(saved)[:8], -1)))  # before 0.3: in the server's zone
+
+
 def icon_png(data):
     """3DS icon (RGB565 in 8x8 blocks, Morton order) to PNG."""
     px = struct.unpack("<2304H", data)
@@ -166,6 +188,11 @@ class Store:
                                     ("devices", "prev", "TEXT NOT NULL DEFAULT ''")):
             if column not in [c["name"] for c in self.db.execute(f"PRAGMA table_info({table})")]:
                 self.run(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+        with self.lock, self.db:
+            if self.db.execute("PRAGMA user_version").fetchone()[0] < 1:  # save dates used to be in local time
+                for r in self.db.execute("SELECT rowid, saved FROM versions WHERE saved>0").fetchall():
+                    self.db.execute("UPDATE versions SET saved=? WHERE rowid=?", (real_time(r["saved"], {}), r["rowid"]))
+                self.db.execute("PRAGMA user_version=1")
 
     def one(self, sql, *args):
         with self.lock:
@@ -261,12 +288,12 @@ class Store:
                 out.append(struct.pack("<Q", int(tid, 16)) + row["data"])
         return b"".join(out)
 
-    def overview(self, user_id):
+    def overview(self, user_id, clock=local):
         """Everything the app shows about the account: consoles and games, installed here or not."""
         hx = lambda s: (s or "").encode().hex() or "-"
         devices = self.all("SELECT * FROM devices WHERE user_id=? ORDER BY created, rowid", user_id)
-        out = [f"t {local(time.time())}\n"]
-        out += [f"d {d['id']} {hx(d['name'])} {d['design'] or '-'} {local(d['seen'])} {d['hw'] or '-'}\n" for d in devices]
+        out = [f"t {clock(int(time.time()))}\n"]
+        out += [f"d {d['id']} {hx(d['name'])} {d['design'] or '-'} {clock(d['seen'])} {d['hw'] or '-'}\n" for d in devices]
         where = {}
         for i, d in enumerate(devices):
             for r in self.all("SELECT tid FROM library WHERE device=?", d["id"]):
@@ -275,8 +302,8 @@ class Store:
         for g in self.games(user_id):
             if not (g["selected"] or g["version"] or g["tid"] in where):
                 continue
-            out.append(f"g {g['tid']} {g['selected']} {int(g['tid'] in icons)} {g['version'] or 0} {local(g['created'] or 0)} "
-                       f"{g['saved'] or 0} {g['size'] or 0} {g['dev_id'] or '-'} {hx(g['device'])} {g['design'] or '-'} "
+            out.append(f"g {g['tid']} {g['selected']} {int(g['tid'] in icons)} {g['version'] or 0} {clock(g['created'] or 0)} "
+                       f"{clock(g['saved'] or 0)} {g['size'] or 0} {g['dev_id'] or '-'} {hx(g['device'])} {g['design'] or '-'} "
                        f"{','.join(where.get(g['tid'], [])) or '-'} {hx(g['name'])}\n")
         return "".join(out) + "end\n"
 
@@ -385,10 +412,10 @@ class Store:
         return self.all("""SELECT v.version, v.created, v.size, v.pinned, v.device, v.saved, COALESCE(NULLIF(d.design,''), v.design) design
             FROM versions v LEFT JOIN devices d ON d.id=v.dev_id WHERE v.user_id=? AND v.tid=? ORDER BY v.version DESC""", user_id, tid)
 
-    def history_text(self, user_id, tid):
-        # The console knows nothing about time zones: it is sent the local time.
-        out = [f"{v['version']} {local(v['created'])} {v['size']} {v['pinned']} {v['device'].encode().hex() or '-'} "
-               f"{v['design'] or '-'} {v['saved']}\n" for v in self.history(user_id, tid)[:MAX_PINNED + KEEP_VERSIONS]]
+    def history_text(self, user_id, tid, clock=local):
+        # The console knows nothing about time zones: it is sent the dates in its own time.
+        out = [f"{v['version']} {clock(v['created'])} {v['size']} {v['pinned']} {v['device'].encode().hex() or '-'} "
+               f"{v['design'] or '-'} {clock(v['saved'])}\n" for v in self.history(user_id, tid)[:MAX_PINNED + KEEP_VERSIONS]]
         return "".join(out) + "end\n"
 
 
@@ -626,13 +653,13 @@ class Handler(BaseHTTPRequestHandler):
             saved = q.get("saved", ["0"])[0]
             saved = int(saved) if re.fullmatch(r"\d{1,10}", saved) else 0
             if self.command == "POST" and not m[2] and re.fullmatch(r"\d{1,9}", parent):
-                v = self.store.put_save(dev["user_id"], m[1], int(parent), digest, data, dev["name"], dev["id"], dev["design"], saved)
+                v = self.store.put_save(dev["user_id"], m[1], int(parent), digest, data, dev["name"], dev["id"], dev["design"], real_time(saved, q))
                 return (200, f"{v}\n".encode()) if v else (409, b"conflicto\n")
         m = re.fullmatch(r"/v1/(history|restore|pin)/([0-9A-F]{16})(?:/(\d{1,9}))?", url.path)
         if m and TID_RE.match(m[2]):
             what, tid, uid = m[1], m[2], dev["user_id"]
             if what == "history" and self.command == "GET" and not m[3]:
-                return 200, self.store.history_text(uid, tid).encode()
+                return 200, self.store.history_text(uid, tid, console_clock(parse_qs(url.query))).encode()
             q = parse_qs(url.query)
             if what == "pin" and self.command == "POST" and m[3] and q.get("on") in (["0"], ["1"]):
                 self.store.pin(uid, tid, int(m[3]), int(q["on"][0]))
@@ -642,7 +669,7 @@ class Handler(BaseHTTPRequestHandler):
                 v = self.store.promote(uid, tid, int(m[3]), dev, int(parent))
                 return (200, f"{v}\n".encode()) if v else (409, b"conflicto\n")
         if url.path == "/v1/overview" and self.command == "GET":
-            return 200, self.store.overview(dev["user_id"]).encode()
+            return 200, self.store.overview(dev["user_id"], console_clock(parse_qs(url.query))).encode()
         if self.command == "POST" and url.path in ("/v1/library", "/v1/icons", "/v1/icons/get", "/v1/me"):
             if len(data) > MAX_ICONS:
                 raise Reject(413, "demasiado grande")

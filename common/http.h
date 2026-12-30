@@ -8,5 +8,8 @@
 
 typedef struct { int status; bool chunked, close; char sha[65], mac[65], date[32]; } Head;
 SsResult httpHead(Head *h);
+uint32_t httpDate(const char *s); // of the Date header, seconds since 1970 in UTC; 0: not understood
+#define HTTP_TO_MAX 1800
+extern char *g_httpTo;            // if set, httpHead leaves the Location header there
 // Next piece of the body, whether it has a length or is chunked. *got = 0: end.
 SsResult httpBody(const void **data, uint32_t *got);

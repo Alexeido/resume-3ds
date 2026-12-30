@@ -8,6 +8,7 @@
 #include "scan.h"
 #include "tz.h"
 #include "ui.h"
+#include "update.h"
 
 // back[] in inputRows and hints[] in screens.c follow this order.
 typedef enum { S_HOME, S_GAME, S_HISTORY, S_SETTINGS, S_NEWS, S_DESIGN, S_CLOCK, S_PICK, S_MERGE, S_SERVER, S_NAME, S_SCAN, S_GHCODE, S_GHREPO, S_WHO } Screen;
@@ -15,7 +16,7 @@ typedef enum { S_HOME, S_GAME, S_HISTORY, S_SETTINGS, S_NEWS, S_DESIGN, S_CLOCK,
 typedef enum {
     A_NONE, A_RESET, A_TOGGLE, A_HISTORY, A_CLOUD, A_LOCAL, A_UNDO, A_VERSION, A_OPEN, A_KEEP,
     A_SERVER, A_CONSOLE, A_TEST, A_AUTO, A_MODULE, A_CLOCK, A_CLOCKSW, A_CLOCKNOW, A_CITY,
-    A_KEEPSRV, A_GITHUB, A_GHALL, A_GHPICK, A_GHNEW, A_GHGIVE, A_GHAGAIN, A_SCAN, A_TYPE, A_CODE, A_NAMEOK, A_NAMETYPE, A_WHO, A_NOTME, A_NEWONE,
+    A_KEEPSRV, A_GITHUB, A_GHALL, A_GHPICK, A_GHNEW, A_GHGIVE, A_GHAGAIN, A_SCAN, A_TYPE, A_CODE, A_NAMEOK, A_NAMETYPE, A_WHO, A_NOTME, A_NEWONE, A_UPDATE,
 } Action;
 typedef enum { SW_NONE, SW_OFF, SW_ON } Switch;
 typedef struct { // one row: what is shown and what it does

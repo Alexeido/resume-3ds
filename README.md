@@ -29,7 +29,10 @@ Resume keeps the save data of your Nintendo 3DS in the cloud, on consoles runnin
 - **History.** 30 versions per game, plus up to 50 pinned ones that never expire.
 - **Your saves stay yours.** They go to a private repository in your GitHub account or to a server
   you run yourself.
-- **The right time.** A separate module gets the time from the internet at boot, including daylight saving.
+- **The right time, or yours.** If you want, a separate module gets the time from the internet at boot,
+  including daylight saving. If you'd rather keep your console on another date, that's fine too: the
+  dates of your saves are corrected when they are uploaded.
+- **Updates itself.** When there is a new version, the app offers to install it.
 
 Not covered: cartridges (their save travels with them), system apps such as the camera, DSiWare, and
 the extra data (*extdata*) some games store separately.
@@ -54,13 +57,18 @@ now the released files only work with your own server.
 
 ## Getting started
 
-Download `Resume.cia` or `Resume.3dsx` from
-[Releases](https://github.com/Alexeido/resume-3ds/releases). You only need one of them; the `.cia`
-is recommended, because it adds the HOME menu icon.
+<img src="docs/qr-fbi.png" alt="QR code to install Resume.cia with FBI" width="220" align="right">
+
+With FBI on the console, choose *Remote Install → Scan QR Code* and point it at this code: it installs
+the latest `Resume.cia`. That file is all you need on the console: the background modules come inside.
+
+You can also download it from [Releases](https://github.com/Alexeido/resume-3ds/releases). If you
+prefer the Homebrew Launcher, use `Resume.3dsx` **instead**: it is the same app without the HOME menu
+icon.
 
 1. Back up your SD card.
 2. In Luma's settings (hold SELECT at boot), turn on *Enable loading external FIRMs and modules*.
-3. Install `Resume.cia` with FBI, or copy `Resume.3dsx` to `/3ds/`.
+3. Install `Resume.cia` with the QR code, or copy `Resume.3dsx` to `/3ds/`.
 4. Open Resume and follow the steps.
 5. Once you trust it, turn on *Ajustes → Arranque automático* (Settings → Autostart) and reboot.
 

@@ -23,7 +23,7 @@ checks = {
     "magic": c[0x100:0x104] == b"NCCH",
     "tid": struct.unpack_from("<Q", c, 0x118)[0] == struct.unpack_from("<Q", e, 0x200)[0] == 0x00040000005A5D00,
     "svc": {43, 45, 51, 101} <= calls,
-    "services": {"fs:USER", "am:u", "soc:U", "ps:ps", "cfg:u", "APT:U", "ptm:u", "ndm:u"} <= services,
+    "services": {"fs:USER", "am:u", "am:net", "soc:U", "ps:ps", "cfg:u", "APT:U", "ptm:u", "ndm:u"} <= services,
     "exefs": {".code", "icon", "banner"} <= sections,
     "romfs": struct.unpack_from("<I", c, 0x1B4)[0] > 0,
 }

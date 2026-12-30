@@ -1,3 +1,4 @@
+#define _GNU_SOURCE // strcasestr
 #include "net.h"
 #include <arpa/inet.h>
 #include <errno.h>
@@ -10,6 +11,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 #include "bearssl.h"
+#include "http.h"
 #include "plat.h"
 #include "roots.h"
 
@@ -80,6 +82,12 @@ static SsResult dial(const char *host, uint16_t port)
     return failed("tcp a medias", ENOTCONN);
 }
 
+void netClose(void)
+{
+    if (s_fd >= 0) close(s_fd);
+    s_fd = -1;
+}
+
 static bool again(void) { return errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR; }
 
 static SsResult rawSend(const void *data, uint32_t len)
@@ -116,6 +124,11 @@ static SsResult rawRecv(void *buf, uint32_t cap, uint32_t *got)
 //
 // GitHub signs nothing with a key of ours: there (NET_TLS_CHECK) it is validated, or anyone
 // in between could steal the token.
+//
+// The user may have the console's clock on any date. If the certificate is not valid on it, the date
+// is asked for over plain HTTP and it is tried once more. Anyone in between could lie about it, but
+// not to a date before this build: the most they gain is passing off a certificate that has expired
+// since then, and only with its private key.
 
 typedef struct {
     const br_x509_class *vtable;
@@ -153,6 +166,28 @@ static AnyCert s_cert;
 static br_x509_minimal_context s_real;
 static unsigned char s_rec[BR_SSL_BUFSIZE_MONO];
 
+#define DATE_HOST "connectivitycheck.gstatic.com" // GitHub doesn't give the date without encryption
+static uint32_t s_ahead; // how far the console's clock is from the real date, if it had to be asked for
+
+static bool askDate(void)
+{
+    static const char ask[] = "GET /generate_204 HTTP/1.1\r\nHost: " DATE_HOST "\r\nUser-Agent: " SS_AGENT "\r\nConnection: close\r\n\r\n";
+    char b[1024], *d = NULL;
+    uint32_t n = 0, got = 1, t;
+    netClose();
+    if (dial(DATE_HOST, 80) == SS_OK && rawSend(ask, sizeof(ask) - 1) == SS_OK)
+        while (!d && got && n < sizeof(b) - 1 && rawRecv(b + n, sizeof(b) - 1 - n, &got) == SS_OK) {
+            b[n += got] = '\0';
+            d = strcasestr(b, "\nDate: ");
+            if (d && !strchr(d + 1, '\n')) d = NULL;
+        }
+    netClose();
+    t = d ? httpDate(d + 7) : 0;
+    if (t < BUILD_TIME) return false;
+    s_ahead = plNow() - t;
+    return true;
+}
+
 static bool tlsSetup(const char *host, bool check)
 {
     static const uint16_t suites[] = {
@@ -174,7 +209,7 @@ static bool tlsSetup(const char *host, bool check)
     br_ssl_engine_set_default_aes_gcm(e);
     s_cert.vtable = &s_anyVt;
     if (check) {
-        uint32_t now = plNow();
+        uint32_t now = plNow() - s_ahead;
         br_x509_minimal_init(&s_real, &br_sha256_vtable, s_roots, sizeof(s_roots) / sizeof(*s_roots));
         br_x509_minimal_set_rsa(&s_real, br_rsa_pkcs1_vrfy_get_default());
         br_x509_minimal_set_ecdsa(&s_real, br_ec_get_default(), br_ecdsa_vrfy_asn1_get_default());
@@ -228,12 +263,6 @@ static SsResult tlsRun(unsigned target, bool *closed)
 
 bool netIsOpen(void) { return s_fd >= 0; }
 
-void netClose(void)
-{
-    if (s_fd >= 0) close(s_fd);
-    s_fd = -1;
-}
-
 bool netClockWrong(void)
 {
     int e = br_ssl_engine_last_error(&s_cc.eng);
@@ -245,10 +274,14 @@ SsResult netOpen(const char *host, uint16_t port, NetKind kind)
     netClose();
     s_tls = kind != NET_PLAIN;
     s_failed[0] = '\0';
-    SsResult r = dial(host, port);
-    if (r == SS_OK && s_tls) {
+    SsResult r;
+    for (int tries = 0;; tries++) {
+        r = dial(host, port);
+        if (r != SS_OK || !s_tls) break;
         r = tlsSetup(host, kind == NET_TLS_CHECK) ? tlsRun(BR_SSL_SENDAPP, NULL) : SS_ERR_NET;
-        if (r == SS_ERR_NET) failed("tls", br_ssl_engine_last_error(&s_cc.eng));
+        if (r != SS_ERR_NET) break;
+        int e = br_ssl_engine_last_error(&s_cc.eng);
+        if (tries || e != BR_ERR_X509_EXPIRED || !askDate()) { failed("tls", e); break; }
     }
     if (r != SS_OK) netClose();
     return r;

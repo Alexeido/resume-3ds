@@ -33,6 +33,7 @@ class GitHub(ThreadingHTTPServer):
         self.port, self.lock, self.requests = self.server_port, threading.RLock(), []
         self.access, self.refresh, self.pending = set(), set(), {}
         self.expiring, self.waits, self.deny, self.interval = True, 1, None, 5
+        self.release = None     # (version, {file: contents}) published in any repository
         self.before = None      # before(path): to step in halfway; returns a status, "cut" or "swallow"
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
@@ -101,6 +102,15 @@ class Handler(BaseHTTPRequestHandler):
             url = urlsplit(self.path)
             if url.path.startswith("/login/"):
                 return self.login(url.path, {k: v[0] for k, v in parse_qs(body.decode()).items()})
+            m = re.fullmatch(r"/([^/]+/[^/]+)/releases/(latest/download|download/v([\d.]+))/(.+)", url.path)
+            if m:  # the first hop gives the version and the second one goes to another site, with a very long address
+                version, files = gh.release or ("", {})
+                if m[4] not in files or m[3] not in (None, version):
+                    return self.reply(404, {"message": "Not Found"})
+                return self.move(f"https://github.com/{m[1]}/releases/download/v{version}/{m[4]}" if not m[3] else
+                                 f"https://release-assets.githubusercontent.com/asset/{m[4]}?jwt={'x' * 900}")
+            if url.path.startswith("/asset/"):
+                return self.reply(200, gh.release[1][url.path[7:]], "application/octet-stream")
             token = re.fullmatch(r"Bearer (\S+)", self.headers.get("Authorization", ""))
             if not token or token[1] not in gh.access:
                 return self.reply(401, {"message": "Bad credentials", "status": "401"}, close=True)  # this is how the real one answers: without a length
@@ -108,6 +118,12 @@ class Handler(BaseHTTPRequestHandler):
             self.api(url, body)
 
     do_POST = do_PUT = do_GET
+
+    def move(self, to):
+        self.send_response(302)
+        self.send_header("Content-Length", "0")
+        self.send_header("Location", to)
+        self.end_headers()
 
     def login(self, path, form):
         gh = self.server

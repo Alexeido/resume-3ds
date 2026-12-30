@@ -302,7 +302,7 @@ static SsResult syncList(void)
 
 static SsResult upload(uint64_t tid, SsGameState *g, uint32_t parent, const char *tmp)
 {
-    char path[176], t[17], d[65];
+    char path[192], t[17], d[65];
     PackInfo info;
     int status;
     PlFile f;
@@ -311,8 +311,8 @@ static SsResult upload(uint64_t tid, SsGameState *g, uint32_t parent, const char
     if (st != PL_OK) return st == PL_BUSY ? SS_CANCELLED : SS_ERR_SAVE;
     ssFormatTid(tid, t);
     toHex(info.digest, 32, d);
-    snprintf(path, sizeof(path), "/v1/save/%s?parent=%lu&digest=%s&saved=%lu", t, (unsigned long)parent, d,
-             (unsigned long)plSaveTime(tid));
+    snprintf(path, sizeof(path), "/v1/save/%s?parent=%lu&digest=%s&saved=%lu&now=%lu", t, (unsigned long)parent, d,
+             (unsigned long)plSaveTime(tid), (unsigned long)plNow());
     if (!plOpenRead(tmp, &f, &size)) return SS_ERR_IO;
     SsReq q = {.method = "POST", .path = path, .file = f, .len = size, .maxReply = 64};
     memcpy(q.sha, info.sha, 32);

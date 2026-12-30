@@ -9,6 +9,7 @@
 // What has been received and not read yet is s_in[s_at..s_end).
 static char s_in[2048];
 static uint32_t s_at, s_end;
+char *g_httpTo;
 static struct { bool chunked, crlf, done, toEnd; uint32_t left; } s_body;
 
 static SsResult fill(void)
@@ -42,9 +43,24 @@ static bool headerValue(const char *line, const char *name, char *out, size_t ca
     return true;
 }
 
+uint32_t httpDate(const char *s) // "Tue, 29 Dec 2026 12:19:11 GMT"
+{
+    static const char mon[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    char m[4];
+    if (strlen(s) < 25) return 0;
+    snprintf(m, sizeof(m), "%.3s", s + 8);
+    const char *k = strstr(mon, m);
+    int d = atoi(s + 5), y = atoi(s + 12), mo = k ? (int)(k - mon) / 3 + 1 : 0;
+    if (!mo || y < 2020) return 0;
+    if (mo <= 2) { y--; mo += 12; } // days since 1970, with the year starting in March
+    long days = 365L * y + y / 4 - y / 100 + y / 400 + (153 * (mo - 3) + 2) / 5 + d - 719469;
+    return (uint32_t)days * 86400u + (uint32_t)(atoi(s + 17) * 3600 + atoi(s + 20) * 60 + atoi(s + 23));
+}
+
 SsResult httpHead(Head *h)
 {
-    char line[256], v[24];
+    static char line[1800]; // where GitHub sends its downloads takes up more than 1000
+    char v[24];
     bool haveLen = false;
     memset(h, 0, sizeof(*h));
     memset(&s_body, 0, sizeof(s_body));
@@ -77,6 +93,7 @@ SsResult httpHead(Head *h)
             haveLen = true;
         } else if (headerValue(line, "Transfer-Encoding", v, sizeof(v))) h->chunked = strcasecmp(v, "chunked") == 0;
         else if (headerValue(line, "Connection", v, sizeof(v))) h->close |= strcasecmp(v, "close") == 0;
+        else if (g_httpTo && headerValue(line, "Location", g_httpTo, HTTP_TO_MAX)) continue;
         else if (headerValue(line, "Date", h->date, sizeof(h->date))) continue;
         else if (!headerValue(line, "X-SS-SHA256", h->sha, sizeof(h->sha))) headerValue(line, "X-SS-MAC", h->mac, sizeof(h->mac));
     }
