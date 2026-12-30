@@ -134,7 +134,7 @@ def icon():
 
     def cloud(d, x, y, s):
         disc(d, x + .23 * s, y + .43 * s, .20 * s); disc(d, x + .50 * s, y + .30 * s, .28 * s); disc(d, x + .78 * s, y + .42 * s, .21 * s)
-        d.rounded_rectangle([(x + .05 * s) * K, (y + .36 * s) * K, (x + .97 * s) * K, (y + .63 * s) * K], .135 * s * K, fill=255)
+        d.rectangle([(x + .23 * s) * K, (y + .36 * s) * K, (x + .78 * s) * K, (y + .63 * s) * K], fill=255)
 
     def arrow(x, up, y=18.4, h=14.2, w=2.3, head=5.4, tall=6.2):
         k, tip, end = (1, y, y + h) if up else (-1, y + h, y)
@@ -151,6 +151,7 @@ def icon():
     put(grad((.38, (60, 160, 235)), (.72, (22, 96, 190))), arrow(18.6, True))
     put(grad((.38, (140, 200, 60)), (.72, (70, 160, 40))), arrow(29.4, False))
     im.resize((48, 48), Image.LANCZOS).save(HERE / "icon.png")
+    im.resize((512, 512), Image.LANCZOS).save(HERE / "icon-512.png")  # for GitHub
 
 
 def sound():

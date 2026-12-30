@@ -29,14 +29,14 @@ Keep in mind that:
 - Saves are not encrypted inside the repository.
 - 30 versions of each game are kept, plus the pinned ones (up to 50). The ones that are removed stay
   in the git history, so the repository only grows. If it ever gets too big, create another one.
-- The console's date must be right, or it won't be able to check that it is talking to GitHub.
 - Moving from a server to GitHub, or the other way round, doesn't copy the history. Each console
   uploads what it has and asks if it doesn't match.
 
 ## If you build the app
 
 The app has to be registered with GitHub, once for everybody using that `.cia`. No secrets or keys
-are needed. Whatever is left empty in `github.mk` doesn't show up in the app.
+are needed. Whatever is left empty in `github.mk` doesn't show up in the app. The *Automatic GitHub* registration
+is already there; a fork should use its own, because people see its name when they sign in.
 
 For *Automatic GitHub*, an *OAuth App*: Settings → Developer settings → OAuth Apps → New OAuth App,
 with any name and URLs, and **Enable Device Flow** ticked. Its *Client ID* goes in `GH_OAUTH_ID`.
