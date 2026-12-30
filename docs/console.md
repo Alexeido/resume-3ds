@@ -204,7 +204,8 @@ descarga", Undo the last download).
 - When you open a selected game, the server has 5 seconds to answer. If it does, there are up to 15
   in total to download the save; if not, the game starts anyway, and for two minutes it isn't even tried.
 - It only waits longer if the save was already being written: stopping there would break it.
-- With a game open, the module doesn't use the network.
+- With a game open, the module only uses the network to upload its save (*Subir mientras juegas*, Upload while you play) and
+  to sync on opening the lid.
 
 On an Old 3DS, games that reboot the console when opened may start before there is Wi-Fi: for those,
 what counts is what was synced before opening them.
