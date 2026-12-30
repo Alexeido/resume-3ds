@@ -1,5 +1,5 @@
 """Checks the .cia: identity, permissions the app needs, icon, banner and romfs."""
-import struct, sys
+import pathlib, struct, sys
 
 d = open(sys.argv[1], "rb").read()
 al = lambda x: (x + 63) & ~63
@@ -34,3 +34,8 @@ v = struct.unpack_from(">H", d, al(al(al(head) + cert) + tik) + 0x140 + 0x9C)[0]
 print(f"cia: OK (version {v >> 10}.{v >> 4 & 63}.{v & 15}, {len(d)} bytes)")
 if len(sys.argv) > 2 and sys.argv[2] != f"{v >> 10}.{v >> 4 & 63}.{v & 15}":
     sys.exit(f"cia: BAD version, expected {sys.argv[2]}")
+# The romfs has to be the one of this build: with another one, the console gets the wrong modules.
+if len(sys.argv) > 3:
+    wrong = [f.name for f in pathlib.Path(sys.argv[3]).rglob("*") if f.is_file() and f.read_bytes() not in c]
+    if wrong:
+        sys.exit(f"cia: BAD romfs, these are not the ones inside: {wrong}")

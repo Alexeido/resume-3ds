@@ -112,9 +112,9 @@ $(B)/Resume.3dsx: $(B)/app.elf $(ROMFS) $(B)/app.smdh tests/check_cxi.py
 	$(TOOLS)/3dsxtool $(B)/app.elf $@ --smdh=$(B)/app.smdh --romfs=$(B)/romfs
 
 $(B)/Resume.cia: $(B)/version.txt $(B)/app.elf $(ROMFS) $(B)/app.smdh $(B)/app.bnr app/app.rsf tests/check_cia.py
-	$(TOOLS)/makerom -f cia -target t -exefslogo -major $(word 1,$(subst ., ,$(VERSION))) -minor $(word 2,$(subst ., ,$(VERSION))) -micro $(word 3,$(subst ., ,$(VERSION))) -elf $(B)/app.elf -rsf app/app.rsf -icon $(B)/app.smdh -banner $(B)/app.bnr -o $@
+	$(TOOLS)/makerom -f cia -target t -exefslogo -major $(word 1,$(subst ., ,$(VERSION))) -minor $(word 2,$(subst ., ,$(VERSION))) -micro $(word 3,$(subst ., ,$(VERSION))) -elf $(B)/app.elf -rsf app/app.rsf -DROMFS=$(B)/romfs -icon $(B)/app.smdh -banner $(B)/app.bnr -o $@
 	grep -qF "$(VERSION)" $(B)/app.elf
-	python3 tests/check_cia.py $@ $(VERSION)
+	python3 tests/check_cia.py $@ $(VERSION) $(B)/romfs
 
 # To test the console layer in an emulator (see tests/test_emu.py).
 emu: $(B)/emu_engine.3dsx $(B)/emu_clock.3dsx $(B)/emu_module.3dsx $(B)/emu_app.3dsx
