@@ -1,0 +1,1364 @@
+msgid ""
+msgstr "Language: pt\nContent-Type: text/plain; charset=UTF-8\n"
+
+msgid "la consola no se conecta a la wifi (estado %lu, error %lu). Prueba la conexión en Configuración de la consola"
+msgstr "a consola não se liga ao Wi-Fi (estado %lu, erro %lu). Testa a ligação nas Definições da consola"
+
+msgid "no se puede comprobar que esto es GitHub: su certificado no vale para la fecha de hoy. Mira si hay una versión nueva de Resume"
+msgstr "não é possível confirmar que isto é o GitHub: o certificado não é válido para a data de hoje. Vê se há uma versão nova do Resume"
+
+msgid "hay internet, pero GitHub no responde (%s)"
+msgstr "há internet, mas o GitHub não responde (%s)"
+
+msgid "se ha cortado"
+msgstr "ligação cortada"
+
+msgid "hay internet, pero tu servidor no responde (%s). Mira si la dirección ha cambiado"
+msgstr "há internet, mas o teu servidor não responde (%s). Vê se o endereço mudou"
+
+msgid "hay internet, pero la conexión con tu servidor se ha cortado"
+msgstr "há internet, mas a ligação ao teu servidor foi cortada"
+
+msgid "esta wifi no deja salir a internet: seguramente pide entrar por una página web"
+msgstr "este Wi-Fi não dá acesso à internet: deve pedir para entrar numa página web"
+
+msgid "hay wifi pero no hay internet (%s)"
+msgstr "há Wi-Fi mas não há internet (%s)"
+
+msgid "No se pudo leer la lista de juegos de la SD."
+msgstr "Não foi possível ler a lista de jogos do cartão SD."
+
+msgid "Ya hay 256 juegos marcados: es el máximo."
+msgstr "Já há 256 jogos marcados: é o máximo."
+
+msgid "No se pudo guardar la lista en la SD."
+msgstr "Não foi possível guardar a lista no cartão SD."
+
+msgid "No hay memoria para conectar."
+msgstr "Não há memória para ligar."
+
+msgid "Mirando tu cuenta..."
+msgstr "A ver a tua conta..."
+
+msgid "No se pudo guardar en la SD."
+msgstr "Não foi possível guardar no cartão SD."
+
+msgid "Servidor guardado."
+msgstr "Servidor guardado."
+
+msgid "Código que da la web del servidor"
+msgstr "Código mostrado na página do servidor"
+
+msgid "Esa dirección no es válida."
+msgstr "Esse endereço não é válido."
+
+msgid "Probando el servidor..."
+msgstr "A testar o servidor..."
+
+msgid "Dirección, p. ej. saves.midominio.com"
+msgstr "Endereço, p. ex. saves.meudominio.com"
+
+msgid "Un momento, que acabe lo anterior."
+msgstr "Um momento, ainda estou a acabar o anterior."
+
+msgid "Preparando el repositorio..."
+msgstr "A preparar o repositório..."
+
+msgid "Ese repositorio es público y cualquiera vería tus partidas. Hazlo privado en GitHub o usa otro."
+msgstr "Esse repositório é público e qualquer pessoa veria os teus dados. Torna-o privado no GitHub ou usa outro."
+
+msgid "No se pudo entrar en GitHub: %s."
+msgstr "Não foi possível entrar no GitHub: %s."
+
+msgid "Le has cambiado el nombre al repositorio. Ponle otra vez el de antes."
+msgstr "O repositório mudou de nome. Volta a dar-lhe o anterior."
+
+msgid "Has dicho que no en GitHub. Prueba otra vez si ha sido sin querer."
+msgstr "Recusaste no GitHub. Tenta outra vez se foi sem querer."
+
+msgid "El código ha caducado sin usarse. Pide otro."
+msgstr "O código expirou sem ser usado. Pede outro."
+
+msgid "Todavía no hay ningún repositorio privado con permiso."
+msgstr "Ainda não há nenhum repositório privado com acesso."
+
+msgid "No hay memoria para la cámara. Escribe la dirección."
+msgstr "Não há memória para a câmara. Escreve o endereço."
+
+msgid "La cámara no arranca (0x%08lX). Escribe la dirección."
+msgstr "A câmara não arranca (0x%08lX). Escreve o endereço."
+
+msgid "Ese código no es de Resume. Usa el que sale en la web de tu servidor."
+msgstr "Esse código não é do Resume. Usa o da página do teu servidor."
+
+msgid "Guardando..."
+msgstr "A guardar..."
+
+msgid "Emparejando..."
+msgstr "A emparelhar..."
+
+msgid "Recuperando la consola..."
+msgstr "A recuperar a consola..."
+
+msgid "Es una que ya tenía"
+msgstr "É uma que já tinha"
+
+msgid "Sí, es esta"
+msgstr "Sim, é esta"
+
+msgid "Esta consola pasa a ser \"%s\", con sus partidas. Si \"%s\" es otra que sigues usando, dejará de sincronizar."
+msgstr "Esta consola passa a ser \"%s\", com os seus dados. Se \"%s\" é outra que ainda usas, deixará de sincronizar."
+
+msgid "Tu servidor es de una versión anterior y no sabe hacer esto. Actualízalo y prueba otra vez."
+msgstr "O teu servidor é de uma versão anterior e não sabe fazer isto. Atualiza-o e tenta outra vez."
+
+msgid "Esa consola ya no está en tu cuenta."
+msgstr "Essa consola já não está na tua conta."
+
+msgid "Buscando tus partidas..."
+msgstr "À procura dos teus dados..."
+
+msgid "Primero elige dónde guardar las partidas, en Ajustes."
+msgstr "Primeiro escolhe onde guardar os dados, em Opções."
+
+msgid "Todavía está con lo anterior. Prueba en un momento."
+msgstr "Ainda está ocupado com o anterior. Tenta daqui a pouco."
+
+msgid "No terminó: %s."
+msgstr "Não terminou: %s."
+
+msgid "Hay %lu juego(s) con dos partidas distintas. Ábrelos con A y elige una."
+msgstr "%lu jogo(s) com dados diferentes em dois sítios. Abre-os com A e escolhe."
+
+msgid "No hay ningún juego marcado. Márcalos con X."
+msgstr "Não há jogos marcados. Marca-os com X."
+
+msgid "En %lu juego(s) no se ha podido crear la partida. Ábrelos una vez y vuelve a sincronizar."
+msgstr "Não foi possível criar os dados de %lu jogo(s). Abre-os uma vez e volta a sincronizar."
+
+msgid "Partidas recuperadas: %lu. Otras %lu son de juegos sin instalar: se bajarán cuando los instales."
+msgstr "Dados recuperados: %lu. Outros %lu são de jogos não instalados: chegam quando os instalares."
+
+msgid "Partidas recuperadas: %lu. Sigue por donde ibas."
+msgstr "Dados recuperados: %lu. Continua onde ficaste."
+
+msgid "Hecho. %lu juego(s) aún no tienen partida: se subirá cuando la haya."
+msgstr "Feito. %lu jogo(s) ainda sem dados: serão enviados quando houver."
+
+msgid "Todo guardado en la nube."
+msgstr "Tudo guardado na nuvem."
+
+msgid "Todo sincronizado."
+msgstr "Tudo sincronizado."
+
+msgid "Leyendo el historial..."
+msgstr "A ler o histórico..."
+
+msgid "Que funcione solo"
+msgstr "Deixar funcionar sozinho"
+
+msgid "Activar"
+msgstr "Ativar"
+
+msgid "Con el arranque automático, las partidas se bajan al encender y se suben al cerrar cada juego, sin abrir esta app."
+msgstr "Com o arranque automático, os dados são recebidos ao ligar a consola e enviados ao fechar cada jogo, sem abrir esta app."
+
+msgid "Se ha dejado a medias. No se pierde nada: se terminará en la próxima."
+msgstr "Ficou a meio. Não se perde nada: acaba da próxima vez."
+
+msgid "No se pudo escribir en la SD."
+msgstr "Não foi possível escrever no cartão SD."
+
+msgid "La configuración queda para la próxima vez que abras la app."
+msgstr "A configuração fica para a próxima vez que abrires a app."
+
+msgid "GitHub ya no deja entrar a esta consola, o falta el repositorio. Ve a Ajustes, Servidor, GitHub."
+msgstr "O GitHub já não aceita esta consola, ou falta o repositório. Vai a Opções, Servidor, GitHub."
+
+msgid "Tu servidor ya no reconoce esta consola. Ve a Ajustes, Servidor."
+msgstr "O teu servidor já não reconhece esta consola. Vai a Opções, Servidor."
+
+msgid "No se pudo leer tu cuenta: %s. Prueba otra vez con \"Seguir como está\"."
+msgstr "Não foi possível ler a tua conta: %s. Tenta outra vez com \"Deixar como está\"."
+
+msgid "No se pudo leer tu cuenta: %s."
+msgstr "Não foi possível ler a tua conta: %s."
+
+msgid "La nube ha contestado algo que no se entiende."
+msgstr "A nuvem deu uma resposta que não se entende."
+
+msgid "Buscando una versión nueva..."
+msgstr "À procura de uma versão nova..."
+
+msgid "No se sabe dónde está el archivo de la app. Descarga la nueva desde GitHub."
+msgstr "Não se sabe onde está o ficheiro da app. Descarrega a nova no GitHub."
+
+msgid "Instalando la %s..."
+msgstr "A instalar a %s..."
+
+msgid "Hay una versión nueva"
+msgstr "Há uma versão nova"
+
+msgid "Actualizar"
+msgstr "Atualizar"
+
+msgid "Resume %s. Tienes la %s.\n\nSe descarga de GitHub. %s Tus partidas y ajustes se quedan como están."
+msgstr "Resume %s. Tens a %s.\n\nÉ descarregada do GitHub. %s Os teus dados e opções ficam como estão."
+
+msgid "Al acabar, la app se abre otra vez sola."
+msgstr "No fim, a app volta a abrir sozinha."
+
+msgid "Al acabar, tendrás que abrir la app otra vez."
+msgstr "No fim, terás de voltar a abrir a app."
+
+msgid "No se pudo mirar: %s."
+msgstr "Não foi possível verificar: %s."
+
+msgid "Ya tienes la última versión."
+msgstr "Já tens a última versão."
+
+msgid "En GitHub no hay ninguna versión publicada."
+msgstr "Não há nenhuma versão publicada no GitHub."
+
+msgid "No se ha podido reiniciar. Apaga la consola y enciéndela otra vez."
+msgstr "Não foi possível reiniciar. Desliga a consola e volta a ligá-la."
+
+msgid "No se pudo actualizar: %s. Sigues con la de antes."
+msgstr "Não foi possível atualizar: %s. Ficas com a anterior."
+
+msgid "La consola no ha dejado instalarla. Sigues con la de antes."
+msgstr "A consola não deixou instalar. Ficas com a anterior."
+
+msgid "Esa versión ya no está en GitHub."
+msgstr "Essa versão já não está no GitHub."
+
+msgid "Actualizada"
+msgstr "Atualizada"
+
+msgid "Salir"
+msgstr "Sair"
+
+msgid "La versión %s se pone al salir. Vuelve a abrir la app desde el Homebrew Launcher."
+msgstr "A versão %s fica ativa ao sair. Volta a abrir a app no Homebrew Launcher."
+
+msgid "Conectada otra vez con GitHub."
+msgstr "Ligada outra vez ao GitHub."
+
+msgid "No se pudo usar ese repositorio: %s."
+msgstr "Não foi possível usar esse repositório: %s."
+
+msgid "El código ha caducado o ya se ha usado. Pulsa otra vez \"Emparejar una consola\" en la web."
+msgstr "O código expirou ou já foi usado. Carrega outra vez em \"Emparelhar uma consola\" na página."
+
+msgid "No se pudo emparejar: %s."
+msgstr "Não foi possível emparelhar: %s."
+
+msgid "No ha funcionado"
+msgstr "Não funcionou"
+
+msgid "Guardar igual"
+msgstr "Guardar"
+
+msgid "%s: %s.\n\n¿Guardar esta dirección de todas formas?"
+msgstr "%s: %s.\n\nGuardar este endereço mesmo assim?"
+
+msgid "No se pudo: %s."
+msgstr "Não foi possível: %s."
+
+msgid "No se ha aceptado ese nombre."
+msgstr "Esse nome não foi aceite."
+
+msgid "Buscando tus juegos..."
+msgstr "À procura dos teus jogos..."
+
+msgid "Poniendo en hora..."
+msgstr "A acertar a hora..."
+
+msgid "Conexión correcta. Usuario: %s."
+msgstr "A ligação funciona. Utilizador: %s."
+
+msgid "La nube ha cambiado mientras tanto. Mira la lista otra vez."
+msgstr "A nuvem mudou entretanto. Vê a lista outra vez."
+
+msgid "Ya hay demasiadas partidas fijadas en este juego."
+msgstr "Este jogo já tem demasiados dados fixados."
+
+msgid "La nube no conoce este juego."
+msgstr "A nuvem não conhece este jogo."
+
+msgid "Usar la de la nube"
+msgstr "Usar os da nuvem"
+
+msgid "Usar la de esta consola"
+msgstr "Usar os desta consola"
+
+msgid "Sincronizar este juego"
+msgstr "Sincronizar este jogo"
+
+msgid "Su partida se guarda en la nube"
+msgstr "Os seus dados ficam na nuvem"
+
+msgid "En todas tus consolas"
+msgstr "Em todas as tuas consolas"
+
+msgid "Historial de partidas"
+msgstr "Histórico de dados"
+
+msgid "Volver a un punto anterior"
+msgstr "Voltar a um ponto anterior"
+
+msgid "Deshacer la última descarga"
+msgstr "Anular a última descarga"
+
+msgid "Recupera la copia guardada en la SD"
+msgstr "Recupera a cópia do cartão SD"
+
+msgid "Actual"
+msgstr "Atual"
+
+msgid "Consola nueva en tu cuenta"
+msgstr "Consola nova na tua conta"
+
+msgid "Dos partidas distintas: elige una"
+msgstr "Dados diferentes: escolhe uns"
+
+msgid "Elegir"
+msgstr "Escolher"
+
+msgid "De %s, %s"
+msgstr "De %s, %s"
+
+msgid "En la nube"
+msgstr "Na nuvem"
+
+msgid "Ya está"
+msgstr "Já está"
+
+msgid "Por bajar"
+msgstr "A chegar"
+
+msgid "Se queda la de %s"
+msgstr "Ficam os de: %s"
+
+msgid "esta consola"
+msgstr "esta consola"
+
+msgid "Aquí"
+msgstr "Aqui"
+
+msgid "Nube"
+msgstr "Nuvem"
+
+msgid "Seguir como está"
+msgstr "Deixar como está"
+
+msgid "GitHub, un repositorio"
+msgstr "GitHub, um repositório"
+
+msgid "Lo creas tú, y solo se entra en ese"
+msgstr "És tu que o crias, e só se acede a esse"
+
+msgid "GitHub automático"
+msgstr "GitHub automático"
+
+msgid "Entras con el móvil y se hace solo"
+msgstr "Entras no telemóvel e faz-se sozinho"
+
+msgid "Mi servidor, con el código QR"
+msgstr "O meu servidor, com o código QR"
+
+msgid "Escanear el código QR"
+msgstr "Ler o código QR"
+
+msgid "El que sale en su web, con la cámara"
+msgstr "O da página dele, com a câmara"
+
+msgid "Mi servidor, escribiéndolo"
+msgstr "O meu servidor, escrevendo-o"
+
+msgid "Escribir la dirección"
+msgstr "Escrever o endereço"
+
+msgid "Por ejemplo, saves.midominio.com"
+msgstr "Por exemplo, saves.meudominio.com"
+
+msgid "Emparejar con un código nuevo"
+msgstr "Emparelhar com um código novo"
+
+msgid "Si has quitado esta consola en la web"
+msgstr "Se tiraste esta consola na página"
+
+msgid "Guardar aquí las partidas"
+msgstr "Guardar aqui os dados"
+
+msgid "No sirve: lo puede ver cualquiera"
+msgstr "Não serve: qualquer pessoa o pode ver"
+
+msgid "Privado"
+msgstr "Privado"
+
+msgid "Público"
+msgstr "Público"
+
+msgid "Crear otro repositorio"
+msgstr "Criar outro repositório"
+
+msgid "1. Crea un repositorio"
+msgstr "1. Cria um repositório"
+
+msgid "Escanea el QR de arriba con el móvil"
+msgstr "Lê o QR de cima com o telemóvel"
+
+msgid "Dar permiso a otro"
+msgstr "Dar acesso a outro"
+
+msgid "2. Dale permiso a Resume"
+msgstr "2. Dá acesso ao Resume"
+
+msgid "Solo a ese repositorio, con el otro QR"
+msgstr "Só a esse repositório, com o outro QR"
+
+msgid "Ya está: buscar otra vez"
+msgstr "Já está: procurar outra vez"
+
+msgid "3. Ya está"
+msgstr "3. Já está"
+
+msgid "Sí, todos"
+msgstr "Sim, todos"
+
+msgid "Y los que instales después"
+msgstr "E os que instalares depois"
+
+msgid "No, los elijo yo"
+msgstr "Não, escolho eu"
+
+msgid "Uno a uno, de una lista"
+msgstr "Um a um, de uma lista"
+
+msgid "Sí, soy yo"
+msgstr "Sim, sou eu"
+
+msgid "Recuperar mis partidas"
+msgstr "Recuperar os meus dados"
+
+msgid "No, es otra"
+msgstr "Não, é outra"
+
+msgid "Una nueva, u otra de la cuenta"
+msgstr "Uma nova, ou outra da conta"
+
+msgid "Es una consola nueva"
+msgstr "É uma consola nova"
+
+msgid "Se añade a tu cuenta"
+msgstr "Junta-se à tua conta"
+
+msgid "%lu partida. Vista %s"
+msgstr "Dados de %lu jogo. Vista %s"
+
+msgid "%lu partidas. Vista %s"
+msgstr "Dados de %lu jogos. Vista %s"
+
+msgid "Servidor"
+msgstr "Servidor"
+
+msgid "GitHub o uno tuyo"
+msgstr "GitHub ou um teu"
+
+msgid "Con un código QR o escribiéndolo"
+msgstr "Com um código QR ou escrevendo-o"
+
+msgid "Esta consola"
+msgstr "Esta consola"
+
+msgid "Nombre y dibujo"
+msgstr "Nome e imagem"
+
+msgid "Arranque automático"
+msgstr "Arranque automático"
+
+msgid "Sincroniza sin abrir esta app"
+msgstr "Sincroniza sem abrir esta app"
+
+msgid "Todos los juegos oficiales"
+msgstr "Todos os jogos oficiais"
+
+msgid "Subir mientras juegas"
+msgstr "Enviar enquanto jogas"
+
+msgid "Y al cerrar la tapa"
+msgstr "E ao fechar a consola"
+
+msgid "Reloj"
+msgstr "Relógio"
+
+msgid "Desactivado: la hora la pones tú"
+msgstr "Desativado: és tu que acertas a hora"
+
+msgid "Música"
+msgstr "Música"
+
+msgid "Sin música"
+msgstr "Sem música"
+
+msgid "Falta el archivo dspfirm.cdc"
+msgstr "Falta o ficheiro dspfirm.cdc"
+
+msgid "Suave, de fondo"
+msgstr "Suave, de fundo"
+
+msgid "Idioma"
+msgstr "Idioma"
+
+msgid "Probar la conexión"
+msgstr "Testar a ligação"
+
+msgid "Módulo de sincronización"
+msgstr "Módulo de sincronização"
+
+msgid "Funcionando"
+msgstr "A funcionar"
+
+msgid "Parado. Pulsa A para arrancarlo"
+msgstr "Parado. Carrega em A para arrancar"
+
+msgid "Actualizar Resume"
+msgstr "Atualizar o Resume"
+
+msgid "Hay una versión nueva: %s"
+msgstr "Há uma versão nova: %s"
+
+msgid "Tienes la %s"
+msgstr "Tens a %s"
+
+msgid "El de la consola"
+msgstr "O da consola"
+
+msgid "Elegido"
+msgstr "Escolhido"
+
+msgid "Poner en hora al encender"
+msgstr "Acertar a hora ao ligar"
+
+msgid "Apágalo si prefieres otra hora"
+msgstr "Desativa-o se preferes outra hora"
+
+msgid "Apagado: la hora la pones tú"
+msgstr "Desativado: és tu que acertas a hora"
+
+msgid "Poner en hora ahora"
+msgstr "Acertar a hora agora"
+
+msgid "Elegida"
+msgstr "Escolhida"
+
+msgid "Recuperando la partida..."
+msgstr "A recuperar os dados..."
+
+msgid "Los que ya están marcados siguen igual. Los nuevos, los marcas tú."
+msgstr "Os que já estão marcados ficam iguais. Os novos, és tu que os marcas."
+
+msgid "Juegos añadidos: %d. Los que instales se añaden al abrir Resume. Si no quieres alguno, quítalo de la lista."
+msgstr "Jogos adicionados: %d. Os que instalares juntam-se ao abrir o Resume. Se não quiseres algum, tira-o da lista."
+
+msgid "Ya estaban todos. Los que instales se añaden al abrir Resume."
+msgstr "Já lá estavam todos. Os que instalares juntam-se ao abrir o Resume."
+
+msgid "Falta el programa de sonido. Pulsa L + abajo + SELECT y, en Miscellaneous options, Dump DSP firmware. Luego abre Resume otra vez."
+msgstr "Falta o programa de som. Carrega em L + baixo + SELECT e, em Miscellaneous options, Dump DSP firmware. Depois abre o Resume outra vez."
+
+msgid "Se subirá mientras juegas y al cerrar la tapa."
+msgstr "Será enviado enquanto jogas e ao fechar a consola."
+
+msgid "Solo se subirá al cerrar el juego."
+msgstr "Só será enviado ao fechar o jogo."
+
+msgid "Usar la nube"
+msgstr "Usar a nuvem"
+
+msgid "La partida de esta consola se reemplazará por la de %s. Antes se guarda una copia en la SD."
+msgstr "Os dados desta consola serão substituídos pelos de: %s. Antes guarda-se uma cópia no cartão SD."
+
+msgid "la nube"
+msgstr "a nuvem"
+
+msgid "Usar esta"
+msgstr "Usar estes"
+
+msgid "La de esta consola pasará a ser la principal y reemplazará a la de la nube. La otra queda en el historial."
+msgstr "Os desta consola passam a ser os principais e substituem os da nuvem. Os outros ficam no histórico."
+
+msgid "Deshacer"
+msgstr "Anular"
+
+msgid "Vuelve la partida que había en esta consola antes de la última descarga."
+msgstr "Repõe os dados que esta consola tinha antes da última descarga."
+
+msgid "Esa es la partida actual."
+msgstr "Esses são os dados atuais."
+
+msgid "Volver a esta partida"
+msgstr "Voltar a estes dados"
+
+msgid "Volver"
+msgstr "Voltar"
+
+msgid "Esta consola volverá a la partida de %s, %s. La de ahora queda en el historial."
+msgstr "Esta consola voltará aos dados de %s, %s. Os de agora ficam no histórico."
+
+msgid "Todas tus consolas pasarán a la partida de %s, %s. La de ahora queda en el historial."
+msgstr "Todas as tuas consolas passarão aos dados de %s, %s. Os de agora ficam no histórico."
+
+msgid "Se hace en el móvil o en el PC. Cuando acabes, baja a la siguiente opción."
+msgstr "Faz-se no telemóvel ou no PC. Quando acabares, desce para a opção seguinte."
+
+msgid "Mirando en GitHub..."
+msgstr "A ver no GitHub..."
+
+msgid "Probando la conexión..."
+msgstr "A testar a ligação..."
+
+msgid "Conectando..."
+msgstr "A ligar..."
+
+msgid "Arrancando el módulo..."
+msgstr "A arrancar o módulo..."
+
+msgid "El módulo del reloj no ve la wifi."
+msgstr "O módulo do relógio não vê o Wi-Fi."
+
+msgid "Hay wifi, pero ningún servidor de hora ha contestado."
+msgstr "Há Wi-Fi, mas nenhum servidor de hora respondeu."
+
+msgid "La consola no ha dejado cambiar la hora."
+msgstr "A consola não deixou mudar a hora."
+
+msgid "Ya estaba en hora."
+msgstr "A hora já estava certa."
+
+msgid "En hora. Iba %ld segundos adelantada."
+msgstr "Hora acertada. Estava %ld segundos adiantada."
+
+msgid "En hora. Iba %ld segundos atrasada."
+msgstr "Hora acertada. Estava %ld segundos atrasada."
+
+msgid "El módulo del reloj no ha contestado."
+msgstr "O módulo do relógio não respondeu."
+
+msgid "Ya se sincroniza en tu cuenta. Para quitarlo, hazlo luego desde la lista de juegos."
+msgstr "Já sincroniza na tua conta. Para o tirar, fá-lo depois na lista de jogos."
+
+msgid "Nombre de esta consola"
+msgstr "Nome desta consola"
+
+msgid "Un momento..."
+msgstr "Um momento..."
+
+msgid "Falta reiniciar"
+msgstr "Falta reiniciar"
+
+msgid "Reiniciar"
+msgstr "Reiniciar"
+
+msgid "Se ha actualizado la parte de Resume que funciona sola, por detrás.\n\nHasta que reinicies la consola sigue en marcha la anterior."
+msgstr "A parte do Resume que funciona sozinha em segundo plano foi atualizada.\n\nAté reiniciares a consola, continua a anterior."
+
+msgid "No se pudo leer la lista de juegos: revisa la SD."
+msgstr "Não foi possível ler a lista de jogos: verifica o cartão SD."
+
+msgid "Un juego nuevo que ya se sincroniza."
+msgstr "Um jogo novo já sincroniza."
+
+msgid "%d juegos nuevos que ya se sincronizan."
+msgstr "%d jogos novos já sincronizam."
+
+msgid "No se detecta Luma3DS."
+msgstr "Luma3DS não encontrado."
+
+msgid "Luma arrancó desde la NAND y no usará la carpeta /luma de la SD."
+msgstr "O Luma arrancou da NAND e não vai usar a pasta /luma do cartão SD."
+
+msgid "Activa \"Enable loading external FIRMs and modules\" en Luma (mantén SELECT al encender)."
+msgstr "Ativa \"Enable loading external FIRMs and modules\" no Luma (mantém SELECT ao ligar)."
+
+msgid "La consola ya no cambia la hora: la que pongas se queda. Las fechas de tus partidas salen bien igual."
+msgstr "A consola já não muda a hora: fica a que puseres. As datas dos teus dados continuam certas."
+
+msgid "No se pudo borrar de la SD."
+msgstr "Não foi possível apagar do cartão SD."
+
+msgid "No se pudo copiar a la SD."
+msgstr "Não foi possível copiar para o cartão SD."
+
+msgid "Hora de %s. Se pondrá en hora al encender."
+msgstr "Hora de %s. Será acertada ao ligar."
+
+msgid "Hora de %s. Para que se ponga sola al encender, activa el arranque automático."
+msgstr "Hora de %s. Para se acertar ao ligar, ativa o arranque automático."
+
+msgid "No arrancó: error 0x%08lX"
+msgstr "Não arrancou: erro 0x%08lX"
+
+msgid "No se pudo copiar el módulo a la SD."
+msgstr "Não foi possível copiar o módulo para o cartão SD."
+
+msgid "Módulo actualizado: reinicia para usarlo."
+msgstr "Módulo atualizado: reinicia para o usar."
+
+msgid "Ya estaba funcionando."
+msgstr "Já estava a funcionar."
+
+msgid "Módulo arrancado."
+msgstr "Módulo arrancado."
+
+msgid "mirar si funciona"
+msgstr "ver se funciona"
+
+msgid "arrancar"
+msgstr "arrancar"
+
+msgid "conectar"
+msgstr "ligar"
+
+msgid "El módulo arranca pero se cierra. Mira /3ds/SaveSync/log.txt."
+msgstr "O módulo arranca mas fecha-se. Vê /3ds/SaveSync/log.txt."
+
+msgid "preguntar"
+msgstr "perguntar"
+
+msgid "pedir la vuelta"
+msgstr "pedir a sincronização"
+
+msgid "sincronizar"
+msgstr "sincronizar"
+
+msgid "El módulo se ha cerrado. Mira /3ds/SaveSync/log.txt."
+msgstr "O módulo fechou-se. Vê /3ds/SaveSync/log.txt."
+
+msgid "hecho"
+msgstr "feito"
+
+msgid "se ha cerrado"
+msgstr "fechou-se"
+
+msgid "El módulo no contesta (al %s). Reinicia la consola y mira /3ds/SaveSync/log.txt."
+msgstr "O módulo não responde (passo: %s). Reinicia a consola e vê /3ds/SaveSync/log.txt."
+
+msgid "empezar"
+msgstr "início"
+
+msgid "Ya hay un pm.cxi de otro proyecto en /luma/sysmodules. No lo toco."
+msgstr "Já há um pm.cxi de outro projeto em /luma/sysmodules. Não lhe toco."
+
+msgid "Arranque automático desactivado."
+msgstr "Arranque automático desativado."
+
+msgid "No se pudo borrar pm.cxi."
+msgstr "Não foi possível apagar pm.cxi."
+
+msgid "Tienes Luma %lu.%lu.%lu y el arranque automático es solo para 13.4 y 13.5. No lo instalo: podría impedir encender."
+msgstr "Tens o Luma %lu.%lu.%lu e o arranque automático é só para 13.4 e 13.5. Não o instalo: a consola podia não ligar."
+
+msgid "Activado: funcionará al reiniciar. Desactívalo ANTES de actualizar Luma."
+msgstr "Ativado: funciona depois de reiniciar. Desativa-o ANTES de atualizar o Luma."
+
+msgid "ene"
+msgstr "jan"
+
+msgid "feb"
+msgstr "fev"
+
+msgid "mar"
+msgstr "mar"
+
+msgid "abr"
+msgstr "abr"
+
+msgid "may"
+msgstr "mai"
+
+msgid "jun"
+msgstr "jun"
+
+msgid "jul"
+msgstr "jul"
+
+msgid "ago"
+msgstr "ago"
+
+msgid "sep"
+msgstr "set"
+
+msgid "oct"
+msgstr "out"
+
+msgid "nov"
+msgstr "nov"
+
+msgid "dic"
+msgstr "dez"
+
+msgid "fecha desconocida"
+msgstr "data desconhecida"
+
+msgid "hoy a las %02d:%02d"
+msgstr "hoje às %02d:%02d"
+
+msgid "ayer a las %02d:%02d"
+msgstr "ontem às %02d:%02d"
+
+msgid "hace %ld días, %s"
+msgstr "há %ld dias, %s"
+
+msgid "No se sincroniza."
+msgstr "Não sincroniza."
+
+msgid "Su partida te espera en la nube."
+msgstr "Os seus dados esperam-te na nuvem."
+
+msgid "Se sincroniza en tus otras consolas."
+msgstr "Sincroniza nas tuas outras consolas."
+
+msgid "Al día. Última partida: %s."
+msgstr "Em dia. Últimos dados: %s."
+
+msgid "Pendiente de subir."
+msgstr "Por enviar."
+
+msgid "Hay una partida más nueva, de %s."
+msgstr "Há dados mais recentes, de %s."
+
+msgid "Dos partidas distintas: elige una."
+msgstr "Dados diferentes: escolhe uns."
+
+msgid "Sin bajar: abre el juego una vez."
+msgstr "Por receber: abre o jogo uma vez."
+
+msgid "Falló. Mira /3ds/SaveSync/log.txt."
+msgstr "Falhou. Vê /3ds/SaveSync/log.txt."
+
+msgid "Marcado. Todavía no tiene partida."
+msgstr "Marcado. Ainda não tem dados."
+
+msgid "Marcado. Aún sin sincronizar."
+msgstr "Marcado. Ainda por sincronizar."
+
+msgid "Paso %lu de 3"
+msgstr "Passo %lu de 3"
+
+msgid "Primera configuración"
+msgstr "Primeira configuração"
+
+msgid "Sin servidor"
+msgstr "Sem servidor"
+
+msgid "Sin permiso"
+msgstr "Sem acesso"
+
+msgid "Sin conexión"
+msgstr "Sem ligação"
+
+msgid "Oficial"
+msgstr "Oficial"
+
+msgid "No oficial"
+msgstr "Não oficial"
+
+msgid "Se va a sincronizar"
+msgstr "Vai sincronizar"
+
+msgid "No se sincroniza"
+msgstr "Não sincroniza"
+
+msgid "Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no la ve."
+msgstr "Sem dados na consola. Se os guarda numa pasta do cartão SD, o Resume não os vê."
+
+msgid "No está en esta consola%s%s"
+msgstr "Não está nesta consola%s%s"
+
+msgid ". Lo tiene "
+msgstr ". Está em: "
+
+msgid "Aquí todavía no tiene partida"
+msgstr "Aqui ainda não há dados"
+
+msgid "Aquí: %s"
+msgstr "Aqui: %s"
+
+msgid "Recomendada"
+msgstr "Recomendado"
+
+msgid "La nube"
+msgstr "A nuvem"
+
+msgid "Se sube la de esta consola y reemplaza a la de la nube. La otra queda en el historial."
+msgstr "Os desta consola são enviados e substituem os da nuvem. Os outros ficam no histórico."
+
+msgid "Se reemplaza la partida de ESTA consola. Antes se guarda una copia en la SD."
+msgstr "Substituem-se os dados DESTA consola. Antes guarda-se uma cópia no cartão SD."
+
+msgid "Elige qué partida se queda."
+msgstr "Escolhe os dados que ficam."
+
+msgid "La de aquí es más nueva, pero puede ser de empezar de cero en esta SD. La que no elijas no se pierde."
+msgstr "Os daqui são mais recentes, mas podem ser de começar do zero neste cartão SD. Os que não escolheres não se perdem."
+
+msgid " No se sabe cuál es más nueva."
+msgstr " Não se sabe quais são mais recentes."
+
+msgid "¿Cuál es esta consola? Con \uE003 le pones otro nombre."
+msgstr "Que consola é esta? Com \uE003 dás-lhe outro nome."
+
+msgid "Dibujo y nombre de esta consola"
+msgstr "Imagem e nome desta consola"
+
+msgid "Última puesta en hora: %s"
+msgstr "Último acerto da hora: %s"
+
+msgid "Falló: %s"
+msgstr "Falhou: %s"
+
+msgid "¿Eres tú, %s?"
+msgstr "És tu, %s?"
+
+msgid "Esta consola ya estaba en tu cuenta, con %lu partida guardada."
+msgstr "Esta consola já estava na tua conta, com dados de %lu jogo."
+
+msgid "Esta consola ya estaba en tu cuenta, con %lu partidas guardadas."
+msgstr "Esta consola já estava na tua conta, com dados de %lu jogos."
+
+msgid "¿Ya tenías esta consola?"
+msgstr "Já tinhas esta consola?"
+
+msgid "En tu cuenta ya hay partidas. Si has cambiado o formateado la SD, o esta consola sustituye a otra, di cuál era y lo recuperas todo."
+msgstr "A tua conta já tem dados. Se mudaste ou formataste o cartão SD, ou se esta consola substitui outra, diz qual era e recuperas tudo."
+
+msgid "¿Es %s?"
+msgstr "É %s?"
+
+msgid "Esta consola se queda con su nombre, su dibujo y sus partidas. Elígela solo si es la misma, o si la sustituye."
+msgstr "Esta consola fica com o seu nome, a sua imagem e os seus dados. Escolhe-a só se for a mesma, ou se esta a substituir."
+
+msgid "En el PC, abre la web de tu servidor"
+msgstr "No PC, abre a página do teu servidor"
+
+msgid "Pulsa \"Emparejar una consola\""
+msgstr "Carrega em \"Emparelhar uma consola\""
+
+msgid "Escanea aquí el código QR que sale"
+msgstr "Lê aqui o código QR que aparece"
+
+msgid "Escribes un código en el móvil y la app crea un repositorio privado. A cambio, el permiso vale para todos tus repositorios y se guarda en la SD."
+msgstr "Escreves um código no telemóvel e a app cria um repositório privado. Em troca, o acesso vale para todos os teus repositórios e fica no cartão SD."
+
+msgid "¿Dónde guardas las partidas?"
+msgstr "Onde guardas os dados?"
+
+msgid "En un repositorio privado de tu cuenta de GitHub: es gratis y funciona en cualquier sitio. O en un servidor tuyo, si tienes uno."
+msgstr "Num repositório privado da tua conta do GitHub: é grátis e funciona em qualquer sítio. Ou num servidor teu, se tiveres um."
+
+msgid "¿Cuál es tu servidor?"
+msgstr "Qual é o teu servidor?"
+
+msgid "Crea un repositorio"
+msgstr "Cria um repositório"
+
+msgid "Ábrelo con el móvil. Ya viene privado y con nombre: baja y pulsa \"Create repository\"."
+msgstr "Abre-o no telemóvel. Já vem privado e com nome: desce e carrega em \"Create repository\"."
+
+msgid "Dale permiso"
+msgstr "Dá-lhe acesso"
+
+msgid "Elige \"Only select repositories\", marca el repositorio que has creado y pulsa \"Install\". Los demás no se podrán ver."
+msgstr "Escolhe \"Only select repositories\", marca o repositório que criaste e carrega em \"Install\". Os outros não se poderão ver."
+
+msgid "Elige el repositorio"
+msgstr "Escolhe o repositório"
+
+msgid "Ahí se guardarán las partidas de todas tus consolas. Usa el mismo en todas."
+msgstr "Aí ficam os dados de todas as tuas consolas. Usa o mesmo em todas."
+
+msgid "Ya casi está"
+msgstr "Está quase"
+
+msgid "Cuando tengas el repositorio y le hayas dado permiso, pulsa \uE000 para seguir."
+msgstr "Quando tiveres o repositório criado e com acesso, carrega em \uE000 para continuar."
+
+msgid "Aquí verás lo que cambie en tus consolas desde la última vez que abriste la app."
+msgstr "Aqui verás o que muda nas tuas consolas desde a última vez que abriste a app."
+
+msgid "Lo que ha pasado desde la última vez (%s)."
+msgstr "O que aconteceu desde a última vez (%s)."
+
+msgid "Nada nuevo desde la última vez (%s)."
+msgstr "Nada de novo desde a última vez (%s)."
+
+msgid "Novedades"
+msgstr "Novidades"
+
+msgid "\uE000 Abrir   \uE002 Marcar   \uE003 Sincronizar   SELECT Más"
+msgstr "\uE000 Abrir   \uE002 Marcar   \uE003 Sincronizar   SELECT Mais"
+
+msgid "\uE000 Elegir   \uE001 Volver   \uE003 Sincronizar"
+msgstr "\uE000 Escolher   \uE001 Voltar   \uE003 Sincronizar"
+
+msgid "\uE000 Volver a esta   \uE002 Fijar o soltar   \uE001 Atrás"
+msgstr "\uE000 Voltar a estes   \uE002 Fixar ou soltar   \uE001 Voltar"
+
+msgid "\uE000 Elegir   \uE001 Volver"
+msgstr "\uE000 Escolher   \uE001 Voltar"
+
+msgid "\uE000 Abrir   \uE001 Volver   \uE003 Sincronizar"
+msgstr "\uE000 Abrir   \uE001 Voltar   \uE003 Sincronizar"
+
+msgid "\uE000 Es esta   \uE003 Nombre   \uE002 Más modelos   \uE001 Dejarlo"
+msgstr "\uE000 É esta   \uE003 Nome   \uE002 Mais modelos   \uE001 Deixar"
+
+msgid "\uE000 Marcar   \uE002 Todos   \uE001 Dejarlo   START Continuar"
+msgstr "\uE000 Marcar   \uE002 Todos   \uE001 Deixar   START Continuar"
+
+msgid "\uE000 Cambiar   \uE001 Atrás   START Empezar"
+msgstr "\uE000 Mudar   \uE001 Voltar   START Começar"
+
+msgid "\uE000 Elegir   \uE001 Dejarlo"
+msgstr "\uE000 Escolher   \uE001 Deixar"
+
+msgid "\uE001 Dejarlo"
+msgstr "\uE001 Deixar"
+
+msgid "\uE000 Elegir   \uE001 Atrás"
+msgstr "\uE000 Escolher   \uE001 Voltar"
+
+msgid "Ajustes"
+msgstr "Opções"
+
+msgid "Las partidas se guardan en tu repositorio privado de GitHub. En la web puedes ver cada cambio."
+msgstr "Os dados ficam no teu repositório privado do GitHub. Na página podes ver cada mudança."
+
+msgid "Puedes cambiar la dirección del servidor sin volver a emparejar: por ejemplo, de la de casa a la del túnel."
+msgstr "Podes mudar o endereço do servidor sem voltar a emparelhar: por exemplo, do de casa para o do túnel."
+
+msgid "Empieza por el servidor. Lo demás se hace solo."
+msgstr "Começa pelo servidor. O resto faz-se sozinho."
+
+msgid "Entra en GitHub"
+msgstr "Entra no GitHub"
+
+msgid "Escanea esto con el móvil, o abre la dirección de abajo, y escribe el código que sale en la otra pantalla."
+msgstr "Lê isto com o telemóvel, ou abre o endereço de baixo, e escreve o código que aparece no outro ecrã."
+
+msgid "Aquí tienes %lu. Luego puedes quitar los que no quieras. El homebrew no entra: muchos guardan en la SD y Resume no lo ve, pero puedes marcarlo tú."
+msgstr "Aqui tens %lu. Depois podes tirar os que não quiseres. O homebrew não entra: muito dele guarda no cartão SD e o Resume não o vê, mas podes marcá-lo tu."
+
+msgid "¿Todos tus juegos oficiales?"
+msgstr "Todos os teus jogos oficiais?"
+
+msgid "También para los avisos del menú HOME. ¿Una traducción mejorable? Se corrige en GitHub."
+msgstr "Também para os avisos do menu HOME. Uma tradução a melhorar? Corrige-se no GitHub."
+
+msgid "No hay nada en esta sección"
+msgstr "Não há nada nesta secção"
+
+msgid "No hay juegos instalados en la SD"
+msgstr "Não há jogos instalados no cartão SD"
+
+msgid "Se guardan las 30 últimas partidas. Las que fijes con una estrella no se borran nunca."
+msgstr "Guardam-se os últimos 30. Os que fixares com uma estrela nunca se apagam."
+
+msgid "Estos son los que guardabas. Al seguir se bajan sus partidas; las de juegos sin instalar, cuando los instales."
+msgstr "Estes são os que guardavas. Ao continuar recebes os seus dados; os de jogos não instalados, quando os instalares."
+
+msgid "¿Qué juegos quieres guardar en la nube? Con \uE002 se marcan todos los de la sección que tienen partida."
+msgstr "Que jogos queres guardar na nuvem? \uE002 marca todos os da secção que têm dados."
+
+msgid "¿Qué juegos quieres sincronizar? Salen los de esta consola y los que tienen las demás."
+msgstr "Que jogos queres sincronizar? Aparecem os desta consola e os das outras."
+
+msgid "Al encender, la consola coge la hora de internet, con el cambio de verano. Nunca con un juego abierto."
+msgstr "Ao ligar, a consola acerta a hora pela internet, com a hora de verão. Nunca com um jogo aberto."
+
+msgid "Pon la hora que quieras en Configuración de la consola: aquí no se toca. Las fechas de las partidas se corrigen solas."
+msgstr "Põe a hora que quiseres nas Definições da consola: aqui não se mexe. As datas dos dados corrigem-se sozinhas."
+
+msgid "1 juego se sincroniza"
+msgstr "1 jogo sincroniza"
+
+msgid "%lu juegos se sincronizan"
+msgstr "%lu jogos sincronizam"
+
+msgid "El módulo está funcionando"
+msgstr "O módulo está a funcionar"
+
+msgid "Módulo parado: arráncalo en Ajustes"
+msgstr "Módulo parado: arranca-o em Opções"
+
+msgid "Versión %s"
+msgstr "Versão %s"
+
+msgid "El módulo está parado"
+msgstr "O módulo está parado"
+
+msgid "Tu consola"
+msgstr "A tua consola"
+
+msgid "Tus consolas"
+msgstr "As tuas consolas"
+
+msgid "\uE000 Elegir   \uE001 Cancelar"
+msgstr "\uE000 Escolher   \uE001 Cancelar"
+
+msgid "Juegos"
+msgstr "Jogos"
+
+msgid "Sincronizar"
+msgstr "Sincronizar"
+
+msgid "Oficiales"
+msgstr "Oficiais"
+
+msgid "Homebrew y otros"
+msgstr "Homebrew e outros"
+
+msgid "Aquí no hay nada"
+msgstr "Aqui não há nada"
+
+msgid "Juego"
+msgstr "Jogo"
+
+msgid "¿Qué partida se queda?"
+msgstr "Que dados ficam?"
+
+msgid "Elige cómo"
+msgstr "Escolhe como"
+
+msgid "¿Los sincronizo?"
+msgstr "Sincronizo-os?"
+
+msgid "Repositorio"
+msgstr "Repositório"
+
+msgid "¿Qué consola es esta?"
+msgstr "Que consola é esta?"
+
+msgid "No hay novedades"
+msgstr "Não há novidades"
+
+msgid "Cancelar"
+msgstr "Cancelar"
+
+msgid "Sincronizando..."
+msgstr "A sincronizar..."
+
+msgid "Está tardando mucho.  \uE001 Dejarlo"
+msgstr "Está a demorar muito.  \uE001 Deixar"
+
+msgid "No apagues la consola"
+msgstr "Não desligues a consola"
+
+msgid "%lu KB. No apagues la consola"
+msgstr "%lu KB. Não desligues a consola"
+
+msgid "Continuar con 1 juego"
+msgstr "Continuar com 1 jogo"
+
+msgid "Continuar con %lu juegos"
+msgstr "Continuar com %lu jogos"
+
+msgid "Esta es mi consola"
+msgstr "Esta é a minha consola"
+
+msgid "Empezar"
+msgstr "Começar"
+
+msgid "Tu código"
+msgstr "O teu código"
+
+msgid "Vale 15 minutos. Al confirmarlo en GitHub, esta pantalla sigue sola: no cierres la app."
+msgstr "Vale 15 minutos. Ao confirmares no GitHub, este ecrã continua sozinho: não feches a app."
+
+msgid "Pidiéndolo a GitHub..."
+msgstr "A pedi-lo ao GitHub..."
+
+msgid "Dejarlo"
+msgstr "Deixar"
+
+msgid "Apunta al código QR del PC"
+msgstr "Aponta para o código QR do PC"
+
+msgid "Con la cámara de fuera, a dos palmos. Se lee solo cuando cabe entero y se ve nítido."
+msgstr "Com a câmara de fora, a uns 40 cm. Lê-se sozinho quando cabe inteiro e se vê nítido."
+
+msgid "Leyendo tus juegos..."
+msgstr "A ler os teus jogos..."
+
+msgid "correcto"
+msgstr "tudo bem"
+
+msgid "falta emparejar con un servidor"
+msgstr "falta emparelhar com um servidor"
+
+msgid "sin conexión wifi"
+msgstr "sem ligação Wi-Fi"
+
+msgid "el servidor no responde"
+msgstr "o servidor não responde"
+
+msgid "ya no se reconoce esta consola: conéctala otra vez en Ajustes, Servidor"
+msgstr "esta consola já não é reconhecida: liga-a outra vez em Opções, Servidor"
+
+msgid "respuesta no válida del servidor"
+msgstr "resposta inválida do servidor"
+
+msgid "error al leer o escribir en la SD"
+msgstr "erro ao ler ou escrever no cartão SD"
+
+msgid "el servidor rechazó la petición"
+msgstr "o servidor recusou o pedido"
+
+msgid "interrumpido, se reintentará"
+msgstr "interrompido, tenta-se outra vez depois"
+
+msgid "no se pudo leer o escribir una partida"
+msgstr "não foi possível ler ou escrever os dados de um jogo"
+
+msgid "esa dirección redirige a otra (prueba con https:// delante; si usas Cloudflare Access, quítalo)"
+msgstr "esse endereço redireciona para outro (tenta com https:// à frente; se usas Cloudflare Access, tira-o)"
+
+msgid "?"
+msgstr "?"
+
+msgid "Blanca"
+msgstr "Branca"
+
+msgid "Negra"
+msgstr "Preta"
+
+msgid "Azul aqua"
+msgstr "Azul aqua"
+
+msgid "Roja"
+msgstr "Vermelha"
+
+msgid "Rosa"
+msgstr "Rosa"
+
+msgid "Morada"
+msgstr "Roxa"
+
+msgid "Zelda 25 aniversario"
+msgstr "Zelda 25.º aniversário"
+
+msgid "Azul y negra"
+msgstr "Azul e preta"
+
+msgid "Roja y negra"
+msgstr "Vermelha e preta"
+
+msgid "Plata y negra"
+msgstr "Prateada e preta"
+
+msgid "Rosa y blanca"
+msgstr "Rosa e branca"
+
+msgid "Pikachu"
+msgstr "Pikachu"
+
+msgid "Animal Crossing"
+msgstr "Animal Crossing"
+
+msgid "Zelda: A Link Between Worlds"
+msgstr "Zelda: A Link Between Worlds"
+
+msgid "Año de Luigi"
+msgstr "Ano do Luigi"
+
+msgid "Negra, placa Hanafuda"
+msgstr "Preta, capa Hanafuda"
+
+msgid "Carcasa Mario"
+msgstr "Capa Mario"
+
+msgid "Carcasa Animal Crossing"
+msgstr "Capa Animal Crossing"
+
+msgid "Carcasa Pokémon"
+msgstr "Capa Pokémon"
+
+msgid "Negra y azul"
+msgstr "Preta e azul"
+
+msgid "Negra y roja"
+msgstr "Preta e vermelha"
+
+msgid "Blanca y roja"
+msgstr "Branca e vermelha"
+
+msgid "Azul transparente"
+msgstr "Azul transparente"
+
+msgid "Majora's Mask"
+msgstr "Majora's Mask"
+
+msgid "Negra metálica"
+msgstr "Preta metalizada"
+
+msgid "Azul metálica"
+msgstr "Azul metalizada"
+
+msgid "Blanca perla"
+msgstr "Branco pérola"
+
+msgid "Galaxia"
+msgstr "Galáxia"
+
+msgid "Hyrule dorada"
+msgstr "Hyrule dourada"
+
+msgid "Solgaleo y Lunala"
+msgstr "Solgaleo e Lunala"
+
+msgid "Super Nintendo"
+msgstr "Super Nintendo"
+
+msgid "Negra y turquesa"
+msgstr "Preta e turquesa"
+
+msgid "Blanca y naranja"
+msgstr "Branca e laranja"
+
+msgid "Lavanda y blanca"
+msgstr "Lavanda e branca"
+
+msgid "Negra y lima"
+msgstr "Preta e lima"
+
+msgid "Poké Ball"
+msgstr "Poké Ball"
+
+msgid "Escudo Hyliano"
+msgstr "Escudo Hyliano"
+
+msgid "Resume está activado"
+msgstr "O Resume está ativo"
+
+msgid "Tus partidas ya se sincronizan solas, sin abrir la app.\n\nSi un juego tiene dos partidas distintas, te llegará un aviso como este para que elijas cuál te quedas. Si no llega ninguno, es que todo va bien.\n\nAhora no tienes que hacer nada."
+msgstr "Os dados dos teus jogos já se sincronizam sozinhos, sem abrir a app.\n\nSe um jogo tiver dados diferentes em dois sítios, receberás um aviso como este para escolheres quais ficam. Se não chegar nenhum, está tudo bem.\n\nAgora não tens de fazer nada."
+
+msgid "%s: hay dos partidas distintas, la de esta consola y la de la nube. Entra en Resume y elige cuál te quedas.\n\n"
+msgstr "%s: os dados desta consola e os da nuvem são diferentes. Abre o Resume e escolhe quais ficam.\n\n"
+
+msgid "%s: no se ha podido poner la partida de la nube. Abre el juego una vez, ciérralo y entra en Resume.\n\n"
+msgstr "%s: não foi possível pôr os dados da nuvem. Abre o jogo uma vez, fecha-o e abre o Resume.\n\n"
+
+msgid "Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n"
+msgstr "Esta consola já não pode guardar na nuvem. Abre o Resume, Opções, Servidor, e liga-a outra vez.\n\n"
+
+msgid "Y %lu más."
+msgstr "E mais %lu."
+
+msgid "Elige una partida"
+msgstr "Escolhe os dados"
+
+msgid "Resume te necesita"
+msgstr "O Resume precisa de ti"

@@ -20,6 +20,7 @@
 
 #define SS_NOLIVE_FILE  SS_DIR "/live.off"     // if it exists, nothing is uploaded while playing or on closing the lid
 
+#define SS_LANG_FILE    SS_DIR "/lang.txt"     // language of the app and of the notifications: "en", or "en auto" if it is the console's
 #define SS_ALL_FILE     SS_DIR "/all.txt"      // if it exists, official games are selected on their own; the ones already seen, one per line
 #define SS_HELLO_FILE   SS_DIR "/hello.txt"    // the first notification has already been sent
 #define SS_SYNCED_FILE  SS_DIR "/games.synced" // the list as it was left on the server

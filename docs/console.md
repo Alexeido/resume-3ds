@@ -1,6 +1,6 @@
 # On the console
 
-The app is only in Spanish for now, so its buttons are quoted as they appear, with a translation.
+The app follows the console's language: English, Spanish, French, German, Italian, Portuguese or Japanese (it can be changed in Settings). Its buttons are quoted here in Spanish, with a translation.
 
 1. Back up your SD card.
 2. In Luma's settings (hold SELECT at boot), turn on "Enable loading external FIRMs and modules".

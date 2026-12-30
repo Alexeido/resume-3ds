@@ -4,6 +4,7 @@
 #include "cloud.h"
 #include "designs.h"
 #include "games.h"
+#include "lang.h"
 #include "module.h"
 #include "scan.h"
 #include "tz.h"
@@ -11,19 +12,19 @@
 #include "update.h"
 
 // back[] in inputRows and hints[] in screens.c follow this order.
-typedef enum { S_HOME, S_GAME, S_HISTORY, S_SETTINGS, S_NEWS, S_DESIGN, S_CLOCK, S_PICK, S_MERGE, S_SERVER, S_ALL, S_SCAN, S_GHCODE, S_GHREPO, S_WHO } Screen;
+typedef enum { S_HOME, S_GAME, S_HISTORY, S_SETTINGS, S_NEWS, S_DESIGN, S_CLOCK, S_PICK, S_MERGE, S_SERVER, S_ALL, S_SCAN, S_GHCODE, S_GHREPO, S_WHO, S_LANG } Screen;
 
 typedef enum {
     A_NONE, A_RESET, A_TOGGLE, A_HISTORY, A_CLOUD, A_LOCAL, A_UNDO, A_VERSION, A_OPEN, A_KEEP,
     A_SERVER, A_CONSOLE, A_TEST, A_AUTO, A_LIVE, A_MUSIC, A_MODULE, A_CLOCK, A_CLOCKSW, A_CLOCKNOW, A_CITY,
-    A_KEEPSRV, A_GITHUB, A_GHALL, A_GHPICK, A_GHNEW, A_GHGIVE, A_GHAGAIN, A_SCAN, A_TYPE, A_CODE, A_ALLYES, A_ALLNO, A_ALL, A_WHO, A_NOTME, A_NEWONE, A_UPDATE,
+    A_KEEPSRV, A_GITHUB, A_GHALL, A_GHPICK, A_GHNEW, A_GHGIVE, A_GHAGAIN, A_SCAN, A_TYPE, A_CODE, A_ALLYES, A_ALLNO, A_ALL, A_LANG, A_LANGSET, A_WHO, A_NOTME, A_NEWONE, A_UPDATE,
 } Action;
 typedef enum { SW_NONE, SW_OFF, SW_ON } Switch;
 typedef struct { // one row: what is shown and what it does
     Action act;
     Icon icon;
     u32 color;
-    char title[80], sub[96];
+    char title[128], sub[192];
     Switch sw;
     const char *pill;
     bool todo;         // the pill asks for something
@@ -34,7 +35,7 @@ typedef struct { // one row: what is shown and what it does
     bool star;
 } Row;
 
-typedef struct { bool open, yes; char title[64], text[256]; const char *ok; void (*run)(void); } Ask;
+typedef struct { bool open, yes; char title[128], text[700]; const char *ok; void (*run)(void); } Ask;
 
 #define MAX_ROWS (HISTORY_MAX + 1)
 #define ROW_H    39
@@ -57,7 +58,7 @@ typedef struct {
     char name[24];                   // this console's, while editing
     u8 model;                        // CFGU_GetSystemModel
     int city;
-    char status[256];
+    char status[600];
     u32 statusColor;
     bool syncing, setup, newsSeen;
     bool recovering;                 // setup of a console that was already in the account

@@ -102,6 +102,9 @@ def ui():
     p = Pen(24); p.line([(6.2, 17.8), (16.6, 7.4)], 5); p.poly([(2.4, 21.6), (4, 15), (9, 20)]); p.line([(18.6, 5.4), (19, 5)], 5); out["pen"] = p
     p = Pen(24); p.disc(7, 18.4, 3.6); p.disc(17.6, 16, 3.6); p.line([(9.5, 18), (9.5, 5.6)], 2.3); p.line([(20.1, 15.6), (20.1, 3.4)], 2.3)
     p.poly([(8.4, 4.4), (21.2, 1.8), (21.2, 6.6), (8.4, 9.2)]); out["note"] = p
+    p = Pen(24); p.disc(12, 12, 10.2); p.disc(12, 12, 8, hole)
+    for r in (4.4,): p.d.ellipse([(12 - r - 1) * K, 2 * K, (12 + r + 1) * K, 22 * K], outline=WHITE, width=int(2 * K))
+    p.box(3, 11, 18, 2, 0); p.box(11, 3, 2, 18, 0); out["globe"] = p
     p = Pen(48)
     for i in range(8):
         a = i * math.pi / 4

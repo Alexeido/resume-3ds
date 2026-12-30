@@ -5,6 +5,7 @@
 #include <string.h>
 #include "games.h"
 #include "tz.h"
+#include "lang.h"
 
 #define PM_PRODUCT_PREFIX "SAVESYNC-PM"
 #define STUCK_MS 20000 // no news from the module
@@ -113,18 +114,18 @@ static bool lumaReady(void)
 {
     s64 v = 0;
     if (R_FAILED(svcGetSystemInfo(&v, 0x10000, 0)) || v == 0) {
-        say("No se detecta Luma3DS.");
+        say(T("No se detecta Luma3DS."));
         return false;
     }
     svcGetSystemInfo(&v, 0x10000, 0x203);
     if (v == 0) {
-        say("Luma arrancó desde la NAND y no usará la carpeta /luma de la SD.");
+        say(T("Luma arrancó desde la NAND y no usará la carpeta /luma de la SD."));
         return false;
     }
     svcGetSystemInfo(&v, 0x10000, 3);
     if (!(v & BIT(1))) { // LOADEXTFIRMSANDMODULES
-        say("Activa \"Enable loading external FIRMs and modules\" en Luma "
-                 "(mantén SELECT al encender).");
+        say(T("Activa \"Enable loading external FIRMs and modules\" en Luma "
+                 "(mantén SELECT al encender)."));
         return false;
     }
     return true;
@@ -164,16 +165,16 @@ bool clockSet(int city, char *msg, size_t cap)
     if (city < 0) {
         remove(SD(SS_CLOCK_CXI));
         bool ok = remove(SD(SS_CLOCK_FILE)) == 0;
-        say(ok ? "La consola ya no cambia la hora: la que pongas se queda. Las fechas de tus partidas salen bien igual." : "No se pudo borrar de la SD.");
+        say(ok ? T("La consola ya no cambia la hora: la que pongas se queda. Las fechas de tus partidas salen bien igual.") : T("No se pudo borrar de la SD."));
         return ok;
     }
     if (installFile("romfs:/clock.cxi", SD(SS_CLOCK_CXI)) < 0 ||
         !writeAtomic(SD(SS_CLOCK_FILE), tzCities[city].zone, strlen(tzCities[city].zone))) {
-        say("No se pudo copiar a la SD.");
+        say(T("No se pudo copiar a la SD."));
         return false;
     }
-    say(g_autoOn ? "Hora de %s. Se pondrá en hora al encender." :
-        "Hora de %s. Para que se ponga sola al encender, activa el arranque automático.", tzCities[city].name);
+    say(g_autoOn ? T("Hora de %s. Se pondrá en hora al encender.") :
+        T("Hora de %s. Para que se ponga sola al encender, activa el arranque automático."), tzCities[city].name);
     return true;
 }
 
@@ -183,9 +184,9 @@ bool clockNow(char *msg, size_t cap)
     s_cap = cap;
     if (!lumaReady()) return false;
     remove(SD(SS_CLOCK_LAST));
-    if (!writeAtomic(SD(SS_CLOCK_NOW), "1", 1)) { say("No se pudo escribir en la SD."); return false; }
+    if (!writeAtomic(SD(SS_CLOCK_NOW), "1", 1)) { say(T("No se pudo escribir en la SD.")); return false; }
     Result res = launch(SS_CLOCK_TID);
-    if (R_FAILED(res)) { remove(SD(SS_CLOCK_NOW)); say("No arrancó: error 0x%08lX", (u32)res); }
+    if (R_FAILED(res)) { remove(SD(SS_CLOCK_NOW)); say(T("No arrancó: error 0x%08lX"), (u32)res); }
     return R_SUCCEEDED(res);
 }
 
@@ -211,15 +212,15 @@ bool moduleStart(char *msg, size_t cap)
     s_cap = cap;
     if (!lumaReady()) return false;
     int r = installFile("romfs:/savesync.cxi", SD(SS_MODULE_CXI));
-    if (r < 0) { say("No se pudo copiar el módulo a la SD."); return false; }
+    if (r < 0) { say(T("No se pudo copiar el módulo a la SD.")); return false; }
     updatePm();
     if (moduleRunning()) {
-        say(r ? "Módulo actualizado: reinicia para usarlo." : "Ya estaba funcionando.");
+        say(r ? T("Módulo actualizado: reinicia para usarlo.") : T("Ya estaba funcionando."));
         return true;
     }
     Result res = launch(SS_MODULE_TID);
-    if (R_FAILED(res)) say("No arrancó: error 0x%08lX", (u32)res);
-    else say("Módulo arrancado.");
+    if (R_FAILED(res)) say(T("No arrancó: error 0x%08lX"), (u32)res);
+    else say(T("Módulo arrancado."));
     return R_SUCCEEDED(res);
 }
 
@@ -262,25 +263,25 @@ static void talk(Run *r)
     u32 st[6], rounds;
     s_msg = m->msg;
     s_cap = sizeof(m->msg);
-    step(r, "mirar si funciona");
+    step(r, N("mirar si funciona"));
     if (!moduleRunning()) {
-        step(r, "arrancar");
+        step(r, N("arrancar"));
         if (!moduleStart(m->msg, sizeof(m->msg))) return;
-    } else say("Ya estaba funcionando.");
-    step(r, "conectar");
+    } else say(T("Ya estaba funcionando."));
+    step(r, N("conectar"));
     for (int i = 0; i < 80 && R_FAILED(svcConnectToPort(&port, SS_PORT)); i++) { // it takes a moment after starting
         port = 0;
         r->beats++;
         svcSleepThread(100 * 1000 * 1000LL);
     }
-    if (!port) { say("El módulo arranca pero se cierra. Mira /3ds/SaveSync/log.txt."); return; }
-    step(r, "preguntar");
+    if (!port) { say(T("El módulo arranca pero se cierra. Mira /3ds/SaveSync/log.txt.")); return; }
+    step(r, N("preguntar"));
     m->ok = call(port, SS_CMD_STATUS, st);
     if (m->ok && m->sync) {
         rounds = st[3];
-        step(r, "pedir la vuelta");
+        step(r, N("pedir la vuelta"));
         m->ok = call(port, SS_CMD_APPSYNC, NULL);
-        step(r, "sincronizar");
+        step(r, N("sincronizar"));
         while (m->ok && !r->leave) { // while the session stays open, it can write saves
             svcSleepThread(200 * 1000 * 1000LL);
             m->ok = call(port, SS_CMD_STATUS, st);
@@ -290,8 +291,8 @@ static void talk(Run *r)
         m->result = (SsResult)st[4];
     }
     svcCloseHandle(port);
-    if (!m->ok) say("El módulo se ha cerrado. Mira /3ds/SaveSync/log.txt.");
-    step(r, m->ok ? "hecho" : "se ha cerrado");
+    if (!m->ok) say(T("El módulo se ha cerrado. Mira /3ds/SaveSync/log.txt."));
+    step(r, m->ok ? N("hecho") : N("se ha cerrado"));
 }
 
 static void runThread(void *arg)
@@ -334,7 +335,7 @@ ModState modulePoll(ModReply *out)
     if (r->beats != r->seen) { r->seen = r->beats; r->seenAt = osGetTime(); }
     if (osGetTime() - r->seenAt < STUCK_MS) return MOD_BUSY;
     *out = (ModReply){.sync = r->reply.sync};
-    snprintf(out->msg, sizeof(out->msg), "El módulo no contesta (al %s). Reinicia la consola y mira /3ds/SaveSync/log.txt.", r->step ? r->step : "empezar");
+    snprintf(out->msg, sizeof(out->msg), T("El módulo no contesta (al %s). Reinicia la consola y mira /3ds/SaveSync/log.txt."), r->step ? T(r->step) : T("empezar"));
     s_run = NULL; // the thread is still waiting with its own: it can't be freed
     return MOD_STUCK;
 }
@@ -375,12 +376,12 @@ bool moduleSetAuto(char *msg, size_t cap)
     s_cap = cap;
     int have = installedPm();
     if (have == 2) {
-        say("Ya hay un pm.cxi de otro proyecto en /luma/sysmodules. No lo toco.");
+        say(T("Ya hay un pm.cxi de otro proyecto en /luma/sysmodules. No lo toco."));
         return false;
     }
     if (have == 1) {
         bool ok = remove(SD(SS_PM_CXI)) == 0;
-        say(ok ? "Arranque automático desactivado." : "No se pudo borrar pm.cxi.");
+        say(ok ? T("Arranque automático desactivado.") : T("No se pudo borrar pm.cxi."));
         moduleRefresh();
         return ok;
     }
@@ -388,13 +389,13 @@ bool moduleSetAuto(char *msg, size_t cap)
     u32 v[3];
     const char *pm = pmForLuma(v);
     if (!pm) {
-        say("Tienes Luma %lu.%lu.%lu y el arranque automático es solo para 13.4 y 13.5. "
-            "No lo instalo: podría impedir encender.", v[0], v[1], v[2]);
+        say(T("Tienes Luma %lu.%lu.%lu y el arranque automático es solo para 13.4 y 13.5. "
+            "No lo instalo: podría impedir encender."), v[0], v[1], v[2]);
         return false;
     }
     bool ok = installFile("romfs:/savesync.cxi", SD(SS_MODULE_CXI)) >= 0 && installFile(pm, SD(SS_PM_CXI)) >= 0;
-    if (!ok) say("No se pudo copiar a la SD.");
-    else say("Activado: funcionará al reiniciar. Desactívalo ANTES de actualizar Luma.");
+    if (!ok) say(T("No se pudo copiar a la SD."));
+    else say(T("Activado: funcionará al reiniciar. Desactívalo ANTES de actualizar Luma."));
     moduleRefresh();
     return ok;
 }

@@ -27,7 +27,7 @@
 // Same order as UI_ART in the Makefile.
 typedef enum { I_DOT, I_CLOUD, I_CHECK, I_WARN, I_UP, I_DOWN, I_STAR, I_CLOCK, I_GEAR, I_SYNC, I_UNDO, I_SERVER,
                I_LINK, I_POWER, I_GAME, I_SPIN, I_BELL, I_CONSOLE, I_PIN, I_CALENDAR, I_QR, I_PEN, I_LOGO,
-               I_NOTE, I_PUFF, I_BUDDY, I_BUDDY2, I_BUDDY3, I_COUNT } Icon;
+               I_NOTE, I_PUFF, I_BUDDY, I_BUDDY2, I_BUDDY3, I_GLOBE, I_COUNT } Icon;
 
 bool uiInit(void);
 void uiExit(void);

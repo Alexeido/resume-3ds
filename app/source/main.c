@@ -82,7 +82,7 @@ static int myDesign(void) { return g_me >= 0 ? g_devices[g_me].design : -1; }
 
 // ---- Server ----
 
-static const char *whyNot(const Job *j) { return j->why[0] ? j->why : ssResultText(j->result); }
+static const char *whyNot(const Job *j) { return j->why[0] ? j->why : T(ssResultText(j->result)); }
 
 static void runJob(const Job *j, const char *busy)
 {
@@ -91,7 +91,7 @@ static void runJob(const Job *j, const char *busy)
         s_queuedText = busy;
         if (s_looking) jobCancel(); // looking for new versions can wait
     }
-    else if (!jobStart(j)) { say(COL_BAD, "No hay memoria para conectar."); free(j->library); return; }
+    else if (!jobStart(j)) { say(COL_BAD, T("No hay memoria para conectar.")); free(j->library); return; }
     else s_looking = j->kind == JOB_UPLOOK && !j->on;
     g_app.busy = busy; // NULL: in the background, the app can still be used
 }
@@ -142,7 +142,7 @@ static void defaultName(char *out, size_t cap)
 static void lookAccount(void)
 {
     s_askWho = true;
-    refreshAccount("Mirando tu cuenta...");
+    refreshAccount(T("Mirando tu cuenta..."));
 }
 
 static void pairNow(void);
@@ -151,17 +151,17 @@ static void pairNow(void);
 
 static void saveAddress(void)
 {
-    if (!configSave(&s_newCfg)) { say(COL_BAD, "No se pudo guardar en la SD."); return; }
+    if (!configSave(&s_newCfg)) { say(COL_BAD, T("No se pudo guardar en la SD.")); return; }
     configLoad();
     moduleReload();
     s_pair.addr[0] = '\0'; // still the same console: no need to pair
     if (g_app.setup) lookAccount(); else go(S_SETTINGS);
-    say(COL_OK, "Servidor guardado.");
+    say(COL_OK, T("Servidor guardado."));
 }
 
 static void needCode(void)
 {
-    if (!s_pair.code[0] && !typeText("Código que da la web del servidor", "", s_pair.code, sizeof(s_pair.code))) return;
+    if (!s_pair.code[0] && !typeText(T("Código que da la web del servidor"), "", s_pair.code, sizeof(s_pair.code))) return;
     pairNow();
 }
 
@@ -170,19 +170,19 @@ static void needCode(void)
 static void useServer(void)
 {
     SsConfig c;
-    if (!ssParseAddress(s_pair.addr, &c)) { say(COL_BAD, "Esa dirección no es válida."); return; }
+    if (!ssParseAddress(s_pair.addr, &c)) { say(COL_BAD, T("Esa dirección no es válida.")); return; }
     if (!g_paired) { needCode(); return; }
     s_newCfg = g_cfg;
     ssParseAddress(s_pair.addr, &s_newCfg);
     Job j = {.kind = JOB_TEST, .cfg = s_newCfg, .on = 1}; // on: it is a new address
-    runJob(&j, "Probando el servidor...");
+    runJob(&j, T("Probando el servidor..."));
 }
 
 static void typeServer(bool newPair)
 {
     char addr[96] = "", text[96];
     if (g_paired) ssFormatAddress(&g_cfg, addr, sizeof(addr));
-    if (!typeText("Dirección, p. ej. saves.midominio.com", addr, text, sizeof(text))) return;
+    if (!typeText(T("Dirección, p. ej. saves.midominio.com"), addr, text, sizeof(text))) return;
     memset(&s_pair, 0, sizeof(s_pair));
     strcpy(s_pair.addr, text);
     SsConfig c;
@@ -196,7 +196,7 @@ static void openGithub(bool all)
     memset(&s_pair, 0, sizeof(s_pair));
     Job j = {.kind = JOB_GHLOGIN, .on = all};
     if (g_paired) j.cfg = g_cfg;
-    if (jobRunning()) { say(COL_WARN, "Un momento, que acabe lo anterior."); return; }
+    if (jobRunning()) { say(COL_WARN, T("Un momento, que acabe lo anterior.")); return; }
     go(S_GHCODE);
     runJob(&j, NULL); // the screen stays alive: the user must be able to read the code and go back
 }
@@ -206,12 +206,12 @@ static void joinRepo(void)
     s_pair.kind = JOB_GHJOIN;
     s_pair.cfg = g_cfg;
     if (!g_paired) s_pair.cfg.repo[0] = '\0';
-    runJob(&s_pair, "Preparando el repositorio...");
+    runJob(&s_pair, T("Preparando el repositorio..."));
 }
 
 static void pickRepo(const GhRepo *r)
 {
-    if (!r->closed) { say(COL_WARN, "Ese repositorio es público y cualquiera vería tus partidas. Hazlo privado en GitHub o usa otro."); return; }
+    if (!r->closed) { say(COL_WARN, T("Ese repositorio es público y cualquiera vería tus partidas. Hazlo privado en GitHub o usa otro.")); return; }
     s_pair.repo = *r;
     strcpy(s_pair.addr, "github");
     pairNow();
@@ -223,10 +223,10 @@ static void reposDone(const Job *j)
     if (j->result == SS_CANCELLED) return;
     if (j->result != SS_OK || j->status != 200) {
         go(S_SERVER);
-        if (j->result != SS_OK) say(COL_BAD, "No se pudo entrar en GitHub: %s.", whyNot(j));
-        else if (j->status == 301) say(COL_WARN, "Le has cambiado el nombre al repositorio. Ponle otra vez el de antes.");
-        else if (j->status == 403) say(COL_WARN, "Has dicho que no en GitHub. Prueba otra vez si ha sido sin querer.");
-        else say(COL_WARN, "El código ha caducado sin usarse. Pide otro.");
+        if (j->result != SS_OK) say(COL_BAD, T("No se pudo entrar en GitHub: %s."), whyNot(j));
+        else if (j->status == 301) say(COL_WARN, T("Le has cambiado el nombre al repositorio. Ponle otra vez el de antes."));
+        else if (j->status == 403) say(COL_WARN, T("Has dicho que no en GitHub. Prueba otra vez si ha sido sin querer."));
+        else say(COL_WARN, T("El código ha caducado sin usarse. Pide otro."));
         return;
     }
     if (j->kind == JOB_GHLOGIN && j->on) {
@@ -239,7 +239,7 @@ static void reposDone(const Job *j)
     u32 row = g_app.screen == S_GHREPO ? g_app.row : 0;
     go(S_GHREPO);
     g_app.row = row;
-    if (j->kind == JOB_GHREPOS && !good) say(COL_WARN, "Todavía no hay ningún repositorio privado con permiso.");
+    if (j->kind == JOB_GHREPOS && !good) say(COL_WARN, T("Todavía no hay ningún repositorio privado con permiso."));
 }
 
 static void openScan(void)
@@ -247,7 +247,7 @@ static void openScan(void)
     go(S_SCAN);
     if (scanStart()) { aptSetHomeAllowed(false); return; } // the camera can't cope with the app being suspended
     go(S_SERVER);
-    say(COL_BAD, "No hay memoria para la cámara. Escribe la dirección.");
+    say(COL_BAD, T("No hay memoria para la cámara. Escribe la dirección."));
 }
 
 static void closeScan(void)
@@ -259,12 +259,12 @@ static void closeScan(void)
 // The web QR says "savesync:ADDRESS#CODE". A bare address works too.
 static void pollScan(void)
 {
-    char text[200];
+    char text[400];
     if (g_app.screen != S_SCAN) return;
     if (scanError()) {
         Result r = scanError();
         closeScan();
-        say(COL_BAD, "La cámara no arranca (0x%08lX). Escribe la dirección.", (u32)r);
+        say(COL_BAD, T("La cámara no arranca (0x%08lX). Escribe la dirección."), (u32)r);
         return;
     }
     if (!scanGot(text, sizeof(text))) return;
@@ -273,7 +273,7 @@ static void pollScan(void)
     if (code) *code++ = '\0';
     SsConfig c;
     if ((!ours && strncmp(text, "http", 4) != 0) || strlen(addr) >= sizeof(s_pair.addr) || !ssParseAddress(addr, &c)) {
-        say(COL_WARN, "Ese código no es de Resume. Usa el que sale en la web de tu servidor.");
+        say(COL_WARN, T("Ese código no es de Resume. Usa el que sale en la web de tu servidor."));
         return;
     }
     memset(&s_pair, 0, sizeof(s_pair));
@@ -309,7 +309,7 @@ static void saveDesign(void)
 {
     Job j = {.kind = JOB_ME, .cfg = g_cfg, .design = g_designs[g_app.designs[g_app.dcursor]].slug};
     snprintf(j.name, sizeof(j.name), "%s", g_app.name);
-    runJob(&j, "Guardando...");
+    runJob(&j, T("Guardando..."));
 }
 
 // With a provisional name: the real one comes later, once it is clear whether the console is new.
@@ -319,7 +319,7 @@ static void pairNow(void)
     else snprintf(s_pair.name, sizeof(s_pair.name), "%s", modelName());
     if (s_pair.repo.name[0]) { joinRepo(); return; }
     s_pair.kind = JOB_PAIR;
-    runJob(&s_pair, "Emparejando...");
+    runJob(&s_pair, T("Emparejando..."));
 }
 
 // ---- Is this console new, or one the account already had? ----
@@ -347,7 +347,7 @@ static void adopt(void)
 {
     Job j = {.kind = JOB_ADOPT, .cfg = g_cfg};
     snprintf(j.name, sizeof(j.name), "%s", s_who);
-    runJob(&j, "Recuperando la consola...");
+    runJob(&j, T("Recuperando la consola..."));
 }
 
 static void pickWho(int device)
@@ -355,25 +355,25 @@ static void pickWho(int device)
     const Device *d = &g_devices[device];
     snprintf(s_who, sizeof(s_who), "%s", d->id);
     if (device == g_app.match) { adopt(); return; }
-    askUser("Es una que ya tenía", "Sí, es esta", adopt,
-            "Esta consola pasa a ser \"%s\", con sus partidas. Si \"%s\" es otra que sigues usando, dejará de sincronizar.", d->name, d->name);
+    askUser(T("Es una que ya tenía"), T("Sí, es esta"), adopt,
+            T("Esta consola pasa a ser \"%s\", con sus partidas. Si \"%s\" es otra que sigues usando, dejará de sincronizar."), d->name, d->name);
 }
 
 static void adopted(const Job *j)
 {
-    if (j->status == 404) { say(COL_BAD, "Tu servidor es de una versión anterior y no sabe hacer esto. Actualízalo y prueba otra vez."); return; }
-    if (j->status != 200) { say(COL_WARN, "Esa consola ya no está en tu cuenta."); lookAccount(); return; }
+    if (j->status == 404) { say(COL_BAD, T("Tu servidor es de una versión anterior y no sabe hacer esto. Actualízalo y prueba otra vez.")); return; }
+    if (j->status != 200) { say(COL_WARN, T("Esa consola ya no está en tu cuenta.")); lookAccount(); return; }
     g_app.recovering = true;
     writeAtomic(SD(SS_BACK_FILE), "1", 1);
-    refreshAccount("Buscando tus partidas...");
+    refreshAccount(T("Buscando tus partidas..."));
 }
 
 // ---- Syncing ----
 
 static void startSync(void)
 {
-    if (!g_paired) { say(COL_WARN, "Primero elige dónde guardar las partidas, en Ajustes."); return; }
-    if (!moduleAsk(true)) { say(COL_BAD, "Todavía está con lo anterior. Prueba en un momento."); return; }
+    if (!g_paired) { say(COL_WARN, T("Primero elige dónde guardar las partidas, en Ajustes.")); return; }
+    if (!moduleAsk(true)) { say(COL_BAD, T("Todavía está con lo anterior. Prueba en un momento.")); return; }
     g_app.syncing = true;
     s_syncStart = osGetTime();
     aptSetHomeAllowed(false); // while a save is being written its game can't be opened
@@ -382,7 +382,7 @@ static void startSync(void)
 
 static void setAuto(void)
 {
-    char msg[200] = "";
+    char msg[400] = "";
     bool ok = moduleSetAuto(msg, sizeof(msg));
     say(ok ? COL_OK : COL_BAD, "%s", msg);
 }
@@ -416,20 +416,20 @@ static void pollSync(void)
         none += t->st.status == ST_NONE;
     }
     if (!r.ok) say(COL_BAD, "%s", r.msg);
-    else if (r.result != SS_OK) say(COL_BAD, "No terminó: %s.", ssResultText(r.result));
-    else if (conflicts) say(COL_WARN, "Hay %lu juego(s) con dos partidas distintas. Ábrelos con A y elige una.", conflicts);
-    else if (!chosen) say(COL_WARN, "No hay ningún juego marcado. Márcalos con X.");
-    else if (open) say(COL_WARN, "En %lu juego(s) no se ha podido crear la partida. Ábrelos una vez y vuelve a sincronizar.", open);
-    else if (s_recovered && away) say(COL_OK, "Partidas recuperadas: %lu. Otras %lu son de juegos sin instalar: se bajarán cuando los instales.", back, away);
-    else if (s_recovered) say(COL_OK, "Partidas recuperadas: %lu. Sigue por donde ibas.", back);
-    else if (none && !gamesAllOfficial()) say(COL_OK, "Hecho. %lu juego(s) aún no tienen partida: se subirá cuando la haya.", none);
-    else say(COL_OK, onlyOne() ? "Todo guardado en la nube." : "Todo sincronizado.");
+    else if (r.result != SS_OK) say(COL_BAD, T("No terminó: %s."), T(ssResultText(r.result)));
+    else if (conflicts) say(COL_WARN, T("Hay %lu juego(s) con dos partidas distintas. Ábrelos con A y elige una."), conflicts);
+    else if (!chosen) say(COL_WARN, T("No hay ningún juego marcado. Márcalos con X."));
+    else if (open) say(COL_WARN, T("En %lu juego(s) no se ha podido crear la partida. Ábrelos una vez y vuelve a sincronizar."), open);
+    else if (s_recovered && away) say(COL_OK, T("Partidas recuperadas: %lu. Otras %lu son de juegos sin instalar: se bajarán cuando los instales."), back, away);
+    else if (s_recovered) say(COL_OK, T("Partidas recuperadas: %lu. Sigue por donde ibas."), back);
+    else if (none && !gamesAllOfficial()) say(COL_OK, T("Hecho. %lu juego(s) aún no tienen partida: se subirá cuando la haya."), none);
+    else say(COL_OK, onlyOne() ? T("Todo guardado en la nube.") : T("Todo sincronizado."));
     if (r.ok && r.result == SS_OK) s_recovered = false;
-    if (g_app.screen == S_HISTORY) startJob(JOB_HISTORY, "Leyendo el historial...", 0);
+    if (g_app.screen == S_HISTORY) startJob(JOB_HISTORY, T("Leyendo el historial..."), 0);
     else refreshAccount(NULL);
     if (s_offerAuto && !g_autoOn)
-        askUser("Que funcione solo", "Activar", setAuto,
-                "Con el arranque automático, las partidas se bajan al encender y se suben al cerrar cada juego, sin abrir esta app.");
+        askUser(T("Que funcione solo"), T("Activar"), setAuto,
+                T("Con el arranque automático, las partidas se bajan al encender y se suben al cerrar cada juego, sin abrir esta app."));
     s_offerAuto = false;
 }
 
@@ -440,7 +440,7 @@ static void leaveSync(void)
     moduleLeave();
     g_app.syncing = false;
     aptSetHomeAllowed(true);
-    say(COL_WARN, "Se ha dejado a medias. No se pierde nada: se terminará en la próxima.");
+    say(COL_WARN, T("Se ha dejado a medias. No se pierde nada: se terminará en la próxima."));
 }
 
 // Leaves the request on the SD card; the module handles it on the next pass.
@@ -450,7 +450,7 @@ static bool writeRequest(const Title *t, const char *fmt, u32 version)
     snprintf(what, sizeof(what), fmt, version);
     ssGamePath(path, sizeof(path), SD(SS_REQ_DIR), t->id, ".txt");
     if (writeAtomic(path, what, strlen(what))) return true;
-    say(COL_BAD, "No se pudo escribir en la SD.");
+    say(COL_BAD, T("No se pudo escribir en la SD."));
     return false;
 }
 
@@ -488,7 +488,7 @@ static void leaveSetup(void)
     g_app.setup = false;
     gamesSort();
     go(S_HOME);
-    say(COL_DIM, "La configuración queda para la próxima vez que abras la app.");
+    say(COL_DIM, T("La configuración queda para la próxima vez que abras la app."));
 }
 
 static void finishSetup(void)
@@ -505,7 +505,7 @@ static void finishSetup(void)
     remove(SD(SS_BACK_FILE));
     newsUpdate(); // creates seen.txt: setup is done
     go(S_HOME);
-    if (!ok) { say(COL_BAD, "No se pudo escribir en la SD."); return; }
+    if (!ok) { say(COL_BAD, T("No se pudo escribir en la SD.")); return; }
     s_offerAuto = true;
     startSync();
 }
@@ -519,7 +519,7 @@ static void endPick(void)
         if (t->pick) ssListAdd(&g_sel, t->id);
         else if (!t->cloud.selected) ssListRemove(&g_sel, t->id); // selected before going back, and no longer
     }
-    if (!gamesSaveSelection()) { say(COL_BAD, "No se pudo guardar la lista en la SD."); return; }
+    if (!gamesSaveSelection()) { say(COL_BAD, T("No se pudo guardar la lista en la SD.")); return; }
     gamesLoadStates();
     for (u32 i = 0; i < g_count; i++) {
         Title *t = &g_titles[i];
@@ -534,7 +534,7 @@ static void endPick(void)
 
 static void pickOfficial(void)
 {
-    if (gamesSelectOfficial(true) < 0) { say(COL_BAD, "No se pudo guardar la lista en la SD."); return; }
+    if (gamesSelectOfficial(true) < 0) { say(COL_BAD, T("No se pudo guardar la lista en la SD.")); return; }
     pickKnown();
     endPick();
 }
@@ -546,17 +546,17 @@ static void accountDone(const Job *j)
     u64 keep = cur() ? cur()->id : 0;
     g_app.offline = j->result == SS_OK ? 0 : j->result == SS_ERR_AUTH ? 2 : 1;
     if (j->result == SS_ERR_AUTH && !g_app.setup) {
-        say(COL_BAD, g_cfg.repo[0] ? "GitHub ya no deja entrar a esta consola, o falta el repositorio. Ve a Ajustes, Servidor, GitHub." :
-            "Tu servidor ya no reconoce esta consola. Ve a Ajustes, Servidor.");
+        say(COL_BAD, g_cfg.repo[0] ? T("GitHub ya no deja entrar a esta consola, o falta el repositorio. Ve a Ajustes, Servidor, GitHub.") :
+            T("Tu servidor ya no reconoce esta consola. Ve a Ajustes, Servidor."));
         return;
     }
     if (j->result != SS_OK) {
-        if (g_app.setup && s_askWho) { go(S_SERVER); say(COL_BAD, "No se pudo leer tu cuenta: %s. Prueba otra vez con \"Seguir como está\".", whyNot(j)); }
-        else if (g_app.setup) { beginGames(); say(COL_BAD, "No se pudo leer tu cuenta: %s.", whyNot(j)); }
+        if (g_app.setup && s_askWho) { go(S_SERVER); say(COL_BAD, T("No se pudo leer tu cuenta: %s. Prueba otra vez con \"Seguir como está\"."), whyNot(j)); }
+        else if (g_app.setup) { beginGames(); say(COL_BAD, T("No se pudo leer tu cuenta: %s."), whyNot(j)); }
         s_askWho = false;
         return;
     }
-    if (!gamesMerge(g_overview, g_overviewLen)) say(COL_BAD, "La nube ha contestado algo que no se entiende.");
+    if (!gamesMerge(g_overview, g_overviewLen)) say(COL_BAD, T("La nube ha contestado algo que no se entiende."));
     gamesLoadStates();
     if (!keep) selectTitle(0);
     for (u32 i = 0; i < g_count; i++) if (g_titles[i].id == keep) selectTitle(i);
@@ -579,15 +579,15 @@ static void lookForUpdate(bool asked)
 {
     Job j = {.kind = JOB_UPLOOK, .on = asked};
     s_lookUp = false;
-    if (updatePossible()) runJob(&j, asked ? "Buscando una versión nueva..." : NULL);
-    else if (asked) say(COL_WARN, "No se sabe dónde está el archivo de la app. Descarga la nueva desde GitHub.");
+    if (updatePossible()) runJob(&j, asked ? T("Buscando una versión nueva...") : NULL);
+    else if (asked) say(COL_WARN, T("No se sabe dónde está el archivo de la app. Descarga la nueva desde GitHub."));
 }
 
 static void installUpdate(void)
 {
     static char text[48];
     Job j = {.kind = JOB_UPGET};
-    snprintf(text, sizeof(text), "Instalando la %s...", g_newVersion);
+    snprintf(text, sizeof(text), T("Instalando la %s..."), g_newVersion);
     aptSetHomeAllowed(false); // halfway through is a bad moment to leave
     aptSetSleepAllowed(false);
     runJob(&j, text);
@@ -596,18 +596,18 @@ static void installUpdate(void)
 
 static void offerUpdate(void)
 {
-    askUser("Hay una versión nueva", "Actualizar", installUpdate, "Resume %s. Tienes la " VERSION ".\n\nSe descarga de GitHub. %s Tus partidas y ajustes se quedan como están.",
-            g_newVersion, updateRestarts() ? "Al acabar, la app se abre otra vez sola." : "Al acabar, tendrás que abrir la app otra vez.");
+    askUser(T("Hay una versión nueva"), T("Actualizar"), installUpdate, T("Resume %s. Tienes la %s.\n\nSe descarga de GitHub. %s Tus partidas y ajustes se quedan como están."),
+            g_newVersion, VERSION, updateRestarts() ? T("Al acabar, la app se abre otra vez sola.") : T("Al acabar, tendrás que abrir la app otra vez."));
 }
 
 static void updateFound(const Job *j)
 {
     char was[16] = "";
     if (j->on) {
-        if (j->result != SS_OK) say(COL_BAD, "No se pudo mirar: %s.", whyNot(j));
+        if (j->result != SS_OK) say(COL_BAD, T("No se pudo mirar: %s."), whyNot(j));
         else if (g_newVersion[0]) offerUpdate();
-        else if (j->status == 200) say(COL_OK, "Ya tienes la última versión.");
-        else say(COL_WARN, "En GitHub no hay ninguna versión publicada.");
+        else if (j->status == 200) say(COL_OK, T("Ya tienes la última versión."));
+        else say(COL_WARN, T("En GitHub no hay ninguna versión publicada."));
         return;
     }
     // On its own it is offered only once; from then on, it is in the settings.
@@ -625,7 +625,7 @@ static void leaveApp(void) { s_quit = true; }
 static void restart(void)
 {
     musicStop();
-    if (R_FAILED(APT_HardwareResetAsync())) say(COL_WARN, "No se ha podido reiniciar. Apaga la consola y enciéndela otra vez.");
+    if (R_FAILED(APT_HardwareResetAsync())) say(COL_WARN, T("No se ha podido reiniciar. Apaga la consola y enciéndela otra vez."));
 }
 
 static void updateDone(const Job *j)
@@ -633,10 +633,10 @@ static void updateDone(const Job *j)
     g_upDone = 0;
     aptSetHomeAllowed(true);
     aptSetSleepAllowed(true);
-    if (j->result != SS_OK) say(COL_BAD, "No se pudo actualizar: %s. Sigues con la de antes.", whyNot(j));
-    else if (j->status != 200) say(COL_BAD, j->status == 500 ? "La consola no ha dejado instalarla. Sigues con la de antes." : "Esa versión ya no está en GitHub.");
+    if (j->result != SS_OK) say(COL_BAD, T("No se pudo actualizar: %s. Sigues con la de antes."), whyNot(j));
+    else if (j->status != 200) say(COL_BAD, j->status == 500 ? T("La consola no ha dejado instalarla. Sigues con la de antes.") : T("Esa versión ya no está en GitHub."));
     else if (updateRestarts()) { aptSetChainloaderToSelf(); leaveApp(); }
-    else askUser("Actualizada", "Salir", leaveApp, "La versión %s se pone al salir. Vuelve a abrir la app desde el Homebrew Launcher.", g_newVersion);
+    else askUser(T("Actualizada"), T("Salir"), leaveApp, T("La versión %s se pone al salir. Vuelve a abrir la app desde el Homebrew Launcher."), g_newVersion);
 }
 
 static void jobDone(const Job *j)
@@ -648,20 +648,20 @@ static void jobDone(const Job *j)
     if (j->kind == JOB_UPGET) { updateDone(j); return; }
     if (j->kind == JOB_GHLOGIN || j->kind == JOB_GHREPOS) { reposDone(j); return; }
     if (j->kind == JOB_GHJOIN && j->result == SS_OK && g_paired && !g_app.setup && strcmp(j->cfg.device, g_cfg.device) == 0) {
-        if (!configSave(&j->cfg)) { say(COL_BAD, "No se pudo guardar en la SD."); return; }
+        if (!configSave(&j->cfg)) { say(COL_BAD, T("No se pudo guardar en la SD.")); return; }
         s_pair.addr[0] = '\0';
         go(S_SETTINGS);
         moduleReload();
         refreshAccount(NULL);
-        say(COL_OK, "Conectada otra vez con GitHub.");
+        say(COL_OK, T("Conectada otra vez con GitHub."));
         return;
     }
     if (j->kind == JOB_PAIR || j->kind == JOB_GHJOIN) {
         if (j->result != SS_OK) go(S_SERVER);
-        if (j->result != SS_OK && j->kind == JOB_GHJOIN) { say(COL_BAD, "No se pudo usar ese repositorio: %s.", whyNot(j)); return; }
-        if (j->result == SS_ERR_AUTH) { say(COL_BAD, "El código ha caducado o ya se ha usado. Pulsa otra vez \"Emparejar una consola\" en la web."); return; }
-        if (j->result != SS_OK) { say(COL_BAD, "No se pudo emparejar: %s.", whyNot(j)); return; }
-        if (!configSave(&j->cfg)) { say(COL_BAD, "No se pudo guardar en la SD."); return; }
+        if (j->result != SS_OK && j->kind == JOB_GHJOIN) { say(COL_BAD, T("No se pudo usar ese repositorio: %s."), whyNot(j)); return; }
+        if (j->result == SS_ERR_AUTH) { say(COL_BAD, T("El código ha caducado o ya se ha usado. Pulsa otra vez \"Emparejar una consola\" en la web.")); return; }
+        if (j->result != SS_OK) { say(COL_BAD, T("No se pudo emparejar: %s."), whyNot(j)); return; }
+        if (!configSave(&j->cfg)) { say(COL_BAD, T("No se pudo guardar en la SD.")); return; }
         remove(SD(SS_CLOUD_FILE)); // belonged to the previous account
         remove(SD(SS_SEEN_FILE));
         configLoad();
@@ -681,44 +681,44 @@ static void jobDone(const Job *j)
         if (j->kind == JOB_TEST && j->on && j->result == SS_ERR_AUTH) needCode(); // it is another server
         else if (j->kind == JOB_TEST && j->on) {
             ssFormatAddress(&s_newCfg, addr, sizeof(addr));
-            askUser("No ha funcionado", "Guardar igual", saveAddress, "%s: %s.\n\n¿Guardar esta dirección de todas formas?",
+            askUser(T("No ha funcionado"), T("Guardar igual"), saveAddress, T("%s: %s.\n\n¿Guardar esta dirección de todas formas?"),
                     addr, whyNot(j));
-        } else say(COL_BAD, "No se pudo: %s.", whyNot(j));
+        } else say(COL_BAD, T("No se pudo: %s."), whyNot(j));
         if (j->kind == JOB_HISTORY && g_app.screen == S_HISTORY && !g_historyCount) g_app.screen = S_GAME;
         return;
     }
     switch (j->kind) {
     case JOB_ME:
-        if (j->status != 200) { say(COL_BAD, "No se ha aceptado ese nombre."); break; }
+        if (j->status != 200) { say(COL_BAD, T("No se ha aceptado ese nombre.")); break; }
         if (!g_app.setup) go(S_SETTINGS);
-        refreshAccount(g_app.setup ? "Buscando tus juegos..." : "Guardando...");
+        refreshAccount(g_app.setup ? T("Buscando tus juegos...") : T("Guardando..."));
         break;
     case JOB_ADOPT: adopted(j); break;
     case JOB_CLOCK: {
-        char msg[200] = "";
-        if (clockNow(msg, sizeof(msg))) { s_clockWait = 60 * 40; g_app.busy = "Poniendo en hora..."; }
+        char msg[400] = "";
+        if (clockNow(msg, sizeof(msg))) { s_clockWait = 60 * 40; g_app.busy = T("Poniendo en hora..."); }
         else say(COL_BAD, "%s", msg);
         break;
     }
     case JOB_TEST:
         if (j->on) saveAddress();
-        else say(COL_OK, "Conexión correcta. Usuario: %s.", j->user);
+        else say(COL_OK, T("Conexión correcta. Usuario: %s."), j->user);
         break;
     case JOB_RESTORE:
         if (j->status == 200) {
             if (writeRequest(cur(), "cloud %lu", j->made)) startSync();
             // Without the module the request stays on the SD card, and the cloud has already changed: show it.
-            if (!g_app.syncing) startJob(JOB_HISTORY, "Leyendo el historial...", 0);
+            if (!g_app.syncing) startJob(JOB_HISTORY, T("Leyendo el historial..."), 0);
         } else {
-            say(COL_WARN, "La nube ha cambiado mientras tanto. Mira la lista otra vez.");
-            startJob(JOB_HISTORY, "Leyendo el historial...", 0);
+            say(COL_WARN, T("La nube ha cambiado mientras tanto. Mira la lista otra vez."));
+            startJob(JOB_HISTORY, T("Leyendo el historial..."), 0);
         }
         break;
     case JOB_PIN:
-        if (j->status != 200) say(COL_BAD, "Ya hay demasiadas partidas fijadas en este juego.");
+        if (j->status != 200) say(COL_BAD, T("Ya hay demasiadas partidas fijadas en este juego."));
         break;
     default:
-        if (j->status != 200) { g_historyCount = 0; say(COL_BAD, "La nube no conoce este juego."); }
+        if (j->status != 200) { g_historyCount = 0; say(COL_BAD, T("La nube no conoce este juego.")); }
     }
 }
 
@@ -745,19 +745,19 @@ static void rowsGame(const Title *t)
     bool on = gamesChosen(t);
     Row *r;
     if (on && ssIsConflict(t->st.status)) {
-        add(A_CLOUD, I_CLOUD, COL_WARN, "Usar la de la nube");
-        add(A_LOCAL, I_CONSOLE, COL_WARN, "Usar la de esta consola");
+        add(A_CLOUD, I_CLOUD, COL_WARN, T("Usar la de la nube"));
+        add(A_LOCAL, I_CONSOLE, COL_WARN, T("Usar la de esta consola"));
     }
-    r = add(A_TOGGLE, I_SYNC, COL_LEAF, "Sincronizar este juego");
-    snprintf(r->sub, sizeof(r->sub), "%s", onlyOne() ? "Su partida se guarda en la nube" : "En todas tus consolas");
+    r = add(A_TOGGLE, I_SYNC, COL_LEAF, T("Sincronizar este juego"));
+    snprintf(r->sub, sizeof(r->sub), "%s", onlyOne() ? T("Su partida se guarda en la nube") : T("En todas tus consolas"));
     r->sw = on ? SW_ON : SW_OFF;
     if (g_paired && (t->cloud.version || t->st.remote)) {
-        r = add(A_HISTORY, I_CLOCK, COL_MAIN, "Historial de partidas");
-        snprintf(r->sub, sizeof(r->sub), "Volver a un punto anterior");
+        r = add(A_HISTORY, I_CLOCK, COL_MAIN, T("Historial de partidas"));
+        snprintf(r->sub, sizeof(r->sub), T("Volver a un punto anterior"));
     }
     if (on && t->st.backups) {
-        r = add(A_UNDO, I_UNDO, COL_SUN, "Deshacer la última descarga");
-        snprintf(r->sub, sizeof(r->sub), "Recupera la copia guardada en la SD");
+        r = add(A_UNDO, I_UNDO, COL_SUN, T("Deshacer la última descarga"));
+        snprintf(r->sub, sizeof(r->sub), T("Recupera la copia guardada en la SD"));
     }
 }
 
@@ -770,13 +770,13 @@ static void rowsHistory(void)
         r->star = v->pinned;
         snprintf(r->title, sizeof(r->title), "%s", v->device);
         whenText(v->time, r->sub, sizeof(r->sub));
-        if (i == 0) r->pill = "Actual";
+        if (i == 0) r->pill = T("Actual");
     }
 }
 
 static void rowsNews(void)
 {
-    char when[40];
+    char when[64];
     for (u32 i = 0; i < g_newsCount; i++) {
         const News *n = &g_news[i];
         const Title *t = n->tid ? gamesFind(n->tid) : NULL;
@@ -785,15 +785,15 @@ static void rowsNews(void)
         r->tid = n->tid;
         if (!t) {
             r->design = g_devices[n->device].design;
-            snprintf(r->sub, sizeof(r->sub), "Consola nueva en tu cuenta");
+            snprintf(r->sub, sizeof(r->sub), T("Consola nueva en tu cuenta"));
             continue;
         }
         r->game = t;
         whenText(t->cloud.saved ? t->cloud.saved : t->cloud.created, when, sizeof(when));
-        if (ssIsConflict(t->st.status)) { snprintf(r->sub, sizeof(r->sub), "Dos partidas distintas: elige una"); r->pill = "Elegir"; r->todo = true; }
+        if (ssIsConflict(t->st.status)) { snprintf(r->sub, sizeof(r->sub), T("Dos partidas distintas: elige una")); r->pill = T("Elegir"); r->todo = true; }
         else {
-            snprintf(r->sub, sizeof(r->sub), "De %s, %s", t->cloud.device, when);
-            r->pill = !t->installed ? "En la nube" : t->st.base >= t->cloud.version ? "Ya está" : "Por bajar";
+            snprintf(r->sub, sizeof(r->sub), T("De %s, %s"), t->cloud.device, when);
+            r->pill = !t->installed ? T("En la nube") : t->st.base >= t->cloud.version ? T("Ya está") : T("Por bajar");
             r->todo = t->installed && t->st.base < t->cloud.version;
         }
     }
@@ -807,8 +807,8 @@ static void rowsMerge(void)
         Row *r = add(A_KEEP, I_GAME, COL_MAIN, t->name);
         r->tid = t->id;
         r->game = t;
-        snprintf(r->sub, sizeof(r->sub), "Se queda la de %s", t->keep == KEEP_LOCAL ? "esta consola" : t->cloud.device);
-        r->pill = t->keep == KEEP_LOCAL ? "Aquí" : "Nube";
+        snprintf(r->sub, sizeof(r->sub), T("Se queda la de %s"), t->keep == KEEP_LOCAL ? T("esta consola") : t->cloud.device);
+        r->pill = t->keep == KEEP_LOCAL ? T("Aquí") : T("Nube");
     }
 }
 
@@ -816,64 +816,64 @@ static void rowsServer(void)
 {
     Row *r;
     if (g_paired && g_app.setup) {
-        r = add(A_KEEPSRV, I_CHECK, COL_OK, "Seguir como está");
+        r = add(A_KEEPSRV, I_CHECK, COL_OK, T("Seguir como está"));
         ssFormatAddress(&g_cfg, r->sub, sizeof(r->sub));
     }
     if (GH_CLIENT[0]) {
-        r = add(A_GITHUB, I_CLOUD, COL_MAIN, "GitHub, un repositorio");
-        snprintf(r->sub, sizeof(r->sub), "Lo creas tú, y solo se entra en ese");
+        r = add(A_GITHUB, I_CLOUD, COL_MAIN, T("GitHub, un repositorio"));
+        snprintf(r->sub, sizeof(r->sub), T("Lo creas tú, y solo se entra en ese"));
     }
     if (GH_OAUTH[0]) {
-        r = add(A_GHALL, I_CLOUD, COL_LEAF, "GitHub automático");
-        snprintf(r->sub, sizeof(r->sub), "Entras con el móvil y se hace solo");
+        r = add(A_GHALL, I_CLOUD, COL_LEAF, T("GitHub automático"));
+        snprintf(r->sub, sizeof(r->sub), T("Entras con el móvil y se hace solo"));
     }
-    r = add(A_SCAN, I_QR, COL_GRAPE, GH_ANY ? "Mi servidor, con el código QR" : "Escanear el código QR");
-    snprintf(r->sub, sizeof(r->sub), "El que sale en su web, con la cámara");
-    r = add(A_TYPE, I_PEN, COL_GRAPE, GH_ANY ? "Mi servidor, escribiéndolo" : "Escribir la dirección");
-    snprintf(r->sub, sizeof(r->sub), "Por ejemplo, saves.midominio.com");
+    r = add(A_SCAN, I_QR, COL_GRAPE, GH_ANY ? T("Mi servidor, con el código QR") : T("Escanear el código QR"));
+    snprintf(r->sub, sizeof(r->sub), T("El que sale en su web, con la cámara"));
+    r = add(A_TYPE, I_PEN, COL_GRAPE, GH_ANY ? T("Mi servidor, escribiéndolo") : T("Escribir la dirección"));
+    snprintf(r->sub, sizeof(r->sub), T("Por ejemplo, saves.midominio.com"));
     if (!g_paired || g_cfg.repo[0]) return;
-    r = add(A_CODE, I_LINK, COL_MAIN, "Emparejar con un código nuevo");
-    snprintf(r->sub, sizeof(r->sub), "Si has quitado esta consola en la web");
+    r = add(A_CODE, I_LINK, COL_MAIN, T("Emparejar con un código nuevo"));
+    snprintf(r->sub, sizeof(r->sub), T("Si has quitado esta consola en la web"));
 }
 
 static void rowsRepo(void)
 {
     for (u32 i = 0; i < g_ghRepoCount; i++) {
         Row *r = add(A_GHPICK, I_CLOUD, g_ghRepos[i].closed ? COL_OK : COL_DIM, g_ghRepos[i].name);
-        snprintf(r->sub, sizeof(r->sub), g_ghRepos[i].closed ? "Guardar aquí las partidas" : "No sirve: lo puede ver cualquiera");
-        r->pill = g_ghRepos[i].closed ? "Privado" : "Público";
+        snprintf(r->sub, sizeof(r->sub), g_ghRepos[i].closed ? T("Guardar aquí las partidas") : T("No sirve: lo puede ver cualquiera"));
+        r->pill = g_ghRepos[i].closed ? T("Privado") : T("Público");
         r->value = (int)i;
     }
-    Row *r = add(A_GHNEW, I_QR, COL_MAIN, g_ghRepoCount ? "Crear otro repositorio" : "1. Crea un repositorio");
-    snprintf(r->sub, sizeof(r->sub), "Escanea el QR de arriba con el móvil");
-    r = add(A_GHGIVE, I_QR, COL_MAIN, g_ghRepoCount ? "Dar permiso a otro" : "2. Dale permiso a Resume");
-    snprintf(r->sub, sizeof(r->sub), "Solo a ese repositorio, con el otro QR");
-    r = add(A_GHAGAIN, I_CHECK, COL_OK, g_ghRepoCount ? "Ya está: buscar otra vez" : "3. Ya está");
+    Row *r = add(A_GHNEW, I_QR, COL_MAIN, g_ghRepoCount ? T("Crear otro repositorio") : T("1. Crea un repositorio"));
+    snprintf(r->sub, sizeof(r->sub), T("Escanea el QR de arriba con el móvil"));
+    r = add(A_GHGIVE, I_QR, COL_MAIN, g_ghRepoCount ? T("Dar permiso a otro") : T("2. Dale permiso a Resume"));
+    snprintf(r->sub, sizeof(r->sub), T("Solo a ese repositorio, con el otro QR"));
+    r = add(A_GHAGAIN, I_CHECK, COL_OK, g_ghRepoCount ? T("Ya está: buscar otra vez") : T("3. Ya está"));
 }
 
 static void rowsAll(void)
 {
-    Row *r = add(A_ALLYES, I_CHECK, COL_OK, "Sí, todos");
-    snprintf(r->sub, sizeof(r->sub), "Y los que instales después");
-    r = add(A_ALLNO, I_GAME, COL_MAIN, "No, los elijo yo");
-    snprintf(r->sub, sizeof(r->sub), "Uno a uno, de una lista");
+    Row *r = add(A_ALLYES, I_CHECK, COL_OK, T("Sí, todos"));
+    snprintf(r->sub, sizeof(r->sub), T("Y los que instales después"));
+    r = add(A_ALLNO, I_GAME, COL_MAIN, T("No, los elijo yo"));
+    snprintf(r->sub, sizeof(r->sub), T("Uno a uno, de una lista"));
 }
 
 static void rowsWho(void)
 {
-    char when[48];
+    char when[64];
     Row *r;
     if (g_app.match >= 0 && g_app.match < (int)g_deviceCount) {
-        r = add(A_WHO, I_CHECK, COL_OK, "Sí, soy yo");
+        r = add(A_WHO, I_CHECK, COL_OK, T("Sí, soy yo"));
         r->design = g_devices[g_app.match].design;
         r->value = g_app.match;
-        snprintf(r->sub, sizeof(r->sub), "Recuperar mis partidas");
-        r = add(A_NOTME, I_CONSOLE, COL_MAIN, "No, es otra");
-        snprintf(r->sub, sizeof(r->sub), "Una nueva, u otra de la cuenta");
+        snprintf(r->sub, sizeof(r->sub), T("Recuperar mis partidas"));
+        r = add(A_NOTME, I_CONSOLE, COL_MAIN, T("No, es otra"));
+        snprintf(r->sub, sizeof(r->sub), T("Una nueva, u otra de la cuenta"));
         return;
     }
-    r = add(A_NEWONE, I_STAR, COL_SUN, "Es una consola nueva");
-    snprintf(r->sub, sizeof(r->sub), "Se añade a tu cuenta");
+    r = add(A_NEWONE, I_STAR, COL_SUN, T("Es una consola nueva"));
+    snprintf(r->sub, sizeof(r->sub), T("Se añade a tu cuenta"));
     for (int i = 0; i < (int)g_deviceCount; i++) {
         if (i == g_me) continue;
         u32 n = gamesOf(i);
@@ -881,54 +881,68 @@ static void rowsWho(void)
         r->design = g_devices[i].design;
         r->value = i;
         whenText(g_devices[i].seen, when, sizeof(when));
-        snprintf(r->sub, sizeof(r->sub), n == 1 ? "%lu partida. Vista %s" : "%lu partidas. Vista %s", n, when);
+        snprintf(r->sub, sizeof(r->sub), n == 1 ? T("%lu partida. Vista %s") : T("%lu partidas. Vista %s"), n, when);
     }
 }
 
 static void rowsSettings(void)
 {
-    Row *r = add(A_SERVER, I_SERVER, COL_GRAPE, "Servidor");
+    Row *r = add(A_SERVER, I_SERVER, COL_GRAPE, T("Servidor"));
     if (g_paired) ssFormatAddress(&g_cfg, r->sub, sizeof(r->sub));
-    else snprintf(r->sub, sizeof(r->sub), GH_ANY ? "GitHub o uno tuyo" : "Con un código QR o escribiéndolo");
+    else snprintf(r->sub, sizeof(r->sub), GH_ANY ? T("GitHub o uno tuyo") : T("Con un código QR o escribiéndolo"));
     if (g_paired) {
-        r = add(A_CONSOLE, I_CONSOLE, COL_MAIN, "Esta consola");
+        r = add(A_CONSOLE, I_CONSOLE, COL_MAIN, T("Esta consola"));
         r->design = myDesign();
-        snprintf(r->sub, sizeof(r->sub), "%s", g_me >= 0 ? g_devices[g_me].name : "Nombre y dibujo");
+        snprintf(r->sub, sizeof(r->sub), "%s", g_me >= 0 ? g_devices[g_me].name : T("Nombre y dibujo"));
     }
-    r = add(A_AUTO, I_POWER, COL_LEAF, "Arranque automático");
-    snprintf(r->sub, sizeof(r->sub), "Sincroniza sin abrir esta app");
+    r = add(A_AUTO, I_POWER, COL_LEAF, T("Arranque automático"));
+    snprintf(r->sub, sizeof(r->sub), T("Sincroniza sin abrir esta app"));
     r->sw = g_autoOn ? SW_ON : SW_OFF;
     if (g_paired) {
-        r = add(A_ALL, I_GAME, COL_MAIN, "Todos los juegos oficiales");
-        snprintf(r->sub, sizeof(r->sub), "Y los que instales después");
+        r = add(A_ALL, I_GAME, COL_MAIN, T("Todos los juegos oficiales"));
+        snprintf(r->sub, sizeof(r->sub), T("Y los que instales después"));
         r->sw = gamesAllOfficial() ? SW_ON : SW_OFF;
     }
-    r = add(A_LIVE, I_CLOUD, COL_MAIN, "Subir mientras juegas");
-    snprintf(r->sub, sizeof(r->sub), "Y al cerrar la tapa");
+    r = add(A_LIVE, I_CLOUD, COL_MAIN, T("Subir mientras juegas"));
+    snprintf(r->sub, sizeof(r->sub), T("Y al cerrar la tapa"));
     r->sw = access(SD(SS_NOLIVE_FILE), F_OK) != 0 ? SW_ON : SW_OFF;
-    r = add(A_CLOCK, I_CLOCK, COL_SUN, "Reloj");
-    snprintf(r->sub, sizeof(r->sub), "%s", g_app.city >= 0 ? tzCities[g_app.city].name : "Desactivado: la hora la pones tú");
-    r = add(A_MUSIC, I_NOTE, COL_ROSE, "Música");
-    snprintf(r->sub, sizeof(r->sub), "%s", !musicOn() ? "Sin música" : musicNoDsp() ? "Falta el archivo dspfirm.cdc" : "Suave, de fondo");
+    r = add(A_CLOCK, I_CLOCK, COL_SUN, T("Reloj"));
+    snprintf(r->sub, sizeof(r->sub), "%s", g_app.city >= 0 ? tzCities[g_app.city].name : T("Desactivado: la hora la pones tú"));
+    r = add(A_MUSIC, I_NOTE, COL_ROSE, T("Música"));
+    snprintf(r->sub, sizeof(r->sub), "%s", !musicOn() ? T("Sin música") : musicNoDsp() ? T("Falta el archivo dspfirm.cdc") : T("Suave, de fondo"));
     r->sw = musicOn() ? SW_ON : SW_OFF;
-    if (g_paired) add(A_TEST, I_LINK, COL_GRAPE, "Probar la conexión");
-    r = add(A_MODULE, I_SYNC, COL_LEAF, "Módulo de sincronización");
-    snprintf(r->sub, sizeof(r->sub), g_running ? "Funcionando" : "Parado. Pulsa A para arrancarlo");
-    r = add(A_UPDATE, I_DOWN, g_newVersion[0] ? COL_WARN : COL_MAIN, "Actualizar Resume");
-    if (g_newVersion[0]) snprintf(r->sub, sizeof(r->sub), "Hay una versión nueva: %s", g_newVersion);
-    else snprintf(r->sub, sizeof(r->sub), "Tienes la " VERSION);
+    r = add(A_LANG, I_GLOBE, COL_GRAPE, langNow() ? T("Idioma") : "Language");
+    snprintf(r->sub, sizeof(r->sub), "%s", g_langs[langNow()].name);
+    if (g_paired) add(A_TEST, I_LINK, COL_GRAPE, T("Probar la conexión"));
+    r = add(A_MODULE, I_SYNC, COL_LEAF, T("Módulo de sincronización"));
+    snprintf(r->sub, sizeof(r->sub), g_running ? T("Funcionando") : T("Parado. Pulsa A para arrancarlo"));
+    r = add(A_UPDATE, I_DOWN, g_newVersion[0] ? COL_WARN : COL_MAIN, T("Actualizar Resume"));
+    if (g_newVersion[0]) snprintf(r->sub, sizeof(r->sub), T("Hay una versión nueva: %s"), g_newVersion);
+    else snprintf(r->sub, sizeof(r->sub), T("Tienes la %s"), VERSION);
+}
+
+static void rowsLang(void)
+{
+    Row *r = add(A_LANGSET, I_CONSOLE, COL_GRAPE, T("El de la consola"));
+    r->value = -1;
+    if (langAuto()) r->pill = T("Elegido");
+    for (int i = 0; i < LANG_COUNT; i++) {
+        r = add(A_LANGSET, I_GLOBE, COL_MAIN, g_langs[i].name);
+        r->value = i;
+        if (!langAuto() && i == langNow()) r->pill = T("Elegido");
+    }
 }
 
 static void rowsClock(void)
 {
-    Row *r = add(A_CLOCKSW, I_CLOCK, COL_SUN, "Poner en hora al encender");
-    snprintf(r->sub, sizeof(r->sub), "%s", g_app.city >= 0 ? "Apágalo si prefieres otra hora" : "Apagado: la hora la pones tú");
+    Row *r = add(A_CLOCKSW, I_CLOCK, COL_SUN, T("Poner en hora al encender"));
+    snprintf(r->sub, sizeof(r->sub), "%s", g_app.city >= 0 ? T("Apágalo si prefieres otra hora") : T("Apagado: la hora la pones tú"));
     r->sw = g_app.city >= 0 ? SW_ON : SW_OFF;
-    if (g_app.city >= 0) add(A_CLOCKNOW, I_SYNC, COL_MAIN, "Poner en hora ahora");
+    if (g_app.city >= 0) add(A_CLOCKNOW, I_SYNC, COL_MAIN, T("Poner en hora ahora"));
     for (int i = 0; i < tzCount; i++) {
         r = add(A_CITY, I_PIN, i == g_app.city ? COL_MAIN : COL_DIM, tzCities[i].name);
         r->value = i;
-        if (i == g_app.city) r->pill = "Elegida";
+        if (i == g_app.city) r->pill = T("Elegida");
     }
 }
 
@@ -944,6 +958,7 @@ static void buildRows(void)
     case S_MERGE: rowsMerge(); break;
     case S_SETTINGS: rowsSettings(); break;
     case S_CLOCK: rowsClock(); break;
+    case S_LANG: rowsLang(); break;
     case S_SERVER: rowsServer(); break;
     case S_ALL: rowsAll(); break;
     case S_GHREPO: rowsRepo(); break;
@@ -960,7 +975,7 @@ static void buildRows(void)
 
 // ---- What each row does ----
 
-static void restorePicked(void) { startJob(JOB_RESTORE, "Recuperando la partida...", s_pick); }
+static void restorePicked(void) { startJob(JOB_RESTORE, T("Recuperando la partida..."), s_pick); }
 
 static void toggleGame(void)
 {
@@ -975,23 +990,23 @@ static void toggleGame(void)
 static void toggleAll(void)
 {
     if (gamesAllOfficial()) {
-        if (remove(SD(SS_ALL_FILE)) != 0) say(COL_BAD, "No se pudo guardar en la SD.");
-        else say(COL_OK, "Los que ya están marcados siguen igual. Los nuevos, los marcas tú.");
+        if (remove(SD(SS_ALL_FILE)) != 0) say(COL_BAD, T("No se pudo guardar en la SD."));
+        else say(COL_OK, T("Los que ya están marcados siguen igual. Los nuevos, los marcas tú."));
         return;
     }
     int n = gamesSelectOfficial(true);
-    if (n < 0) { say(COL_BAD, "No se pudo guardar la lista en la SD."); return; }
+    if (n < 0) { say(COL_BAD, T("No se pudo guardar la lista en la SD.")); return; }
     gamesLoadStates();
     gamesSort();
     selectTitle(0);
     moduleReload();
-    if (n) say(COL_OK, "Juegos añadidos: %d. Los que instales se añaden al abrir Resume. Si no quieres alguno, quítalo de la lista.", n);
-    else say(COL_OK, "Ya estaban todos. Los que instales se añaden al abrir Resume.");
+    if (n) say(COL_OK, T("Juegos añadidos: %d. Los que instales se añaden al abrir Resume. Si no quieres alguno, quítalo de la lista."), n);
+    else say(COL_OK, T("Ya estaban todos. Los que instales se añaden al abrir Resume."));
 }
 
 static void setCity(int city)
 {
-    char msg[200] = "";
+    char msg[400] = "";
     bool ok = clockSet(city, msg, sizeof(msg));
     say(ok ? COL_OK : COL_BAD, "%s", msg);
     g_app.city = clockCity();
@@ -1000,8 +1015,8 @@ static void setCity(int city)
 static void toggleMusic(void)
 {
     bool on = !musicOn();
-    if (!musicSet(on)) say(COL_BAD, "No se pudo guardar en la SD.");
-    else if (on && musicNoDsp()) say(COL_WARN, "Falta el programa de sonido. Pulsa L + abajo + SELECT y, en Miscellaneous options, Dump DSP firmware. Luego abre Resume otra vez.");
+    if (!musicSet(on)) say(COL_BAD, T("No se pudo guardar en la SD."));
+    else if (on && musicNoDsp()) say(COL_WARN, T("Falta el programa de sonido. Pulsa L + abajo + SELECT y, en Miscellaneous options, Dump DSP firmware. Luego abre Resume otra vez."));
     else g_app.status[0] = '\0';
 }
 
@@ -1009,14 +1024,14 @@ static void toggleLive(void)
 {
     bool off = access(SD(SS_NOLIVE_FILE), F_OK) == 0;
     bool ok = off ? remove(SD(SS_NOLIVE_FILE)) == 0 : writeAtomic(SD(SS_NOLIVE_FILE), "1", 1);
-    if (!ok) say(COL_BAD, "No se pudo guardar en la SD.");
-    else say(COL_OK, off ? "Se subirá mientras juegas y al cerrar la tapa." : "Solo se subirá al cerrar el juego.");
+    if (!ok) say(COL_BAD, T("No se pudo guardar en la SD."));
+    else say(COL_OK, off ? T("Se subirá mientras juegas y al cerrar la tapa.") : T("Solo se subirá al cerrar el juego."));
     if (ok) moduleReload();
 }
 
 static void act(const Row *r)
 {
-    char when[40];
+    char when[64];
     Title *t;
     switch (r->act) {
     case A_TOGGLE: toggleGame(); break;
@@ -1031,27 +1046,27 @@ static void act(const Row *r)
     case A_HISTORY:
         g_historyCount = 0;
         go(S_HISTORY);
-        startJob(JOB_HISTORY, "Leyendo el historial...", 0);
+        startJob(JOB_HISTORY, T("Leyendo el historial..."), 0);
         break;
     case A_CLOUD:
-        askUser("Usar la de la nube", "Usar la nube", useCloud,
-                "La partida de esta consola se reemplazará por la de %s. Antes se guarda una copia en la SD.",
-                cur()->st.device[0] ? cur()->st.device : "la nube");
+        askUser(T("Usar la de la nube"), T("Usar la nube"), useCloud,
+                T("La partida de esta consola se reemplazará por la de %s. Antes se guarda una copia en la SD."),
+                cur()->st.device[0] ? cur()->st.device : T("la nube"));
         break;
     case A_LOCAL:
-        askUser("Usar la de esta consola", "Usar esta", useLocal,
-                "La de esta consola pasará a ser la principal y reemplazará a la de la nube. La otra queda en el historial.");
+        askUser(T("Usar la de esta consola"), T("Usar esta"), useLocal,
+                T("La de esta consola pasará a ser la principal y reemplazará a la de la nube. La otra queda en el historial."));
         break;
     case A_UNDO:
-        askUser("Deshacer", "Deshacer", useUndo, "Vuelve la partida que había en esta consola antes de la última descarga.");
+        askUser(T("Deshacer"), T("Deshacer"), useUndo, T("Vuelve la partida que había en esta consola antes de la última descarga."));
         break;
     case A_VERSION:
-        if (g_app.row == 0) { say(COL_DIM, "Esa es la partida actual."); break; }
+        if (g_app.row == 0) { say(COL_DIM, T("Esa es la partida actual.")); break; }
         s_pick = g_history[g_app.row].version;
         whenText(g_history[g_app.row].time, when, sizeof(when));
-        askUser("Volver a esta partida", "Volver", restorePicked,
-                onlyOne() ? "Esta consola volverá a la partida de %s, %s. La de ahora queda en el historial." :
-                "Todas tus consolas pasarán a la partida de %s, %s. La de ahora queda en el historial.", g_history[g_app.row].device, when);
+        askUser(T("Volver a esta partida"), T("Volver"), restorePicked,
+                onlyOne() ? T("Esta consola volverá a la partida de %s, %s. La de ahora queda en el historial.") :
+                T("Todas tus consolas pasarán a la partida de %s, %s. La de ahora queda en el historial."), g_history[g_app.row].device, when);
         break;
     case A_SERVER: go(S_SERVER); break;
     case A_KEEPSRV: s_pair.addr[0] = '\0'; lookAccount(); break;
@@ -1066,8 +1081,8 @@ static void act(const Row *r)
     case A_GHALL: openGithub(true); break;
     case A_GHPICK: pickRepo(&g_ghRepos[r->value]); break;
     case A_GHNEW:
-    case A_GHGIVE: say(COL_DIM, "Se hace en el móvil o en el PC. Cuando acabes, baja a la siguiente opción."); break;
-    case A_GHAGAIN: startJob(JOB_GHREPOS, "Mirando en GitHub...", 0); break;
+    case A_GHGIVE: say(COL_DIM, T("Se hace en el móvil o en el PC. Cuando acabes, baja a la siguiente opción.")); break;
+    case A_GHAGAIN: startJob(JOB_GHREPOS, T("Mirando en GitHub..."), 0); break;
     case A_SCAN: openScan(); break;
     case A_TYPE: typeServer(false); break;
     case A_CODE: typeServer(true); break;
@@ -1075,18 +1090,23 @@ static void act(const Row *r)
     case A_ALLNO: remove(SD(SS_ALL_FILE)); beginPick(); break;
     case A_ALL: toggleAll(); break;
     case A_CONSOLE: openDesigns(); break;
-    case A_TEST: startJob(JOB_TEST, "Probando la conexión...", 0); break;
+    case A_TEST: startJob(JOB_TEST, T("Probando la conexión..."), 0); break;
     case A_AUTO: setAuto(); break;
     case A_LIVE: toggleLive(); break;
     case A_MUSIC: toggleMusic(); break;
+    case A_LANG: go(S_LANG); break;
+    case A_LANGSET:
+        if (langSet(r->value)) go(S_SETTINGS);
+        else say(COL_BAD, T("No se pudo guardar en la SD."));
+        break;
     case A_CLOCK: go(S_CLOCK); break;
     case A_UPDATE: if (g_newVersion[0]) offerUpdate(); else lookForUpdate(true); break;
     case A_CLOCKSW: setCity(g_app.city >= 0 ? -1 : 0); break;
     case A_CITY: setCity(r->value); break;
     case A_CLOCKNOW:
-        startJob(JOB_CLOCK, "Conectando...", 0); // Wi-Fi first; continues in jobDone
+        startJob(JOB_CLOCK, T("Conectando..."), 0); // Wi-Fi first; continues in jobDone
         break;
-    case A_MODULE: if (moduleAsk(false)) g_app.busy = "Arrancando el módulo..."; break;
+    case A_MODULE: if (moduleAsk(false)) g_app.busy = T("Arrancando el módulo..."); break;
     default: break;
     }
 }
@@ -1100,11 +1120,11 @@ static void pollClock(void)
     if (--s_clockWait % 30 != 0) return;
     if (clockLast(&when, &off, &ok)) {
         s_clockWait = 0;
-        if (!when) say(COL_BAD, off == 1 ? "El módulo del reloj no ve la wifi." : "Hay wifi, pero ningún servidor de hora ha contestado.");
-        else if (!ok) say(COL_BAD, "La consola no ha dejado cambiar la hora.");
-        else if (off > -2 && off < 2) say(COL_OK, "Ya estaba en hora.");
-        else say(COL_OK, "En hora. Iba %ld segundos %s.", off < 0 ? -off : off, off < 0 ? "adelantada" : "atrasada");
-    } else if (!s_clockWait) say(COL_BAD, "El módulo del reloj no ha contestado.");
+        if (!when) say(COL_BAD, off == 1 ? T("El módulo del reloj no ve la wifi.") : T("Hay wifi, pero ningún servidor de hora ha contestado."));
+        else if (!ok) say(COL_BAD, T("La consola no ha dejado cambiar la hora."));
+        else if (off > -2 && off < 2) say(COL_OK, T("Ya estaba en hora."));
+        else say(COL_OK, off < 0 ? T("En hora. Iba %ld segundos adelantada.") : T("En hora. Iba %ld segundos atrasada."), off < 0 ? -off : off);
+    } else if (!s_clockWait) say(COL_BAD, T("El módulo del reloj no ha contestado."));
     if (!s_clockWait) g_app.busy = NULL;
 }
 
@@ -1190,7 +1210,7 @@ static void inputPick(u32 down, u32 rep, touchPosition tp)
     bool hit = (down & KEY_A) || ((down & KEY_TOUCH) && inside(tp, 5, GAMES_Y - 3, COLS * 61, GRID_VIS * GAMES_H));
     if (hit && cur()) {
         Title *t = cur();
-        if (t->cloud.selected && t->pick) say(COL_DIM, "Ya se sincroniza en tu cuenta. Para quitarlo, hazlo luego desde la lista de juegos.");
+        if (t->cloud.selected && t->pick) say(COL_DIM, T("Ya se sincroniza en tu cuenta. Para quitarlo, hazlo luego desde la lista de juegos."));
         else t->pick = !t->pick;
     }
     if (down & KEY_X) { // all those of the section with a save, or none
@@ -1204,7 +1224,7 @@ static void inputPick(u32 down, u32 rep, touchPosition tp)
 
 static void inputDesign(u32 down, u32 rep, touchPosition tp)
 {
-    if (down & KEY_Y) { typeText("Nombre de esta consola", g_app.name, g_app.name, sizeof(g_app.name)); return; }
+    if (down & KEY_Y) { typeText(T("Nombre de esta consola"), g_app.name, g_app.name, sizeof(g_app.name)); return; }
     if (down & KEY_X) { g_app.allDesigns = !g_app.allDesigns; openDesigns(); return; }
     if (down & KEY_B) { if (g_app.setup) leaveSetup(); else go(S_SETTINGS); return; }
     bool open = moveGrid(rep, down, tp, g_app.designCount, &g_app.dcursor, &g_app.dtop, PICS_Y, PICS_H);
@@ -1213,7 +1233,7 @@ static void inputDesign(u32 down, u32 rep, touchPosition tp)
 
 static void inputRows(u32 down, u32 rep, touchPosition tp)
 {
-    static const Screen back[] = {S_HOME, S_HOME, S_GAME, S_HOME, S_HOME, S_SETTINGS, S_SETTINGS, S_SETTINGS, S_PICK, S_SETTINGS, S_ALL, S_SERVER, S_SERVER, S_SERVER, S_SERVER};
+    static const Screen back[] = {S_HOME, S_HOME, S_GAME, S_HOME, S_HOME, S_SETTINGS, S_SETTINGS, S_SETTINGS, S_PICK, S_SETTINGS, S_ALL, S_SERVER, S_SERVER, S_SERVER, S_SERVER, S_SETTINGS};
     Screen s = g_app.screen;
     u32 n = g_app.rowCount, vis = visibleRows();
     if ((s == S_SETTINGS || s == S_NEWS) && inputNav(down, tp)) return;
@@ -1238,7 +1258,7 @@ static void inputRows(u32 down, u32 rep, touchPosition tp)
     if (s == S_HISTORY && (down & KEY_X)) {
         const SaveVersion *v = &g_history[g_app.row];
         Job j = {.kind = JOB_PIN, .cfg = g_cfg, .tid = cur()->id, .version = v->version, .on = !v->pinned};
-        runJob(&j, "Un momento...");
+        runJob(&j, T("Un momento..."));
     } else if (down & KEY_A) {
         Row r = s_rows[g_app.row];
         act(&r);
@@ -1258,6 +1278,7 @@ int main(int argc, char **argv)
     if (g_app.model > 5) g_app.model = 0;
     for (u32 i = 0; i < sizeof(dirs) / sizeof(*dirs); i++) mkdir(dirs[i], 0777);
 
+    langInit();
     bool listOk = gamesLoadSelection();
     int fresh = 0;
     configLoad();
@@ -1271,11 +1292,11 @@ int main(int argc, char **argv)
     bool updated = moduleUpdate();
     moduleRefresh();
     g_app.city = clockCity();
-    if (updated) askUser("Falta reiniciar", "Reiniciar", restart, "Se ha actualizado la parte de Resume que funciona sola, por detrás.\n\n"
-                         "Hasta que reinicies la consola sigue en marcha la anterior.");
+    if (updated) askUser(T("Falta reiniciar"), T("Reiniciar"), restart, T("Se ha actualizado la parte de Resume que funciona sola, por detrás.\n\n"
+                         "Hasta que reinicies la consola sigue en marcha la anterior."));
     musicStart();
-    if (!listOk || fresh < 0) say(COL_BAD, "No se pudo leer la lista de juegos: revisa la SD.");
-    else if (fresh) say(COL_OK, fresh == 1 ? "Un juego nuevo que ya se sincroniza." : "%d juegos nuevos que ya se sincronizan.", fresh);
+    if (!listOk || fresh < 0) say(COL_BAD, T("No se pudo leer la lista de juegos: revisa la SD."));
+    else if (fresh) say(COL_OK, fresh == 1 ? T("Un juego nuevo que ya se sincroniza.") : T("%d juegos nuevos que ya se sincronizan."), fresh);
     hidSetRepeatParameters(20, 5);
     if (!g_paired || access(SD(SS_SEEN_FILE), F_OK) != 0) { // not started or halfway
         g_app.setup = true;

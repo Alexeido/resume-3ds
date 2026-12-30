@@ -183,15 +183,61 @@ float uiText(float x, float y, float size, u32 color, Align a, float max, const 
     return w;
 }
 
+// Japanese has no spaces: the lines are cut here, never leaving a full stop or a closing bracket at the start of one.
+static const char *cutLines(char *out, size_t cap, float size, float w, const char *s)
+{
+    static const char *const stay[] = {"、", "。", "）", "」", "！", "？", "ー", "っ", "ゃ", "ゅ", "ょ", ")", ".", ","};
+    size_t n = 0, word = 0; // word: where the last Latin word starts, which isn't split
+    float x = 0, atWord = 0;
+    while (*s && n + 6 < cap) {
+        u32 code;
+        ssize_t len = decode_utf8(&code, (const u8 *)s);
+        if (len <= 0) break;
+        float adv = code == '\n' ? 0 : fontGetCharWidthInfo(NULL, fontGlyphIndexFromCodePoint(NULL, code))->charWidth * size;
+        bool latin = code > ' ' && code < 0x2E80, keep = false;
+        for (u32 i = 0; i < sizeof(stay) / sizeof(*stay); i++) keep |= strncmp(s, stay[i], strlen(stay[i])) == 0;
+        if (!latin) { word = n; atWord = x; }
+        if (code == '\n') x = 0;
+        else if (x + adv > w && !keep) {
+            if (latin && word && atWord > 0 && n - word < 40) { // the whole word goes down
+                memmove(out + word + 1, out + word, n - word);
+                out[word] = '\n';
+                x -= atWord;
+            } else { out[n] = '\n'; x = 0; }
+            n++;
+            atWord = 0;
+        }
+        memcpy(out + n, s, len);
+        n += len; s += len; x += adv;
+        if (!latin) { word = n; atWord = x; }
+    }
+    out[n] = '\0';
+    return out;
+}
+
+static bool noSpaces(const char *s)
+{
+    for (; *s; s++) if ((u8)*s >= 0xE3 && (u8)*s <= 0xE9) return true; // kana and kanji, in UTF-8
+    return false;
+}
+
 int uiLines(float size, float w, const char *s)
 {
     C2D_Text t;
+    if (noSpaces(s)) {
+        char cut[900];
+        int n = 1;
+        for (const char *p = cutLines(cut, sizeof(cut), size, w, s); *p; p++) n += *p == '\n';
+        return n;
+    }
     return (int)(width(s, size, &t) * 1.06f / w) + 1; // words don't always reach the edge
 }
 
 void uiWrap(float x, float y, float size, u32 color, float w, const char *s)
 {
     C2D_Text t;
+    char cut[900];
+    if (noSpaces(s)) s = cutLines(cut, sizeof(cut), size, w, s);
     C2D_TextParse(&t, s_buf, s);
     C2D_TextOptimize(&t);
     C2D_DrawText(&t, C2D_WithColor | C2D_WordWrap, x, y, Z, size, size, color, w);

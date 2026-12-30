@@ -35,20 +35,20 @@ QUIRC_OPT    := -I$(QUIRC)/lib -DQUIRC_FLOAT_TYPE=float -DQUIRC_USE_TGMATH -w -O
 OGG    := -I/opt/devkitpro/portlibs/3ds/include
 OGG_LD := -L/opt/devkitpro/portlibs/3ds/lib -lvorbisidec -logg
 # Same order as Icon in app/source/ui.h.
-UI_ART := dot cloud check warn up down star clock gear sync undo server link power game spin bell console pin calendar qr pen logo note puff buddy buddy2 buddy3
+UI_ART := dot cloud check warn up down star clock gear sync undo server link power game spin bell console pin calendar qr pen logo note puff buddy buddy2 buddy3 globe
 UI_PNG := $(UI_ART:%=app/art/ui/%.png)
 APP_SRC := $(wildcard app/source/*.c) app/source/luma_svc.s \
            common/savesync.c common/state.c common/proto.c common/http.c common/net.c common/github.c common/github_app.c common/sha256.c common/rand_3ds.c common/savetime_3ds.c common/tz.c
 
 include github.mk
-.PHONY: all clean test test-common test-gate test-sync test-github test-qr test-unused emu
+.PHONY: all clean test test-common test-gate test-sync test-github test-qr test-unused test-lang emu
 all: $(B)/Resume.3dsx $(B)/Resume.cia
 
 $(B)/romfs:
 	mkdir -p $@
 
-$(B)/savesync.elf: sysmodule/source/main.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) sysmodule/source/gate.h $(B)/bear_3ds.a
-	$(DKA)gcc $(CF) $(filter %.c,$^) $(BEAR_3DS) $(LD3) -lctru -o $@
+$(B)/savesync.elf: sysmodule/source/main.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) sysmodule/source/gate.h $(B)/newslang.h $(B)/bear_3ds.a
+	$(DKA)gcc $(CF) -I$(B) $(filter %.c,$^) $(BEAR_3DS) $(LD3) -lctru -o $@
 
 # No -nocodepadding: Luma's loader puts each section on its own page and needs the padding.
 # (pm does use it: that one is loaded at boot, like Luma's own modules.)
@@ -105,13 +105,20 @@ FORCE:
 $(B)/app.elf: $(B)/version.txt $(B)/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a
 	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(OGG) $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) $(OGG_LD) -lcitro2d -lcitro3d -lctru -lm -o $@
 
+# The languages (app/lang): a table for each in the app, and the notifications in the module.
+LANGS := $(wildcard app/lang/*.po) app/lang/lang.py
+$(B)/romfs/lang/.ok: $(LANGS) $(APP_SRC) common/proto.c sysmodule/source/plat_3ds.c
+	python3 app/lang/lang.py build $(@D) && touch $@
+$(B)/newslang.h: $(LANGS) sysmodule/source/plat_3ds.c | $(B)/romfs
+	python3 app/lang/lang.py module $@
+
 $(B)/app.smdh: app/art/icon.png | $(B)/romfs
 	$(TOOLS)/smdhtool --create "Resume" "Resume: Cloud Saves" "Alexeido" $< $@
 
 $(B)/app.bnr: app/art/banner.cgfx app/art/banner.wav | $(B)/romfs
 	$(TOOLS)/bannertool makebanner -ci app/art/banner.cgfx -a app/art/banner.wav -o $@
 
-ROMFS := $(B)/romfs/savesync.cxi $(B)/romfs/clock.cxi $(LUMAS:%=$(B)/romfs/pm-%.cxi) $(B)/romfs/ui.t3x $(B)/romfs/consoles.t3x $(B)/romfs/c/.ok $(B)/romfs/m/1.ogg $(B)/romfs/m/2.ogg
+ROMFS := $(B)/romfs/savesync.cxi $(B)/romfs/clock.cxi $(LUMAS:%=$(B)/romfs/pm-%.cxi) $(B)/romfs/ui.t3x $(B)/romfs/consoles.t3x $(B)/romfs/c/.ok $(B)/romfs/m/1.ogg $(B)/romfs/m/2.ogg $(B)/romfs/lang/.ok
 
 $(B)/Resume.3dsx: $(B)/app.elf $(ROMFS) $(B)/app.smdh tests/check_cxi.py
 	python3 tests/check_cxi.py $(B)/romfs
@@ -127,14 +134,14 @@ emu: $(B)/emu_engine.3dsx $(B)/emu_clock.3dsx $(B)/emu_module.3dsx $(B)/emu_app.
 $(B)/emu_app.3dsx: $(B)/version.txt $(B)/emu/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a $(ROMFS) $(B)/app.smdh
 	$(DKA)gcc $(CF) -DSS_EMU -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B)/emu -I$(QUIRC)/lib $(OGG) $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) $(OGG_LD) -lcitro2d -lcitro3d -lctru -lm -o $(B)/emu_app.elf
 	$(TOOLS)/3dsxtool $(B)/emu_app.elf $@ --smdh=$(B)/app.smdh --romfs=$(B)/romfs
-$(B)/emu_module.3dsx: tests/emu_module.c sysmodule/source/main.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) $(B)/bear_3ds.a
-	$(DKA)gcc $(CF) -DSS_EMU -DSOC_ADDR=0x0A000000 -Isysmodule/source $(filter-out sysmodule/source/main.c,$(filter %.c,$^)) $(BEAR_3DS) $(LD3) -lctru -o $(B)/emu_module.elf
+$(B)/emu_module.3dsx: tests/emu_module.c sysmodule/source/main.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) $(B)/newslang.h $(B)/bear_3ds.a
+	$(DKA)gcc $(CF) -I$(B) -DSS_EMU -DSOC_ADDR=0x0A000000 -Isysmodule/source $(filter-out sysmodule/source/main.c,$(filter %.c,$^)) $(BEAR_3DS) $(LD3) -lctru -o $(B)/emu_module.elf
 	$(TOOLS)/3dsxtool $(B)/emu_module.elf $@
 $(B)/emu_clock.3dsx: clock/main.c common/tz.c $(HDRS)
 	$(DKA)gcc $(CF) -DSS_EMU -DSOC_ADDR=0x0A000000 $(filter %.c,$^) $(LD3) -lctru -o $(B)/emu_clock.elf
 	$(TOOLS)/3dsxtool $(B)/emu_clock.elf $@
-$(B)/emu_engine.3dsx: tests/emu_engine.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) $(B)/bear_3ds.a
-	$(DKA)gcc $(CF) -DSS_EMU -DSOC_ADDR=0x0A000000 -Isysmodule/source $(filter %.c,$^) $(BEAR_3DS) $(LD3) -lctru -o $(B)/emu_engine.elf
+$(B)/emu_engine.3dsx: tests/emu_engine.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) $(B)/newslang.h $(B)/bear_3ds.a
+	$(DKA)gcc $(CF) -I$(B) -DSS_EMU -DSOC_ADDR=0x0A000000 -Isysmodule/source $(filter %.c,$^) $(BEAR_3DS) $(LD3) -lctru -o $(B)/emu_engine.elf
 	$(TOOLS)/3dsxtool $(B)/emu_engine.elf $@
 
 HOSTCF := -DBUILD_TIME=$(BUILD_TIME)u -std=gnu11 -g -O1 -Wall -Wextra -Werror -fsanitize=address,undefined -fno-sanitize-recover=undefined
@@ -168,7 +175,9 @@ $(B)/quirc_3ds.a: $(QUIRC)/.ok
 	rm -rf $@.o
 
 # make -j3 test runs them in parallel.
-test: test-common test-gate test-sync test-github test-qr test-unused
+test: test-common test-gate test-sync test-github test-qr test-unused test-lang
+test-lang:
+	python3 -B app/lang/lang.py check
 test-unused: | $(B)/romfs
 	gcc $(HOSTCF) -Itests/mock_sd -Icommon tests/test_unused.c common/savetime_3ds.c -o $(B)/test_unused
 	$(B)/test_unused

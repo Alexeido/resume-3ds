@@ -19,7 +19,7 @@ typedef struct {
     int status;                        // HTTP: 200, 404, 409...
     u32 made;                          // RESTORE: new version
     char user[24];                     // TEST
-    char why[200];                     // if result is a network error: explained for the user
+    char why[400];                     // if result is a network error: explained for the user
     char *library;                     // OVERVIEW: gamesLibrary(); freed by the thread
     const char *design;                // ME, along with name
     GhRepo repo;                       // GHJOIN, along with name; cfg takes the previous one in and gives the new one out

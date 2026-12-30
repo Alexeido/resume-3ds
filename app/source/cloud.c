@@ -13,6 +13,7 @@
 #include "sha256.h"
 #include "ui.h"
 #include "update.h"
+#include "lang.h"
 
 #define SOC_SIZE 0x100000
 
@@ -419,17 +420,17 @@ static void explain(Job *j)
     snprintf(step, sizeof(step), "%s", netFailed());
     ssClose();
     if (j->result == SS_OFFLINE)
-        snprintf(j->why, sizeof(j->why), "la consola no se conecta a la wifi (estado %lu, error %lu). Prueba la conexión en Configuración de la consola",
+        snprintf(j->why, sizeof(j->why), T("la consola no se conecta a la wifi (estado %lu, error %lu). Prueba la conexión en Configuración de la consola"),
                  s_status, s_acError);
     else {
         bool gh = j->cfg.repo[0] || j->kind >= JOB_GHLOGIN, clock = gh && netClockWrong();
         code = plainWeb(web, sizeof(web));
-        if (clock) snprintf(j->why, sizeof(j->why), "no se puede comprobar que esto es GitHub: su certificado no vale para la fecha de hoy. Mira si hay una versión nueva de Resume");
-        else if (code == 204 && gh) snprintf(j->why, sizeof(j->why), "hay internet, pero GitHub no responde (%s)", step[0] ? step : "se ha cortado");
-        else if (code == 204 && step[0]) snprintf(j->why, sizeof(j->why), "hay internet, pero tu servidor no responde (%s). Mira si la dirección ha cambiado", step);
-        else if (code == 204) snprintf(j->why, sizeof(j->why), "hay internet, pero la conexión con tu servidor se ha cortado");
-        else if (code) snprintf(j->why, sizeof(j->why), "esta wifi no deja salir a internet: seguramente pide entrar por una página web");
-        else snprintf(j->why, sizeof(j->why), "hay wifi pero no hay internet (%s)", web[0] ? web : step);
+        if (clock) snprintf(j->why, sizeof(j->why), T("no se puede comprobar que esto es GitHub: su certificado no vale para la fecha de hoy. Mira si hay una versión nueva de Resume"));
+        else if (code == 204 && gh) snprintf(j->why, sizeof(j->why), T("hay internet, pero GitHub no responde (%s)"), step[0] ? step : T("se ha cortado"));
+        else if (code == 204 && step[0]) snprintf(j->why, sizeof(j->why), T("hay internet, pero tu servidor no responde (%s). Mira si la dirección ha cambiado"), step);
+        else if (code == 204) snprintf(j->why, sizeof(j->why), T("hay internet, pero la conexión con tu servidor se ha cortado"));
+        else if (code) snprintf(j->why, sizeof(j->why), T("esta wifi no deja salir a internet: seguramente pide entrar por una página web"));
+        else snprintf(j->why, sizeof(j->why), T("hay wifi pero no hay internet (%s)"), web[0] ? web : step);
     }
     FILE *f = fopen(SD(SS_DIR "/red.txt"), "a");
     if (!f) return;

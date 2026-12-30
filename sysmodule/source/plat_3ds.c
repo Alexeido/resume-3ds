@@ -4,9 +4,12 @@
 #include <stdio.h>
 #include <string.h>
 #include "gate.h"
+#include "newslang.h"
 #include "pack.h"
 #include "savesync.h"
 #include "sha256.h"
+
+#define N(s) s // to be translated later, with T
 
 static FS_Path ascii(const char *p) { return fsMakePath(PATH_ASCII, p); }
 static FS_Path wide(const u16 *p) { return fsMakePath(PATH_UTF16, p); }
@@ -390,6 +393,27 @@ static Result addNotification(const NotificationHeader *h, const u16 *body, u32 
     return res;
 }
 
+// In the language of the app, that leaves it written on the SD card. English if there is nothing there.
+static u32 s_lang;
+static const char *T(const char *s)
+{
+    if (s_lang < sizeof(s_newsLangs) / sizeof(*s_newsLangs))
+        for (u32 i = 0; i < NEWS_TEXTS; i++) if (strcmp(s_newsKeys[i], s) == 0) return s_newsLangs[s_lang].text[i];
+    return s;
+}
+
+static void readLang(void)
+{
+    char code[3] = "en";
+    uint32_t size;
+    PlFile f;
+    if (plOpenRead(SS_LANG_FILE, &f, &size)) {
+        if (!plRead(f, 0, code, 2)) memcpy(code, "en", 2);
+        plClose(f);
+    }
+    for (s_lang = 0; s_lang < sizeof(s_newsLangs) / sizeof(*s_newsLangs) && strcmp(s_newsLangs[s_lang].code, code) != 0; s_lang++) {} // past the end: Spanish
+}
+
 static bool notify(const char *title, const char *text)
 {
     static u16 body[1200];
@@ -415,29 +439,31 @@ void newsHello(void)
     if (plExists(SS_HELLO_FILE) || !plOpenWrite(SS_HELLO_FILE, &f)) return;
     bool ok = plWrite(f, 0, "1", 1);
     if (!plClose(f) || !ok) return;
-    if (!notify("Resume está activado", "Tus partidas ya se sincronizan solas, sin abrir la app.\n\n"
+    readLang();
+    if (!notify(T("Resume está activado"), T("Tus partidas ya se sincronizan solas, sin abrir la app.\n\n"
                 "Si un juego tiene dos partidas distintas, te llegará un aviso como este para que elijas cuál te quedas. "
-                "Si no llega ninguno, es que todo va bien.\n\nAhora no tienes que hacer nada.")) plDelete(SS_HELLO_FILE);
+                "Si no llega ninguno, es que todo va bien.\n\nAhora no tienes que hacer nada."))) plDelete(SS_HELLO_FILE);
 }
 
 void newsPost(bool show)
 {
     static const char *const what[] = {
-        [PL_NEWS_CHOOSE] = "%s: hay dos partidas distintas, la de esta consola y la de la nube. Entra en Resume y elige cuál te quedas.\n\n",
-        [PL_NEWS_OPEN] = "%s: no se ha podido poner la partida de la nube. Abre el juego una vez, ciérralo y entra en Resume.\n\n",
-        [PL_NEWS_PAIR] = "Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n",
+        [PL_NEWS_CHOOSE] = N("%s: hay dos partidas distintas, la de esta consola y la de la nube. Entra en Resume y elige cuál te quedas.\n\n"),
+        [PL_NEWS_OPEN] = N("%s: no se ha podido poner la partida de la nube. Abre el juego una vez, ciérralo y entra en Resume.\n\n"),
+        [PL_NEWS_PAIR] = N("Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n"),
     };
     static char text[1200], name[100];
     u32 count = s_newsCount;
     int n = 0;
     s_newsCount = 0;
     if (!show || !count || !registered("news:s")) return;
+    readLang();
     for (u32 i = 0; i < count && i < NEWS_MAX && n < (int)sizeof(text) - 260; i++) {
         if (s_news[i].tid && (!plTitleName(s_news[i].tid, name, sizeof(name)) || !name[0])) ssFormatTid(s_news[i].tid, name);
-        n += snprintf(text + n, sizeof(text) - n, what[s_news[i].kind], name);
+        n += snprintf(text + n, sizeof(text) - n, T(what[s_news[i].kind]), name);
     }
-    if (count > NEWS_MAX) snprintf(text + n, sizeof(text) - n, "Y %lu más.", count - NEWS_MAX);
-    notify(s_news[0].kind == PL_NEWS_CHOOSE ? "Elige una partida" : "Resume te necesita", text);
+    if (count > NEWS_MAX) snprintf(text + n, sizeof(text) - n, T("Y %lu más."), count - NEWS_MAX);
+    notify(s_news[0].kind == PL_NEWS_CHOOSE ? T("Elige una partida") : T("Resume te necesita"), text);
 }
 
 // ---- Notification light ----

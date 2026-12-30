@@ -1,0 +1,1364 @@
+msgid ""
+msgstr "Language: en\nContent-Type: text/plain; charset=UTF-8\n"
+
+msgid "la consola no se conecta a la wifi (estado %lu, error %lu). Prueba la conexión en Configuración de la consola"
+msgstr "the console can't connect to Wi-Fi (state %lu, error %lu). Test the connection in System Settings"
+
+msgid "no se puede comprobar que esto es GitHub: su certificado no vale para la fecha de hoy. Mira si hay una versión nueva de Resume"
+msgstr "can't verify that this is GitHub: its certificate isn't valid for today's date. Check if there is a new version of Resume"
+
+msgid "hay internet, pero GitHub no responde (%s)"
+msgstr "the internet works, but GitHub isn't answering (%s)"
+
+msgid "se ha cortado"
+msgstr "connection lost"
+
+msgid "hay internet, pero tu servidor no responde (%s). Mira si la dirección ha cambiado"
+msgstr "the internet works, but your server isn't answering (%s). Check if its address has changed"
+
+msgid "hay internet, pero la conexión con tu servidor se ha cortado"
+msgstr "the internet works, but the connection to your server was lost"
+
+msgid "esta wifi no deja salir a internet: seguramente pide entrar por una página web"
+msgstr "this Wi-Fi has no way out to the internet: it probably asks you to log in on a web page"
+
+msgid "hay wifi pero no hay internet (%s)"
+msgstr "Wi-Fi works, but there is no internet (%s)"
+
+msgid "No se pudo leer la lista de juegos de la SD."
+msgstr "Couldn't read the list of games on the SD card."
+
+msgid "Ya hay 256 juegos marcados: es el máximo."
+msgstr "256 games are already selected: that's the limit."
+
+msgid "No se pudo guardar la lista en la SD."
+msgstr "Couldn't save the list on the SD card."
+
+msgid "No hay memoria para conectar."
+msgstr "Not enough memory to connect."
+
+msgid "Mirando tu cuenta..."
+msgstr "Checking your account..."
+
+msgid "No se pudo guardar en la SD."
+msgstr "Couldn't save to the SD card."
+
+msgid "Servidor guardado."
+msgstr "Server saved."
+
+msgid "Código que da la web del servidor"
+msgstr "Code shown on the server's web page"
+
+msgid "Esa dirección no es válida."
+msgstr "That address isn't valid."
+
+msgid "Probando el servidor..."
+msgstr "Testing the server..."
+
+msgid "Dirección, p. ej. saves.midominio.com"
+msgstr "Address, e.g. saves.mydomain.com"
+
+msgid "Un momento, que acabe lo anterior."
+msgstr "One moment, still finishing the last thing."
+
+msgid "Preparando el repositorio..."
+msgstr "Preparing the repository..."
+
+msgid "Ese repositorio es público y cualquiera vería tus partidas. Hazlo privado en GitHub o usa otro."
+msgstr "That repository is public, so anyone could see your saves. Make it private on GitHub or use another one."
+
+msgid "No se pudo entrar en GitHub: %s."
+msgstr "Couldn't sign in to GitHub: %s."
+
+msgid "Le has cambiado el nombre al repositorio. Ponle otra vez el de antes."
+msgstr "The repository has been renamed. Give it its old name back."
+
+msgid "Has dicho que no en GitHub. Prueba otra vez si ha sido sin querer."
+msgstr "You said no on GitHub. Try again if that was a mistake."
+
+msgid "El código ha caducado sin usarse. Pide otro."
+msgstr "The code expired before it was used. Get another one."
+
+msgid "Todavía no hay ningún repositorio privado con permiso."
+msgstr "There is no private repository with access yet."
+
+msgid "No hay memoria para la cámara. Escribe la dirección."
+msgstr "Not enough memory for the camera. Type the address instead."
+
+msgid "La cámara no arranca (0x%08lX). Escribe la dirección."
+msgstr "The camera won't start (0x%08lX). Type the address instead."
+
+msgid "Ese código no es de Resume. Usa el que sale en la web de tu servidor."
+msgstr "That code isn't from Resume. Use the one on your server's web page."
+
+msgid "Guardando..."
+msgstr "Saving..."
+
+msgid "Emparejando..."
+msgstr "Pairing..."
+
+msgid "Recuperando la consola..."
+msgstr "Restoring the console..."
+
+msgid "Es una que ya tenía"
+msgstr "One I already had"
+
+msgid "Sí, es esta"
+msgstr "Yes, it's this one"
+
+msgid "Esta consola pasa a ser \"%s\", con sus partidas. Si \"%s\" es otra que sigues usando, dejará de sincronizar."
+msgstr "This console becomes \"%s\", with its saves. If \"%s\" is another one you still use, it will stop syncing."
+
+msgid "Tu servidor es de una versión anterior y no sabe hacer esto. Actualízalo y prueba otra vez."
+msgstr "Your server is an older version and can't do this. Update it and try again."
+
+msgid "Esa consola ya no está en tu cuenta."
+msgstr "That console is no longer in your account."
+
+msgid "Buscando tus partidas..."
+msgstr "Looking for your saves..."
+
+msgid "Primero elige dónde guardar las partidas, en Ajustes."
+msgstr "First choose where to keep your saves, in Settings."
+
+msgid "Todavía está con lo anterior. Prueba en un momento."
+msgstr "Still busy with the last thing. Try again in a moment."
+
+msgid "No terminó: %s."
+msgstr "Didn't finish: %s."
+
+msgid "Hay %lu juego(s) con dos partidas distintas. Ábrelos con A y elige una."
+msgstr "%lu game(s) have two different saves. Open them with A and choose one."
+
+msgid "No hay ningún juego marcado. Márcalos con X."
+msgstr "No games selected. Select them with X."
+
+msgid "En %lu juego(s) no se ha podido crear la partida. Ábrelos una vez y vuelve a sincronizar."
+msgstr "Couldn't create the save for %lu game(s). Open them once and sync again."
+
+msgid "Partidas recuperadas: %lu. Otras %lu son de juegos sin instalar: se bajarán cuando los instales."
+msgstr "Saves restored: %lu. Another %lu are for games not installed: they'll download once you install them."
+
+msgid "Partidas recuperadas: %lu. Sigue por donde ibas."
+msgstr "Saves restored: %lu. Pick up where you left off."
+
+msgid "Hecho. %lu juego(s) aún no tienen partida: se subirá cuando la haya."
+msgstr "Done. %lu game(s) have no save yet: it will upload once there is one."
+
+msgid "Todo guardado en la nube."
+msgstr "Everything is saved in the cloud."
+
+msgid "Todo sincronizado."
+msgstr "Everything is in sync."
+
+msgid "Leyendo el historial..."
+msgstr "Reading the history..."
+
+msgid "Que funcione solo"
+msgstr "Let it run on its own"
+
+msgid "Activar"
+msgstr "Turn on"
+
+msgid "Con el arranque automático, las partidas se bajan al encender y se suben al cerrar cada juego, sin abrir esta app."
+msgstr "With autostart, saves download when you turn the console on and upload when you close each game, without opening this app."
+
+msgid "Se ha dejado a medias. No se pierde nada: se terminará en la próxima."
+msgstr "Stopped halfway. Nothing is lost: it will finish next time."
+
+msgid "No se pudo escribir en la SD."
+msgstr "Couldn't write to the SD card."
+
+msgid "La configuración queda para la próxima vez que abras la app."
+msgstr "Setup will wait until the next time you open the app."
+
+msgid "GitHub ya no deja entrar a esta consola, o falta el repositorio. Ve a Ajustes, Servidor, GitHub."
+msgstr "GitHub no longer lets this console in, or the repository is gone. Go to Settings, Server, GitHub."
+
+msgid "Tu servidor ya no reconoce esta consola. Ve a Ajustes, Servidor."
+msgstr "Your server no longer knows this console. Go to Settings, Server."
+
+msgid "No se pudo leer tu cuenta: %s. Prueba otra vez con \"Seguir como está\"."
+msgstr "Couldn't read your account: %s. Try again with \"Keep it as it is\"."
+
+msgid "No se pudo leer tu cuenta: %s."
+msgstr "Couldn't read your account: %s."
+
+msgid "La nube ha contestado algo que no se entiende."
+msgstr "The cloud sent an answer that makes no sense."
+
+msgid "Buscando una versión nueva..."
+msgstr "Looking for a new version..."
+
+msgid "No se sabe dónde está el archivo de la app. Descarga la nueva desde GitHub."
+msgstr "Can't tell where the app's file is. Download the new one from GitHub."
+
+msgid "Instalando la %s..."
+msgstr "Installing %s..."
+
+msgid "Hay una versión nueva"
+msgstr "There is a new version"
+
+msgid "Actualizar"
+msgstr "Update"
+
+msgid "Resume %s. Tienes la %s.\n\nSe descarga de GitHub. %s Tus partidas y ajustes se quedan como están."
+msgstr "Resume %s. You have %s.\n\nIt downloads from GitHub. %s Your saves and settings stay as they are."
+
+msgid "Al acabar, la app se abre otra vez sola."
+msgstr "When it's done, the app opens again by itself."
+
+msgid "Al acabar, tendrás que abrir la app otra vez."
+msgstr "When it's done, you'll have to open the app again."
+
+msgid "No se pudo mirar: %s."
+msgstr "Couldn't check: %s."
+
+msgid "Ya tienes la última versión."
+msgstr "You already have the latest version."
+
+msgid "En GitHub no hay ninguna versión publicada."
+msgstr "There is no version published on GitHub."
+
+msgid "No se ha podido reiniciar. Apaga la consola y enciéndela otra vez."
+msgstr "Couldn't restart. Turn the console off and on again."
+
+msgid "No se pudo actualizar: %s. Sigues con la de antes."
+msgstr "Couldn't update: %s. You still have the old one."
+
+msgid "La consola no ha dejado instalarla. Sigues con la de antes."
+msgstr "The console didn't allow the install. You still have the old one."
+
+msgid "Esa versión ya no está en GitHub."
+msgstr "That version is no longer on GitHub."
+
+msgid "Actualizada"
+msgstr "Updated"
+
+msgid "Salir"
+msgstr "Exit"
+
+msgid "La versión %s se pone al salir. Vuelve a abrir la app desde el Homebrew Launcher."
+msgstr "Version %s will be in place when you exit. Open the app again from the Homebrew Launcher."
+
+msgid "Conectada otra vez con GitHub."
+msgstr "Connected to GitHub again."
+
+msgid "No se pudo usar ese repositorio: %s."
+msgstr "Couldn't use that repository: %s."
+
+msgid "El código ha caducado o ya se ha usado. Pulsa otra vez \"Emparejar una consola\" en la web."
+msgstr "The code has expired or was already used. Press \"Pair a console\" again on the web page."
+
+msgid "No se pudo emparejar: %s."
+msgstr "Couldn't pair: %s."
+
+msgid "No ha funcionado"
+msgstr "It didn't work"
+
+msgid "Guardar igual"
+msgstr "Save anyway"
+
+msgid "%s: %s.\n\n¿Guardar esta dirección de todas formas?"
+msgstr "%s: %s.\n\nSave this address anyway?"
+
+msgid "No se pudo: %s."
+msgstr "Couldn't do it: %s."
+
+msgid "No se ha aceptado ese nombre."
+msgstr "That name wasn't accepted."
+
+msgid "Buscando tus juegos..."
+msgstr "Looking for your games..."
+
+msgid "Poniendo en hora..."
+msgstr "Setting the clock..."
+
+msgid "Conexión correcta. Usuario: %s."
+msgstr "The connection works. User: %s."
+
+msgid "La nube ha cambiado mientras tanto. Mira la lista otra vez."
+msgstr "The cloud has changed in the meantime. Check the list again."
+
+msgid "Ya hay demasiadas partidas fijadas en este juego."
+msgstr "This game already has too many pinned saves."
+
+msgid "La nube no conoce este juego."
+msgstr "The cloud doesn't know this game."
+
+msgid "Usar la de la nube"
+msgstr "Use the one in the cloud"
+
+msgid "Usar la de esta consola"
+msgstr "Use the one on this console"
+
+msgid "Sincronizar este juego"
+msgstr "Sync this game"
+
+msgid "Su partida se guarda en la nube"
+msgstr "Its save is kept in the cloud"
+
+msgid "En todas tus consolas"
+msgstr "On all your consoles"
+
+msgid "Historial de partidas"
+msgstr "Save history"
+
+msgid "Volver a un punto anterior"
+msgstr "Go back to an earlier point"
+
+msgid "Deshacer la última descarga"
+msgstr "Undo the last download"
+
+msgid "Recupera la copia guardada en la SD"
+msgstr "Restores the copy kept on the SD card"
+
+msgid "Actual"
+msgstr "Current"
+
+msgid "Consola nueva en tu cuenta"
+msgstr "New console in your account"
+
+msgid "Dos partidas distintas: elige una"
+msgstr "Two different saves: choose one"
+
+msgid "Elegir"
+msgstr "Choose"
+
+msgid "De %s, %s"
+msgstr "From %s, %s"
+
+msgid "En la nube"
+msgstr "In cloud"
+
+msgid "Ya está"
+msgstr "Done"
+
+msgid "Por bajar"
+msgstr "Pending"
+
+msgid "Se queda la de %s"
+msgstr "Keeping the one from %s"
+
+msgid "esta consola"
+msgstr "this console"
+
+msgid "Aquí"
+msgstr "Here"
+
+msgid "Nube"
+msgstr "Cloud"
+
+msgid "Seguir como está"
+msgstr "Keep it as it is"
+
+msgid "GitHub, un repositorio"
+msgstr "GitHub, one repository"
+
+msgid "Lo creas tú, y solo se entra en ese"
+msgstr "You create it, and access is only to that one"
+
+msgid "GitHub automático"
+msgstr "GitHub, automatic"
+
+msgid "Entras con el móvil y se hace solo"
+msgstr "Sign in on your phone and it does the rest"
+
+msgid "Mi servidor, con el código QR"
+msgstr "My server, with the QR code"
+
+msgid "Escanear el código QR"
+msgstr "Scan the QR code"
+
+msgid "El que sale en su web, con la cámara"
+msgstr "The one on its web page, with the camera"
+
+msgid "Mi servidor, escribiéndolo"
+msgstr "My server, typing it in"
+
+msgid "Escribir la dirección"
+msgstr "Type the address"
+
+msgid "Por ejemplo, saves.midominio.com"
+msgstr "For example, saves.mydomain.com"
+
+msgid "Emparejar con un código nuevo"
+msgstr "Pair with a new code"
+
+msgid "Si has quitado esta consola en la web"
+msgstr "If you removed this console on the web page"
+
+msgid "Guardar aquí las partidas"
+msgstr "Keep the saves here"
+
+msgid "No sirve: lo puede ver cualquiera"
+msgstr "Won't do: anyone can see it"
+
+msgid "Privado"
+msgstr "Private"
+
+msgid "Público"
+msgstr "Public"
+
+msgid "Crear otro repositorio"
+msgstr "Create another repository"
+
+msgid "1. Crea un repositorio"
+msgstr "1. Create a repository"
+
+msgid "Escanea el QR de arriba con el móvil"
+msgstr "Scan the QR code above with your phone"
+
+msgid "Dar permiso a otro"
+msgstr "Give access to another one"
+
+msgid "2. Dale permiso a Resume"
+msgstr "2. Give Resume access"
+
+msgid "Solo a ese repositorio, con el otro QR"
+msgstr "Only to that repository, with the other QR"
+
+msgid "Ya está: buscar otra vez"
+msgstr "Done: look again"
+
+msgid "3. Ya está"
+msgstr "3. Done"
+
+msgid "Sí, todos"
+msgstr "Yes, all of them"
+
+msgid "Y los que instales después"
+msgstr "And the ones you install later"
+
+msgid "No, los elijo yo"
+msgstr "No, I'll choose"
+
+msgid "Uno a uno, de una lista"
+msgstr "One by one, from a list"
+
+msgid "Sí, soy yo"
+msgstr "Yes, it's me"
+
+msgid "Recuperar mis partidas"
+msgstr "Get my saves back"
+
+msgid "No, es otra"
+msgstr "No, it's another one"
+
+msgid "Una nueva, u otra de la cuenta"
+msgstr "A new one, or another in the account"
+
+msgid "Es una consola nueva"
+msgstr "It's a new console"
+
+msgid "Se añade a tu cuenta"
+msgstr "It's added to your account"
+
+msgid "%lu partida. Vista %s"
+msgstr "%lu save. Seen %s"
+
+msgid "%lu partidas. Vista %s"
+msgstr "%lu saves. Seen %s"
+
+msgid "Servidor"
+msgstr "Server"
+
+msgid "GitHub o uno tuyo"
+msgstr "GitHub or your own"
+
+msgid "Con un código QR o escribiéndolo"
+msgstr "With a QR code or typing it in"
+
+msgid "Esta consola"
+msgstr "This console"
+
+msgid "Nombre y dibujo"
+msgstr "Name and picture"
+
+msgid "Arranque automático"
+msgstr "Autostart"
+
+msgid "Sincroniza sin abrir esta app"
+msgstr "Syncs without opening this app"
+
+msgid "Todos los juegos oficiales"
+msgstr "All official games"
+
+msgid "Subir mientras juegas"
+msgstr "Upload while you play"
+
+msgid "Y al cerrar la tapa"
+msgstr "And when you close the lid"
+
+msgid "Reloj"
+msgstr "Clock"
+
+msgid "Desactivado: la hora la pones tú"
+msgstr "Off: you set the time"
+
+msgid "Música"
+msgstr "Music"
+
+msgid "Sin música"
+msgstr "No music"
+
+msgid "Falta el archivo dspfirm.cdc"
+msgstr "The dspfirm.cdc file is missing"
+
+msgid "Suave, de fondo"
+msgstr "Soft, in the background"
+
+msgid "Idioma"
+msgstr "Language"
+
+msgid "Probar la conexión"
+msgstr "Test the connection"
+
+msgid "Módulo de sincronización"
+msgstr "Sync module"
+
+msgid "Funcionando"
+msgstr "Running"
+
+msgid "Parado. Pulsa A para arrancarlo"
+msgstr "Stopped. Press A to start it"
+
+msgid "Actualizar Resume"
+msgstr "Update Resume"
+
+msgid "Hay una versión nueva: %s"
+msgstr "There is a new version: %s"
+
+msgid "Tienes la %s"
+msgstr "You have %s"
+
+msgid "El de la consola"
+msgstr "Same as the console"
+
+msgid "Elegido"
+msgstr "Selected"
+
+msgid "Poner en hora al encender"
+msgstr "Set the clock at startup"
+
+msgid "Apágalo si prefieres otra hora"
+msgstr "Turn it off if you prefer another time"
+
+msgid "Apagado: la hora la pones tú"
+msgstr "Off: you set the time"
+
+msgid "Poner en hora ahora"
+msgstr "Set the clock now"
+
+msgid "Elegida"
+msgstr "Selected"
+
+msgid "Recuperando la partida..."
+msgstr "Restoring the save..."
+
+msgid "Los que ya están marcados siguen igual. Los nuevos, los marcas tú."
+msgstr "The ones already selected stay that way. New ones are up to you."
+
+msgid "Juegos añadidos: %d. Los que instales se añaden al abrir Resume. Si no quieres alguno, quítalo de la lista."
+msgstr "Games added: %d. Games you install get added when you open Resume. If you don't want one, take it off the list."
+
+msgid "Ya estaban todos. Los que instales se añaden al abrir Resume."
+msgstr "They were all there already. Games you install get added when you open Resume."
+
+msgid "Falta el programa de sonido. Pulsa L + abajo + SELECT y, en Miscellaneous options, Dump DSP firmware. Luego abre Resume otra vez."
+msgstr "The sound program is missing. Press L + down + SELECT and, in Miscellaneous options, Dump DSP firmware. Then open Resume again."
+
+msgid "Se subirá mientras juegas y al cerrar la tapa."
+msgstr "It will upload while you play and when you close the lid."
+
+msgid "Solo se subirá al cerrar el juego."
+msgstr "It will only upload when you close the game."
+
+msgid "Usar la nube"
+msgstr "Use the cloud"
+
+msgid "La partida de esta consola se reemplazará por la de %s. Antes se guarda una copia en la SD."
+msgstr "The save on this console will be replaced with the one from %s. A copy is kept on the SD card first."
+
+msgid "la nube"
+msgstr "the cloud"
+
+msgid "Usar esta"
+msgstr "Use this one"
+
+msgid "La de esta consola pasará a ser la principal y reemplazará a la de la nube. La otra queda en el historial."
+msgstr "The one on this console becomes the main one and replaces the one in the cloud. The other stays in the history."
+
+msgid "Deshacer"
+msgstr "Undo"
+
+msgid "Vuelve la partida que había en esta consola antes de la última descarga."
+msgstr "Brings back the save this console had before the last download."
+
+msgid "Esa es la partida actual."
+msgstr "That is the current save."
+
+msgid "Volver a esta partida"
+msgstr "Go back to this save"
+
+msgid "Volver"
+msgstr "Go back"
+
+msgid "Esta consola volverá a la partida de %s, %s. La de ahora queda en el historial."
+msgstr "This console will go back to the save from %s, %s. The current one stays in the history."
+
+msgid "Todas tus consolas pasarán a la partida de %s, %s. La de ahora queda en el historial."
+msgstr "All your consoles will move to the save from %s, %s. The current one stays in the history."
+
+msgid "Se hace en el móvil o en el PC. Cuando acabes, baja a la siguiente opción."
+msgstr "You do this on your phone or PC. When you finish, move down to the next option."
+
+msgid "Mirando en GitHub..."
+msgstr "Checking on GitHub..."
+
+msgid "Probando la conexión..."
+msgstr "Testing the connection..."
+
+msgid "Conectando..."
+msgstr "Connecting..."
+
+msgid "Arrancando el módulo..."
+msgstr "Starting the module..."
+
+msgid "El módulo del reloj no ve la wifi."
+msgstr "The clock module can't see the Wi-Fi."
+
+msgid "Hay wifi, pero ningún servidor de hora ha contestado."
+msgstr "Wi-Fi works, but no time server answered."
+
+msgid "La consola no ha dejado cambiar la hora."
+msgstr "The console didn't allow changing the time."
+
+msgid "Ya estaba en hora."
+msgstr "The clock was already right."
+
+msgid "En hora. Iba %ld segundos adelantada."
+msgstr "Clock set. It was %ld seconds fast."
+
+msgid "En hora. Iba %ld segundos atrasada."
+msgstr "Clock set. It was %ld seconds slow."
+
+msgid "El módulo del reloj no ha contestado."
+msgstr "The clock module didn't answer."
+
+msgid "Ya se sincroniza en tu cuenta. Para quitarlo, hazlo luego desde la lista de juegos."
+msgstr "It already syncs in your account. To remove it, do it later from the list of games."
+
+msgid "Nombre de esta consola"
+msgstr "Name of this console"
+
+msgid "Un momento..."
+msgstr "One moment..."
+
+msgid "Falta reiniciar"
+msgstr "Restart needed"
+
+msgid "Reiniciar"
+msgstr "Restart"
+
+msgid "Se ha actualizado la parte de Resume que funciona sola, por detrás.\n\nHasta que reinicies la consola sigue en marcha la anterior."
+msgstr "The part of Resume that runs in the background has been updated.\n\nThe old one keeps running until you restart the console."
+
+msgid "No se pudo leer la lista de juegos: revisa la SD."
+msgstr "Couldn't read the list of games: check the SD card."
+
+msgid "Un juego nuevo que ya se sincroniza."
+msgstr "One new game now syncs."
+
+msgid "%d juegos nuevos que ya se sincronizan."
+msgstr "%d new games now sync."
+
+msgid "No se detecta Luma3DS."
+msgstr "Luma3DS not found."
+
+msgid "Luma arrancó desde la NAND y no usará la carpeta /luma de la SD."
+msgstr "Luma started from the NAND, so it won't use the /luma folder on the SD card."
+
+msgid "Activa \"Enable loading external FIRMs and modules\" en Luma (mantén SELECT al encender)."
+msgstr "Turn on \"Enable loading external FIRMs and modules\" in Luma (hold SELECT while turning on)."
+
+msgid "La consola ya no cambia la hora: la que pongas se queda. Las fechas de tus partidas salen bien igual."
+msgstr "The console no longer changes the clock: the time you set stays. The dates of your saves are still right."
+
+msgid "No se pudo borrar de la SD."
+msgstr "Couldn't delete it from the SD card."
+
+msgid "No se pudo copiar a la SD."
+msgstr "Couldn't copy it to the SD card."
+
+msgid "Hora de %s. Se pondrá en hora al encender."
+msgstr "%s time. The clock will be set at startup."
+
+msgid "Hora de %s. Para que se ponga sola al encender, activa el arranque automático."
+msgstr "%s time. To have it set at startup, turn on autostart."
+
+msgid "No arrancó: error 0x%08lX"
+msgstr "Didn't start: error 0x%08lX"
+
+msgid "No se pudo copiar el módulo a la SD."
+msgstr "Couldn't copy the module to the SD card."
+
+msgid "Módulo actualizado: reinicia para usarlo."
+msgstr "Module updated: restart to use it."
+
+msgid "Ya estaba funcionando."
+msgstr "It was already running."
+
+msgid "Módulo arrancado."
+msgstr "Module started."
+
+msgid "mirar si funciona"
+msgstr "check if it runs"
+
+msgid "arrancar"
+msgstr "start it"
+
+msgid "conectar"
+msgstr "connect"
+
+msgid "El módulo arranca pero se cierra. Mira /3ds/SaveSync/log.txt."
+msgstr "The module starts but then closes. See /3ds/SaveSync/log.txt."
+
+msgid "preguntar"
+msgstr "ask"
+
+msgid "pedir la vuelta"
+msgstr "ask for a sync"
+
+msgid "sincronizar"
+msgstr "sync"
+
+msgid "El módulo se ha cerrado. Mira /3ds/SaveSync/log.txt."
+msgstr "The module closed. See /3ds/SaveSync/log.txt."
+
+msgid "hecho"
+msgstr "done"
+
+msgid "se ha cerrado"
+msgstr "it closed"
+
+msgid "El módulo no contesta (al %s). Reinicia la consola y mira /3ds/SaveSync/log.txt."
+msgstr "The module isn't answering (step: %s). Restart the console and see /3ds/SaveSync/log.txt."
+
+msgid "empezar"
+msgstr "start"
+
+msgid "Ya hay un pm.cxi de otro proyecto en /luma/sysmodules. No lo toco."
+msgstr "There is already a pm.cxi from another project in /luma/sysmodules. I'm leaving it alone."
+
+msgid "Arranque automático desactivado."
+msgstr "Autostart is off."
+
+msgid "No se pudo borrar pm.cxi."
+msgstr "Couldn't delete pm.cxi."
+
+msgid "Tienes Luma %lu.%lu.%lu y el arranque automático es solo para 13.4 y 13.5. No lo instalo: podría impedir encender."
+msgstr "You have Luma %lu.%lu.%lu and autostart is only for 13.4 and 13.5. Not installing it: the console might not turn on."
+
+msgid "Activado: funcionará al reiniciar. Desactívalo ANTES de actualizar Luma."
+msgstr "On: it will work after a restart. Turn it off BEFORE updating Luma."
+
+msgid "ene"
+msgstr "Jan"
+
+msgid "feb"
+msgstr "Feb"
+
+msgid "mar"
+msgstr "Mar"
+
+msgid "abr"
+msgstr "Apr"
+
+msgid "may"
+msgstr "May"
+
+msgid "jun"
+msgstr "Jun"
+
+msgid "jul"
+msgstr "Jul"
+
+msgid "ago"
+msgstr "Aug"
+
+msgid "sep"
+msgstr "Sep"
+
+msgid "oct"
+msgstr "Oct"
+
+msgid "nov"
+msgstr "Nov"
+
+msgid "dic"
+msgstr "Dec"
+
+msgid "fecha desconocida"
+msgstr "unknown date"
+
+msgid "hoy a las %02d:%02d"
+msgstr "today at %02d:%02d"
+
+msgid "ayer a las %02d:%02d"
+msgstr "yesterday at %02d:%02d"
+
+msgid "hace %ld días, %s"
+msgstr "%ld days ago, %s"
+
+msgid "No se sincroniza."
+msgstr "Not syncing."
+
+msgid "Su partida te espera en la nube."
+msgstr "Its save is waiting for you in the cloud."
+
+msgid "Se sincroniza en tus otras consolas."
+msgstr "It syncs on your other consoles."
+
+msgid "Al día. Última partida: %s."
+msgstr "Up to date. Last save: %s."
+
+msgid "Pendiente de subir."
+msgstr "Waiting to upload."
+
+msgid "Hay una partida más nueva, de %s."
+msgstr "There is a newer save, from %s."
+
+msgid "Dos partidas distintas: elige una."
+msgstr "Two different saves: choose one."
+
+msgid "Sin bajar: abre el juego una vez."
+msgstr "Not downloaded: open the game once."
+
+msgid "Falló. Mira /3ds/SaveSync/log.txt."
+msgstr "Failed. See /3ds/SaveSync/log.txt."
+
+msgid "Marcado. Todavía no tiene partida."
+msgstr "Selected. It has no save yet."
+
+msgid "Marcado. Aún sin sincronizar."
+msgstr "Selected. Not synced yet."
+
+msgid "Paso %lu de 3"
+msgstr "Step %lu of 3"
+
+msgid "Primera configuración"
+msgstr "First setup"
+
+msgid "Sin servidor"
+msgstr "No server"
+
+msgid "Sin permiso"
+msgstr "No access"
+
+msgid "Sin conexión"
+msgstr "No connection"
+
+msgid "Oficial"
+msgstr "Official"
+
+msgid "No oficial"
+msgstr "Unofficial"
+
+msgid "Se va a sincronizar"
+msgstr "Will sync"
+
+msgid "No se sincroniza"
+msgstr "Not syncing"
+
+msgid "Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no la ve."
+msgstr "No save on the console. If it saves to a folder on the SD card, Resume can't see it."
+
+msgid "No está en esta consola%s%s"
+msgstr "It isn't on this console%s%s"
+
+msgid ". Lo tiene "
+msgstr ". It's on "
+
+msgid "Aquí todavía no tiene partida"
+msgstr "No save here yet"
+
+msgid "Aquí: %s"
+msgstr "Here: %s"
+
+msgid "Recomendada"
+msgstr "Recommended"
+
+msgid "La nube"
+msgstr "The cloud"
+
+msgid "Se sube la de esta consola y reemplaza a la de la nube. La otra queda en el historial."
+msgstr "The one on this console uploads and replaces the one in the cloud. The other stays in the history."
+
+msgid "Se reemplaza la partida de ESTA consola. Antes se guarda una copia en la SD."
+msgstr "The save on THIS console is replaced. A copy is kept on the SD card first."
+
+msgid "Elige qué partida se queda."
+msgstr "Choose which save to keep."
+
+msgid "La de aquí es más nueva, pero puede ser de empezar de cero en esta SD. La que no elijas no se pierde."
+msgstr "The one here is newer, but it may come from starting over on this SD card. The one you don't choose isn't lost."
+
+msgid " No se sabe cuál es más nueva."
+msgstr " Can't tell which one is newer."
+
+msgid "¿Cuál es esta consola? Con \uE003 le pones otro nombre."
+msgstr "Which one is this console? Press \uE003 to give it another name."
+
+msgid "Dibujo y nombre de esta consola"
+msgstr "Picture and name of this console"
+
+msgid "Última puesta en hora: %s"
+msgstr "Clock last set: %s"
+
+msgid "Falló: %s"
+msgstr "Failed: %s"
+
+msgid "¿Eres tú, %s?"
+msgstr "Is that you, %s?"
+
+msgid "Esta consola ya estaba en tu cuenta, con %lu partida guardada."
+msgstr "This console was already in your account, with %lu save."
+
+msgid "Esta consola ya estaba en tu cuenta, con %lu partidas guardadas."
+msgstr "This console was already in your account, with %lu saves."
+
+msgid "¿Ya tenías esta consola?"
+msgstr "Did you already have this console?"
+
+msgid "En tu cuenta ya hay partidas. Si has cambiado o formateado la SD, o esta consola sustituye a otra, di cuál era y lo recuperas todo."
+msgstr "Your account already has saves. If you changed or formatted the SD card, or this console replaces another, say which one it was and get everything back."
+
+msgid "¿Es %s?"
+msgstr "Is it %s?"
+
+msgid "Esta consola se queda con su nombre, su dibujo y sus partidas. Elígela solo si es la misma, o si la sustituye."
+msgstr "This console takes over its name, its picture and its saves. Choose it only if it's the same one, or if this one replaces it."
+
+msgid "En el PC, abre la web de tu servidor"
+msgstr "On your PC, open your server's web page"
+
+msgid "Pulsa \"Emparejar una consola\""
+msgstr "Press \"Pair a console\""
+
+msgid "Escanea aquí el código QR que sale"
+msgstr "Scan the QR code it shows"
+
+msgid "Escribes un código en el móvil y la app crea un repositorio privado. A cambio, el permiso vale para todos tus repositorios y se guarda en la SD."
+msgstr "You type a code on your phone and the app creates a private repository. In exchange, the access covers all your repositories and is stored on the SD card."
+
+msgid "¿Dónde guardas las partidas?"
+msgstr "Where do you want your saves?"
+
+msgid "En un repositorio privado de tu cuenta de GitHub: es gratis y funciona en cualquier sitio. O en un servidor tuyo, si tienes uno."
+msgstr "In a private repository in your GitHub account: free, and it works anywhere. Or on a server of your own, if you have one."
+
+msgid "¿Cuál es tu servidor?"
+msgstr "Which one is your server?"
+
+msgid "Crea un repositorio"
+msgstr "Create a repository"
+
+msgid "Ábrelo con el móvil. Ya viene privado y con nombre: baja y pulsa \"Create repository\"."
+msgstr "Open it on your phone. It's already set to private and named: scroll down and press \"Create repository\"."
+
+msgid "Dale permiso"
+msgstr "Give it access"
+
+msgid "Elige \"Only select repositories\", marca el repositorio que has creado y pulsa \"Install\". Los demás no se podrán ver."
+msgstr "Choose \"Only select repositories\", tick the repository you created and press \"Install\". The others stay out of reach."
+
+msgid "Elige el repositorio"
+msgstr "Choose the repository"
+
+msgid "Ahí se guardarán las partidas de todas tus consolas. Usa el mismo en todas."
+msgstr "The saves from all your consoles will be kept there. Use the same one on all of them."
+
+msgid "Ya casi está"
+msgstr "Almost there"
+
+msgid "Cuando tengas el repositorio y le hayas dado permiso, pulsa \uE000 para seguir."
+msgstr "Once you have the repository and have given access to it, press \uE000 to go on."
+
+msgid "Aquí verás lo que cambie en tus consolas desde la última vez que abriste la app."
+msgstr "Here you'll see what changes on your consoles since the last time you opened the app."
+
+msgid "Lo que ha pasado desde la última vez (%s)."
+msgstr "What has happened since the last time (%s)."
+
+msgid "Nada nuevo desde la última vez (%s)."
+msgstr "Nothing new since the last time (%s)."
+
+msgid "Novedades"
+msgstr "News"
+
+msgid "\uE000 Abrir   \uE002 Marcar   \uE003 Sincronizar   SELECT Más"
+msgstr "\uE000 Open   \uE002 Select   \uE003 Sync   SELECT More"
+
+msgid "\uE000 Elegir   \uE001 Volver   \uE003 Sincronizar"
+msgstr "\uE000 Choose   \uE001 Back   \uE003 Sync"
+
+msgid "\uE000 Volver a esta   \uE002 Fijar o soltar   \uE001 Atrás"
+msgstr "\uE000 Go back to this   \uE002 Pin or unpin   \uE001 Back"
+
+msgid "\uE000 Elegir   \uE001 Volver"
+msgstr "\uE000 Choose   \uE001 Back"
+
+msgid "\uE000 Abrir   \uE001 Volver   \uE003 Sincronizar"
+msgstr "\uE000 Open   \uE001 Back   \uE003 Sync"
+
+msgid "\uE000 Es esta   \uE003 Nombre   \uE002 Más modelos   \uE001 Dejarlo"
+msgstr "\uE000 This one   \uE003 Name   \uE002 More models   \uE001 Leave"
+
+msgid "\uE000 Marcar   \uE002 Todos   \uE001 Dejarlo   START Continuar"
+msgstr "\uE000 Select   \uE002 All   \uE001 Leave   START Continue"
+
+msgid "\uE000 Cambiar   \uE001 Atrás   START Empezar"
+msgstr "\uE000 Change   \uE001 Back   START Begin"
+
+msgid "\uE000 Elegir   \uE001 Dejarlo"
+msgstr "\uE000 Choose   \uE001 Leave"
+
+msgid "\uE001 Dejarlo"
+msgstr "\uE001 Leave"
+
+msgid "\uE000 Elegir   \uE001 Atrás"
+msgstr "\uE000 Choose   \uE001 Back"
+
+msgid "Ajustes"
+msgstr "Settings"
+
+msgid "Las partidas se guardan en tu repositorio privado de GitHub. En la web puedes ver cada cambio."
+msgstr "Your saves are kept in your private GitHub repository. You can see every change on its web page."
+
+msgid "Puedes cambiar la dirección del servidor sin volver a emparejar: por ejemplo, de la de casa a la del túnel."
+msgstr "You can change the server's address without pairing again: for example, from the one at home to the tunnel's."
+
+msgid "Empieza por el servidor. Lo demás se hace solo."
+msgstr "Start with the server. The rest happens by itself."
+
+msgid "Entra en GitHub"
+msgstr "Sign in to GitHub"
+
+msgid "Escanea esto con el móvil, o abre la dirección de abajo, y escribe el código que sale en la otra pantalla."
+msgstr "Scan this with your phone, or open the address below, and type the code shown on the other screen."
+
+msgid "Aquí tienes %lu. Luego puedes quitar los que no quieras. El homebrew no entra: muchos guardan en la SD y Resume no lo ve, pero puedes marcarlo tú."
+msgstr "You have %lu here. You can take off the ones you don't want later. Homebrew isn't included: much of it saves to the SD card, where Resume can't see it, but you can select it yourself."
+
+msgid "¿Todos tus juegos oficiales?"
+msgstr "All your official games?"
+
+msgid "También para los avisos del menú HOME. ¿Una traducción mejorable? Se corrige en GitHub."
+msgstr "Also for the messages on the HOME Menu. Could a translation be better? Fix it on GitHub."
+
+msgid "No hay nada en esta sección"
+msgstr "There is nothing in this section"
+
+msgid "No hay juegos instalados en la SD"
+msgstr "No games installed on the SD card"
+
+msgid "Se guardan las 30 últimas partidas. Las que fijes con una estrella no se borran nunca."
+msgstr "The last 30 saves are kept. The ones you pin with a star are never deleted."
+
+msgid "Estos son los que guardabas. Al seguir se bajan sus partidas; las de juegos sin instalar, cuando los instales."
+msgstr "These are the ones you kept. Go on and their saves download; for games not installed, when you install them."
+
+msgid "¿Qué juegos quieres guardar en la nube? Con \uE002 se marcan todos los de la sección que tienen partida."
+msgstr "Which games do you want to keep in the cloud? \uE002 selects everything in the section that has a save."
+
+msgid "¿Qué juegos quieres sincronizar? Salen los de esta consola y los que tienen las demás."
+msgstr "Which games do you want to sync? You see the ones on this console and the ones on the others."
+
+msgid "Al encender, la consola coge la hora de internet, con el cambio de verano. Nunca con un juego abierto."
+msgstr "At startup, the console gets the time from the internet, daylight saving included. Never with a game open."
+
+msgid "Pon la hora que quieras en Configuración de la consola: aquí no se toca. Las fechas de las partidas se corrigen solas."
+msgstr "Set whatever time you like in System Settings: it's left alone here. The dates of the saves are corrected on their own."
+
+msgid "1 juego se sincroniza"
+msgstr "1 game syncs"
+
+msgid "%lu juegos se sincronizan"
+msgstr "%lu games sync"
+
+msgid "El módulo está funcionando"
+msgstr "The module is running"
+
+msgid "Módulo parado: arráncalo en Ajustes"
+msgstr "Module stopped: start it in Settings"
+
+msgid "Versión %s"
+msgstr "Version %s"
+
+msgid "El módulo está parado"
+msgstr "The module is stopped"
+
+msgid "Tu consola"
+msgstr "Your console"
+
+msgid "Tus consolas"
+msgstr "Your consoles"
+
+msgid "\uE000 Elegir   \uE001 Cancelar"
+msgstr "\uE000 Choose   \uE001 Cancel"
+
+msgid "Juegos"
+msgstr "Games"
+
+msgid "Sincronizar"
+msgstr "Sync"
+
+msgid "Oficiales"
+msgstr "Official"
+
+msgid "Homebrew y otros"
+msgstr "Homebrew, etc."
+
+msgid "Aquí no hay nada"
+msgstr "Nothing here"
+
+msgid "Juego"
+msgstr "Game"
+
+msgid "¿Qué partida se queda?"
+msgstr "Which save do you keep?"
+
+msgid "Elige cómo"
+msgstr "Choose how"
+
+msgid "¿Los sincronizo?"
+msgstr "Sync them?"
+
+msgid "Repositorio"
+msgstr "Repository"
+
+msgid "¿Qué consola es esta?"
+msgstr "Which console is this?"
+
+msgid "No hay novedades"
+msgstr "No news"
+
+msgid "Cancelar"
+msgstr "Cancel"
+
+msgid "Sincronizando..."
+msgstr "Syncing..."
+
+msgid "Está tardando mucho.  \uE001 Dejarlo"
+msgstr "It's taking a long time.  \uE001 Leave"
+
+msgid "No apagues la consola"
+msgstr "Don't turn off the console"
+
+msgid "%lu KB. No apagues la consola"
+msgstr "%lu KB. Don't turn off the console"
+
+msgid "Continuar con 1 juego"
+msgstr "Continue with 1 game"
+
+msgid "Continuar con %lu juegos"
+msgstr "Continue with %lu games"
+
+msgid "Esta es mi consola"
+msgstr "This is my console"
+
+msgid "Empezar"
+msgstr "Begin"
+
+msgid "Tu código"
+msgstr "Your code"
+
+msgid "Vale 15 minutos. Al confirmarlo en GitHub, esta pantalla sigue sola: no cierres la app."
+msgstr "Valid for 15 minutes. Once you confirm it on GitHub, this screen goes on by itself: don't close the app."
+
+msgid "Pidiéndolo a GitHub..."
+msgstr "Asking GitHub for it..."
+
+msgid "Dejarlo"
+msgstr "Leave"
+
+msgid "Apunta al código QR del PC"
+msgstr "Point at the QR code on the PC"
+
+msgid "Con la cámara de fuera, a dos palmos. Se lee solo cuando cabe entero y se ve nítido."
+msgstr "With the outer camera, about 40 cm away. It reads by itself once it all fits and looks sharp."
+
+msgid "Leyendo tus juegos..."
+msgstr "Reading your games..."
+
+msgid "correcto"
+msgstr "all good"
+
+msgid "falta emparejar con un servidor"
+msgstr "not paired with a server yet"
+
+msgid "sin conexión wifi"
+msgstr "no Wi-Fi connection"
+
+msgid "el servidor no responde"
+msgstr "the server isn't answering"
+
+msgid "ya no se reconoce esta consola: conéctala otra vez en Ajustes, Servidor"
+msgstr "this console is no longer recognized: connect it again in Settings, Server"
+
+msgid "respuesta no válida del servidor"
+msgstr "invalid answer from the server"
+
+msgid "error al leer o escribir en la SD"
+msgstr "error reading or writing the SD card"
+
+msgid "el servidor rechazó la petición"
+msgstr "the server refused the request"
+
+msgid "interrumpido, se reintentará"
+msgstr "interrupted, it will be retried"
+
+msgid "no se pudo leer o escribir una partida"
+msgstr "couldn't read or write a save"
+
+msgid "esa dirección redirige a otra (prueba con https:// delante; si usas Cloudflare Access, quítalo)"
+msgstr "that address redirects to another (try with https:// in front; if you use Cloudflare Access, remove it)"
+
+msgid "?"
+msgstr "?"
+
+msgid "Blanca"
+msgstr "White"
+
+msgid "Negra"
+msgstr "Black"
+
+msgid "Azul aqua"
+msgstr "Aqua Blue"
+
+msgid "Roja"
+msgstr "Red"
+
+msgid "Rosa"
+msgstr "Pink"
+
+msgid "Morada"
+msgstr "Purple"
+
+msgid "Zelda 25 aniversario"
+msgstr "Zelda 25th Anniversary"
+
+msgid "Azul y negra"
+msgstr "Blue and black"
+
+msgid "Roja y negra"
+msgstr "Red and black"
+
+msgid "Plata y negra"
+msgstr "Silver and black"
+
+msgid "Rosa y blanca"
+msgstr "Pink and white"
+
+msgid "Pikachu"
+msgstr "Pikachu"
+
+msgid "Animal Crossing"
+msgstr "Animal Crossing"
+
+msgid "Zelda: A Link Between Worlds"
+msgstr "Zelda: A Link Between Worlds"
+
+msgid "Año de Luigi"
+msgstr "Year of Luigi"
+
+msgid "Negra, placa Hanafuda"
+msgstr "Black, Hanafuda plate"
+
+msgid "Carcasa Mario"
+msgstr "Mario cover"
+
+msgid "Carcasa Animal Crossing"
+msgstr "Animal Crossing cover"
+
+msgid "Carcasa Pokémon"
+msgstr "Pokémon cover"
+
+msgid "Negra y azul"
+msgstr "Black and blue"
+
+msgid "Negra y roja"
+msgstr "Black and red"
+
+msgid "Blanca y roja"
+msgstr "White and red"
+
+msgid "Azul transparente"
+msgstr "Transparent blue"
+
+msgid "Majora's Mask"
+msgstr "Majora's Mask"
+
+msgid "Negra metálica"
+msgstr "Metallic Black"
+
+msgid "Azul metálica"
+msgstr "Metallic Blue"
+
+msgid "Blanca perla"
+msgstr "Pearl White"
+
+msgid "Galaxia"
+msgstr "Galaxy"
+
+msgid "Hyrule dorada"
+msgstr "Hyrule Gold"
+
+msgid "Solgaleo y Lunala"
+msgstr "Solgaleo and Lunala"
+
+msgid "Super Nintendo"
+msgstr "Super Nintendo"
+
+msgid "Negra y turquesa"
+msgstr "Black and turquoise"
+
+msgid "Blanca y naranja"
+msgstr "White and orange"
+
+msgid "Lavanda y blanca"
+msgstr "Lavender and white"
+
+msgid "Negra y lima"
+msgstr "Black and lime"
+
+msgid "Poké Ball"
+msgstr "Poké Ball"
+
+msgid "Escudo Hyliano"
+msgstr "Hylian Shield"
+
+msgid "Resume está activado"
+msgstr "Resume is on"
+
+msgid "Tus partidas ya se sincronizan solas, sin abrir la app.\n\nSi un juego tiene dos partidas distintas, te llegará un aviso como este para que elijas cuál te quedas. Si no llega ninguno, es que todo va bien.\n\nAhora no tienes que hacer nada."
+msgstr "Your saves now sync by themselves, without opening the app.\n\nIf a game ends up with two different saves, you'll get a message like this one so you can choose which to keep. If none arrives, all is well.\n\nThere is nothing you need to do now."
+
+msgid "%s: hay dos partidas distintas, la de esta consola y la de la nube. Entra en Resume y elige cuál te quedas.\n\n"
+msgstr "%s: there are two different saves, the one on this console and the one in the cloud. Open Resume and choose which to keep.\n\n"
+
+msgid "%s: no se ha podido poner la partida de la nube. Abre el juego una vez, ciérralo y entra en Resume.\n\n"
+msgstr "%s: the save from the cloud couldn't be put in place. Open the game once, close it and open Resume.\n\n"
+
+msgid "Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n"
+msgstr "This console can no longer save to the cloud. Open Resume, Settings, Server, and connect it again.\n\n"
+
+msgid "Y %lu más."
+msgstr "And %lu more."
+
+msgid "Elige una partida"
+msgstr "Choose a save"
+
+msgid "Resume te necesita"
+msgstr "Resume needs you"

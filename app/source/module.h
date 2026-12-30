@@ -14,7 +14,7 @@ void moduleReload(void);                   // the list or the server have change
 
 // Start the module and talk to it, on a separate thread: if it doesn't answer, the app keeps going.
 typedef enum { MOD_NONE, MOD_BUSY, MOD_DONE, MOD_STUCK } ModState;
-typedef struct { bool sync, ok; SsResult result; char msg[200]; } ModReply;
+typedef struct { bool sync, ok; SsResult result; char msg[400]; } ModReply;
 bool moduleAsk(bool sync);                 // sync: also ask for a pass and wait for it to finish
 ModState modulePoll(ModReply *out);        // MOD_DONE and MOD_STUCK come out only once
 void moduleLeave(void);                    // stop waiting

@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include "plat.h"
 #include "ui.h"
+#include "lang.h"
 
 #define SMDH_SIZE     0x36C0
 #define SMDH_ICON_OFF 0x24C0
@@ -288,15 +289,15 @@ int gamesSelectOfficial(bool start)
 
 bool gamesToggle(Title *t, const char **error)
 {
-    *error = "No se pudo leer la lista de juegos de la SD.";
+    *error = T("No se pudo leer la lista de juegos de la SD.");
     if (!gamesLoadSelection()) return false; // the module may have changed it
     bool was = gamesChosen(t);
-    *error = "Ya hay 256 juegos marcados: es el máximo.";
+    *error = T("Ya hay 256 juegos marcados: es el máximo.");
     if (was) ssListRemove(&g_sel, t->id);
     else if (!ssListAdd(&g_sel, t->id)) return false;
     if (gamesSaveSelection()) return true;
     if (was) ssListAdd(&g_sel, t->id); else ssListRemove(&g_sel, t->id);
-    *error = "No se pudo guardar la lista en la SD.";
+    *error = T("No se pudo guardar la lista en la SD.");
     return false;
 }
 
