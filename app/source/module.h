@@ -7,7 +7,7 @@ extern bool g_running, g_autoOn;
 
 void moduleRefresh(void);
 bool moduleRunning(void);
-bool moduleUpdate(void);                    // true if it was already installed and this app brings a different one
+bool moduleUpdate(void);                    // true if what is running is not what this app brings: a reboot is needed
 bool moduleStart(char *msg, size_t cap);   // msg: what happened, to show it
 bool moduleSetAuto(char *msg, size_t cap); // toggles autostart
 void moduleReload(void);                   // the list or the server have changed

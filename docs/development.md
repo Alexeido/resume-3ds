@@ -24,6 +24,11 @@ The version number is `VERSION` in the `Makefile`. The app and the QR code in th
 - The repository is public. A fork changes `REPO` in the `Makefile`, and the QR code with
   `python3 app/art/qr_fbi.py`.
 
+The app only asks for a reboot if the module that is running, or `pm`, isn't the one it brings, byte by byte.
+With the same code they come out the same, whenever and wherever they are built; that is why `BUILD_TIME` in the
+`Makefile` is a fixed date. To see whether a release needs a reboot, compare `build/romfs/savesync.cxi` and
+`build/romfs/pm-*.cxi` with those of the previous one.
+
 If Docker Desktop isn't running, use `DOCKER_CONTEXT=default ./build.sh`.
 
 With GitHub, the console validates the certificate: the authorities it trusts are in

@@ -364,8 +364,9 @@ bool moduleUpdate(void)
     FILE *f = fopen(SD(SS_MODULE_CXI), "rb");
     if (!f) return false;
     fclose(f);
-    bool changed = installFile("romfs:/savesync.cxi", SD(SS_MODULE_CXI)) == 1;
-    if (clockCity() >= 0) changed |= installFile("romfs:/clock.cxi", SD(SS_CLOCK_CXI)) == 1;
+    // Only what stays running needs a reboot. The clock's module does its job at boot and exits.
+    bool changed = installFile("romfs:/savesync.cxi", SD(SS_MODULE_CXI)) == 1 && moduleRunning();
+    if (clockCity() >= 0) installFile("romfs:/clock.cxi", SD(SS_CLOCK_CXI));
     changed |= updatePm() == 1;
     return changed;
 }

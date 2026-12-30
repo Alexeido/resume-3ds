@@ -1,11 +1,13 @@
 # Runs inside the container (see build.sh).
 .DEFAULT_GOAL := all
 # Shown in the app's settings and stored in the .cia. Release tags are v$(VERSION).
-VERSION := 0.4.4
+VERSION := 0.4.5
 # Where the app looks for new versions.
 REPO    := Alexeido/resume-3ds
-# Certificates are never checked against a date before this one (common/net.c).
-BUILD_TIME := $(shell date +%s)
+# Certificates are never checked against a date before this one (common/net.c): 2026-12-30. It is fixed, and
+# not the date of the build, so that the modules come out the same when their code hasn't changed: that is how
+# the app knows that an update doesn't need a reboot. Move it forward only when the module changes anyway.
+BUILD_TIME := 1798588800
 DKA   := /opt/devkitpro/devkitARM/bin/arm-none-eabi-
 CTRU  := /opt/devkitpro/libctru
 TOOLS := /opt/devkitpro/tools/bin
