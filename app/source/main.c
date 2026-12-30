@@ -592,6 +592,11 @@ static void updateFound(const Job *j)
 
 static void leaveApp(void) { s_quit = true; }
 
+static void restart(void)
+{
+    if (R_FAILED(APT_HardwareResetAsync())) say(COL_WARN, "No se ha podido reiniciar. Apaga la consola y enciéndela otra vez.");
+}
+
 static void updateDone(const Job *j)
 {
     g_upDone = 0;
@@ -1169,7 +1174,8 @@ int main(int argc, char **argv)
     bool updated = moduleUpdate();
     moduleRefresh();
     g_app.city = clockCity();
-    if (updated) say(COL_WARN, "Módulo actualizado. Reinicia la consola para usarlo.");
+    if (updated) askUser("Falta reiniciar", "Reiniciar", restart, "Se ha actualizado la parte de Resume que funciona sola, por detrás.\n\n"
+                         "Hasta que reinicies la consola sigue en marcha la anterior.");
     if (!listOk) say(COL_BAD, "No se pudo leer la lista de juegos: revisa la SD.");
     hidSetRepeatParameters(20, 5);
     if (!g_paired || access(SD(SS_SEEN_FILE), F_OK) != 0) { // not started or halfway

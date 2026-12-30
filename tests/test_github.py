@@ -9,7 +9,7 @@ SIM = str(Path(sys.argv[1]).resolve())
 A, B, C = "0004000000055D00", "000400000011C400", "00040000001B5000"
 OK, NOT_PAIRED, OFFLINE, NET, AUTH, PROTO, IO, SRV, CANCEL, SAVE = range(10)
 TMP = Path(tempfile.mkdtemp(prefix="savesync-gh-"))
-REPO = "ana/partidas-3ds"
+REPO, OLD = "ana/resume-3ds-saves", "ana/partidas-3ds"
 passed = 0
 hx = lambda s: s.encode().hex()
 
@@ -97,7 +97,7 @@ def basics():
     eq(x.sync(), NOT_PAIRED)
     x.join(); y.join()
     assert f"REPO {REPO} main 1" in x.out, x.out
-    eq(sorted(repo.files), ["README.md", "index.txt"]); assert "privado" in repo.files["README.md"].decode()
+    eq(sorted(repo.files), ["README.md", "index.txt"]); assert "private" in repo.files["README.md"].decode()
     index = repo.files["index.txt"].decode().split("\n")
     eq([l.split()[3] for l in index if l.startswith("d ")], ["Salón", "Viaje"])
     cfg = (x.sd / "server.txt").read_text().split()
@@ -135,7 +135,7 @@ def tokens():
     def expire(path):
         n[0] += path.startswith("POST /graphql")
         if n[0] == 1: gh.access.clear(); n[0] = 2
-    gh.before = expire; x.ok(); gh.before = None; eq(x.state(A), ("O", 2, 2)); eq(repo.log[-1].endswith("desde Salón"), True)
+    gh.before = expire; x.ok(); gh.before = None; eq(x.state(A), ("O", 2, 2)); eq(repo.log[-1].endswith("from Salón"), True)
     # The module and the app at once: the renewal only works for one, and neither is locked out.
     for _ in range(4):
         gh.access.clear()
@@ -332,6 +332,13 @@ def automatic():
         if path.startswith("POST /user/repos") and lost[0]: lost[0] = 0; return "swallow"
     gh.before = once; r = z.run("github-todo", "z"); r = r and z.run("github-todo", "z"); eq((r, lost[0], len(gh.repos)), (OK, 0, 2), z.out)
     gh.shutdown()
+    # The name 0.4.0 used: it is found, not repeated. Once renamed to the new one, it is still the same console.
+    gh = GitHub(Repo(OLD, granted=False)); x, y = (Console(gh, n) for n in ("Salón", "Viaje")); at = lambda c: (c.sd / "server.txt").read_text().split()
+    eq((x.run("github-todo", "Salón"), y.run("github-todo", "Viaje")), (OK, OK), x.out + y.out); eq((list(gh.repos), at(x)[1]), ([OLD], OLD))
+    x.select(A); x.write(A, b"uno"); x.ok(); y.ok(); repo = gh.repos[OLD]; n = len(repo.log)
+    repo.name = REPO; gh.repos[REPO] = repo; eq(x.run("github-todo", "Salón"), OK, x.out); eq((at(x)[1], len(repo.log)), (REPO, n))
+    x.write(A, b"dos"); x.ok(); eq((y.run("github-todo", "Viaje"), len(gh.repos)), (OK, 2)); y.ok(); eq(y.read(A), b"dos"); eq(len(repo.log), n + 1)
+    gh.shutdown()
 
 
 def comeback():
@@ -355,7 +362,7 @@ def comeback():
         elif steps[1]: steps[1] = 0; return "swallow"
     gh.lock = __import__("contextlib").nullcontext()
     gh.before = before; new.api("POST", "/v1/adopt", ident(old)); gh.before = None
-    eq((steps, [m for m in repo.log[n:] if "recuperada" in m]), ([0, 0], ["Consola recuperada: Majora"]))
+    eq((steps, [m for m in repo.log[n:] if "recovered" in m]), ([0, 0], ["Console recovered: Majora"]))
     eq({(l[2], l[3], l[4]) for l in lines("d")}, {(ident(new), "Majora", "new3dsxl-majora"), (ident(other), "Viaje", "-")})
     other.api("POST", "/v1/adopt", ident(old), want=409)
     new.ok(); eq((new.read(A), new.read(B), new.selected()), (b"zelda", b"mario", sorted([A, B, C])))

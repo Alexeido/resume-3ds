@@ -22,7 +22,8 @@ SsResult ghRequest(SsSession *s, const SsReq *q, int *status);
 typedef struct { char user[16], device[64]; uint32_t interval, expires; } GhLogin;
 typedef enum { GH_WAIT, GH_YES, GH_EXPIRED, GH_DENIED } GhAnswer;
 typedef struct { char name[141], branch[64]; bool closed; } GhRepo; // closed: private
-#define GH_REPO_NAME "partidas-3ds" // the one the app creates
+#define GH_REPO_NAME "resume-3ds-saves" // the one the app creates
+#define GH_REPO_OLD  "partidas-3ds"     // and the one 0.4.0 created: still used if it is there
 SsResult ghLoginStart(const char *client, const char *scope, GhLogin *l); // scope: NULL for a GitHub App; `user` is what gets typed at github.com/login/device
 SsResult ghLoginPoll(GhLogin *l, GhAnswer *a);         // don't call more often than l->interval
 SsResult ghRepos(GhRepo *out, uint32_t cap, uint32_t *count); // the ones access was granted to

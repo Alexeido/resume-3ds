@@ -48,7 +48,7 @@ static void say(GhPlan *p, const char *what, const SsConfig *cfg)
     GhDevice me;
     char name[80] = "";
     if (ghDevice(cfg->device, &me)) ghPlain(me.name, name, sizeof(name));
-    snprintf(p->message, sizeof(p->message), "%.80s, desde %.80s", what, name[0] ? name : "la app");
+    snprintf(p->message, sizeof(p->message), "%.80s, from %.80s", what, name[0] ? name : "the app");
 }
 
 typedef struct { const SsConfig *cfg; const SsReq *q; uint64_t tid; uint32_t version, parent, on; } Ctx;
@@ -97,7 +97,7 @@ static void planLibrary(void *ctx, GhPlan *p)
     if (!ok) { p->status = 413; return; }
     if (!dirty) return;
     useLibrary(p);
-    say(p, "Lista de juegos instalados", x->cfg);
+    say(p, "List of installed games", x->cfg);
 }
 
 // ---- /v1/icons: Title ID (8 bytes) + icon ----
@@ -128,7 +128,7 @@ static void planIcons(void *ctx, GhPlan *p)
     }
     if (!p->count) return;
     useLibrary(p);
-    say(p, "Iconos", x->cfg);
+    say(p, "Icons", x->cfg);
 }
 
 static SsResult getIcons(const SsReq *q, int *status)
@@ -259,7 +259,7 @@ static void messageFor(GhPlan *p, const GhGame *g, const char *fmt, uint32_t ver
 {
     static char name[250], text[200];
     ghPlain(g->name, name, sizeof(name));
-    int n = snprintf(text, sizeof(text), "%.50s: ", name[0] ? name : "Un juego");
+    int n = snprintf(text, sizeof(text), "%.50s: ", name[0] ? name : "A game");
     snprintf(text + n, sizeof(text) - (size_t)n, fmt, (unsigned long)version);
     say(p, text, cfg);
 }
@@ -286,7 +286,7 @@ static void planRestore(void *ctx, GhPlan *p)
     snprintf(v.devName, sizeof(v.devName), "%.60s+(v%lu)", me.name, (unsigned long)x->version);
     strcpy(v.design, me.design);
     if (!ghAddVersion(p, &g, &v)) { p->status = 413; return; }
-    messageFor(p, &g, "se vuelve a la partida %lu", x->version, x->cfg);
+    messageFor(p, &g, "back to save %lu", x->version, x->cfg);
 }
 
 static void planPin(void *ctx, GhPlan *p)
@@ -309,7 +309,7 @@ static void planPin(void *ctx, GhPlan *p)
     GhChange *c = ghChange(p, "history/%s.txt", t);
     c->data = g_ghHist.text;
     c->len = g_ghHist.len;
-    messageFor(p, &g, x->on ? "partida %lu fijada" : "partida %lu sin fijar", x->version, x->cfg);
+    messageFor(p, &g, x->on ? "save %lu pinned" : "save %lu unpinned", x->version, x->cfg);
 }
 
 // ---- /v1/me: "name_in_hex picture" ----
@@ -327,7 +327,7 @@ static void planMe(void *ctx, GhPlan *p)
     strcpy(me.name, name);
     strcpy(me.design, design);
     if (!ghPutDevice(&me) || !ghChangeIndex(p)) { p->status = 413; return; }
-    say(p, "Nombre y dibujo de la consola", x->cfg);
+    say(p, "Name and picture of the console", x->cfg);
 }
 
 // ---- /v1/hw: a fingerprint of the hardware, to recognise the console if it ever comes back empty ----
@@ -343,7 +343,7 @@ static void planHw(void *ctx, GhPlan *p)
     if (strcmp(me.hw, x->q->text) == 0) return;
     strcpy(me.hw, x->q->text);
     if (!ghPutDevice(&me) || !ghChangeIndex(p)) { p->status = 413; return; }
-    say(p, "Huella de la consola", x->cfg);
+    say(p, "Fingerprint of the console", x->cfg);
 }
 
 // ---- /v1/adopt: this console is one that was already in the account. It takes over its name and
@@ -381,7 +381,7 @@ static void planAdopt(void *ctx, GhPlan *p)
     ghDropDevice(old.slot);
     if (!ok || !ghPutDevice(&me) || !ghChangeIndex(p)) { p->status = 413; return; }
     ghPlain(me.name, name, sizeof(name));
-    snprintf(p->message, sizeof(p->message), "Consola recuperada: %.80s", name);
+    snprintf(p->message, sizeof(p->message), "Console recovered: %.80s", name);
 }
 
 static SsResult whoami(const SsConfig *cfg, const SsReq *q, int *status)
@@ -587,15 +587,17 @@ static SsResult oneRepo(const char *method, const char *path, const char *body, 
 
 SsResult ghAuto(const char *prefer, GhRepo *out, int *status)
 {
-    static const char make[] = "{\"name\":\"" GH_REPO_NAME "\",\"private\":true,\"description\":\"Partidas de 3DS, con Resume\"}";
+    static const char make[] = "{\"name\":\"" GH_REPO_NAME "\",\"private\":true,\"description\":\"3DS saves, kept by Resume\"}";
     static GhJson j;
     char path[180], user[48] = "";
+    bool renamed = false;
     SsResult r;
     if (prefer[0]) {
         snprintf(path, sizeof(path), "/repos/%s", prefer);
         r = oneRepo("GET", path, NULL, out, status);
-        if (r != SS_OK || *status == 200 || *status == 301) return r;
-        if (*status != 404) return ghFailed(*status);
+        if (r != SS_OK || *status == 200) return r;
+        renamed = *status == 301;
+        if (!renamed && *status != 404) return ghFailed(*status);
     }
     memset(&j, 0, sizeof(j));
     j.on = onUser;
@@ -605,13 +607,20 @@ SsResult ghAuto(const char *prefer, GhRepo *out, int *status)
     if (r != SS_OK) return r;
     if (*status != 200) return ghFailed(*status);
     if (!user[0]) return SS_ERR_PROTO;
-    snprintf(path, sizeof(path), "/repos/%s/" GH_REPO_NAME, user);
     // If missing, it is created. If it turns out to exist while creating it (another console, or
     // the response was cut off), look again.
     for (int tries = 0; ; tries++) {
-        r = oneRepo("GET", path, NULL, out, status);
-        if (r != SS_OK || *status == 200 || *status == 301) return r;
-        if (*status != 404 || tries == 2) return ghFailed(*status);
+        static const char *const names[] = {GH_REPO_NAME, GH_REPO_OLD};
+        for (int i = 0; i < 2; i++) {
+            snprintf(path, sizeof(path), "/repos/%s/%s", user, names[i]);
+            r = oneRepo("GET", path, NULL, out, status);
+            if (r != SS_OK || *status == 200) return r;
+            if (*status == 301) renamed = true;
+            else if (*status != 404) return ghFailed(*status);
+        }
+        // Renamed to something else: no second one is created behind the user's back.
+        if (renamed) { *status = 301; return SS_OK; }
+        if (tries == 2) return ghFailed(*status);
         r = oneRepo("POST", "/user/repos", make, out, status);
         if (r != SS_OK || *status == 200) return r;
         if (*status != 422) return ghFailed(*status);
@@ -627,7 +636,8 @@ static void planJoin(void *ctx, GhPlan *p)
     uint8_t rnd[32];
     uint32_t used = 0;
     snprintf(x->out->acct, sizeof(x->out->acct), "%.16s", g_ghIndex.text + 11);
-    if (x->old && strcmp(x->old->repo, x->out->repo) == 0 && strcmp(x->old->acct, x->out->acct) == 0 && ghDevice(x->old->device, &d)) {
+    // The account number is what counts: the repository may have been renamed.
+    if (x->old && x->old->repo[0] && strcmp(x->old->acct, x->out->acct) == 0 && ghDevice(x->old->device, &d)) {
         strcpy(x->out->device, x->old->device);
         return;
     }
@@ -643,15 +653,15 @@ static void planJoin(void *ctx, GhPlan *p)
     strcpy(d.design, "-");
     d.seen = g_ghDate;
     if (!ghPutDevice(&d) || !ghChangeIndex(p)) { p->status = 413; return; }
-    snprintf(p->message, sizeof(p->message), "Consola nueva: %.60s", x->name);
+    snprintf(p->message, sizeof(p->message), "New console: %.60s", x->name);
 }
 
 static const char s_readme[] =
-    "# Partidas de 3DS\n\nEste repositorio lo usa Resume para guardar las partidas de tus consolas.\n"
-    "No hace falta tocar nada: cada vez que se guarda una partida aparece un commit nuevo.\n\n"
-    "- `index.txt`: la última partida de cada juego y tus consolas.\n- `history/`: las versiones de cada juego.\n"
-    "- `saves/`: las partidas.\n- `library.txt` e `icons/`: qué juegos tiene cada consola.\n\n"
-    "Que sea **privado**. Si lo borras, se pierden las partidas de la nube; las de las consolas no.\n";
+    "# 3DS saves\n\n[Resume](https://github.com/Alexeido/resume-3ds) keeps the saves of your consoles here.\n"
+    "There is nothing to do: every time a save is uploaded, a new commit appears.\n\n"
+    "- `index.txt`: the latest save of each game, and your consoles.\n- `history/`: the versions of each game.\n"
+    "- `saves/`: the saves.\n- `library.txt` and `icons/`: which games each console has.\n\n"
+    "Keep it **private**. If you delete it, the saves in the cloud are lost; the ones on your consoles are not.\n";
 
 // A single file. It is the only way to write to an empty repository.
 static SsResult putFile(const char *repo, const char *path, const char *text, const char *message, int *status)
@@ -698,7 +708,7 @@ SsResult ghJoin(const GhRepo *repo, const char *name, const SsConfig *old, SsCon
         if (r != SS_OK) return r;
         // 422: another console has just done it. Theirs will do.
         if (status != 201 && status != 409 && status != 422) return ghFailed(status);
-        if (status == 201) { r = putFile(repo->name, "README.md", s_readme, "Que es esto", &status); if (r != SS_OK) return r; }
+        if (status == 201) { r = putFile(repo->name, "README.md", s_readme, "What this is", &status); if (r != SS_OK) return r; }
         r = ghLoad(true);
     }
     if (r == SS_OK) r = ghEdit(planJoin, &x, &status);

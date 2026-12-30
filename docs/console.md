@@ -75,7 +75,8 @@ by hand. Nothing is installed without asking.
 
 The download is checked against the hash published with the release before anything is replaced. The
 `.cia` is installed and the app reopens; with the `.3dsx`, you have to open it again yourself. If the
-background modules have changed, the app updates them the next time it opens and asks for a reboot.
+background modules have changed, the app updates them the next time it opens and offers to reboot.
+Until then, the old ones keep running.
 
 The app can't update your own server: when the release notes ask for it, do that first.
 
