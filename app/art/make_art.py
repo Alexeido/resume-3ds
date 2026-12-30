@@ -1,12 +1,12 @@
-"""Draws the icon, the banner, its sound and the app's icons. Needs Pillow.
+"""Draws the HOME menu icon, the banner's sound and the app's icons (the banner itself: banner3d.py). Needs Pillow.
 The results are stored in this folder: only run it when something changes."""
 import math, struct, wave
 from pathlib import Path
-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
 K = 16  # drawn 16 times larger and scaled down, for smooth edges
-BLUE, DEEP, WHITE = (11, 116, 196, 255), (7, 78, 140, 255), (255, 255, 255, 255)
+WHITE = (255, 255, 255, 255)
 
 
 class Pen:
@@ -109,13 +109,6 @@ def ui():
         pen.image().save(HERE / "ui" / f"{name}.png")
 
 
-def emblem(p, x, y, s):
-    """White cloud with one arrow going up and another going down."""
-    p.cloud(x, y, s)
-    p.arrow(x + .37 * s, y + .22 * s, .30 * s, True, .062 * s, BLUE)
-    p.arrow(x + .65 * s, y + .22 * s, .30 * s, False, .062 * s, DEEP)
-
-
 def icon():
     """In the style of the system's own: a gradient with a light inner edge, and a figure with some volume."""
     n = 48 * K
@@ -160,24 +153,6 @@ def icon():
     im.resize((48, 48), Image.LANCZOS).save(HERE / "icon.png")
 
 
-def banner():  # the old flat image: the banner3d.py model is used now
-    p = Pen(256, 128)
-    p.box(8, 14, 240, 100, 22, BLUE)
-    emblem(p, 20, 34, 86)
-    f = next(f for f in ("NotoSans-Bold.ttf", "Ubuntu-B.ttf", "DejaVuSans-Bold.ttf") if try_font(f))
-    font = ImageFont.truetype(f, 35 * K)
-    p.d.text((118 * K, 62 * K), "Save", font=font, fill=WHITE, anchor="ls")
-    p.d.text((118 * K, 97 * K), "Sync", font=font, fill=WHITE, anchor="ls")
-    p.image().save(HERE / "banner.png")
-
-
-def try_font(name):
-    try:
-        return ImageFont.truetype(name, 10)
-    except OSError:
-        return None
-
-
 def sound():
     rate, notes = 22050, ((0.0, 659.26), (0.14, 987.77))
     pcm = []
@@ -190,4 +165,4 @@ def sound():
         w.writeframes(b"".join(struct.pack("<hh", v, v) for v in pcm))
 
 
-ui(); icon(); banner(); sound()
+ui(); icon(); sound()
