@@ -30,14 +30,6 @@ void whenText(u32 t, char *out, size_t cap)
     else snprintf(out, cap, "%s %d", day, d.tm_year + 1900);
 }
 
-static void ownersText(const Title *t, char *out, size_t cap)
-{
-    size_t n = 0;
-    out[0] = '\0';
-    for (u32 i = 0; i < g_deviceCount && n < cap; i++)
-        if ((t->cloud.where & BIT(i)) && (int)i != g_me) n += snprintf(out + n, cap - n, "%s%s", n ? ", " : "", g_devices[i].name);
-}
-
 // ---- Top screen ----
 
 static bool stateLook(const Title *t, Icon *icon, u32 *color, char *out, size_t cap)
@@ -92,6 +84,22 @@ static void header(void)
     uiText(spin ? 366 : 390, 7, 0.48f, COL_WHITE, RIGHT, 220, s);
 }
 
+// The consoles that do have it, up to the edge of the card; if they don't all fit, how many are left.
+static void owners(const Title *t, float x, float y)
+{
+    u32 total = 0, done = 0, fit = (u32)((376 - x) / 25);
+    char s[12];
+    for (u32 i = 0; i < g_deviceCount; i++) total += (t->cloud.where & BIT(i)) && (int)i != g_me;
+    if (total > fit && fit) fit--; // room for the number
+    for (u32 i = 0; i < g_deviceCount && done < fit; i++) {
+        if (!(t->cloud.where & BIT(i)) || (int)i == g_me) continue;
+        uiConsole(g_devices[i].design, x + 25 * done++, y, 24);
+    }
+    if (done == total) return;
+    snprintf(s, sizeof(s), "+%lu", total - done);
+    uiText(x + 25 * done + 2, y + 4, 0.45f, COL_DIM, LEFT, 0, s);
+}
+
 static void cardGame(const Title *t)
 {
     char s[256], w[80];
@@ -118,14 +126,16 @@ static void cardGame(const Title *t)
     }
     if (g_app.screen != S_PICK && t->installed) return;
     // Where it comes from: the local save and the cloud one, or who has the game.
-    if (!t->installed) { ownersText(t, w, sizeof(w)); snprintf(s, sizeof(s), T("No está en esta consola%s%s"), w[0] ? T(". Lo tiene ") : "", w); }
+    float y = t->installed ? 104 : 106;
+    if (!t->installed) snprintf(s, sizeof(s), "%s", T("No instalado"));
     else if (t->save == SAVE_NO) snprintf(s, sizeof(s), T("Aquí todavía no tiene partida"));
     else { whenText(t->saved, w, sizeof(w)); snprintf(s, sizeof(s), T("Aquí: %s"), w); }
-    uiText(108, 90, 0.43f, COL_DIM, LEFT, 270, s);
+    float after = 108 + uiText(108, 90, 0.43f, COL_DIM, LEFT, 270, s);
+    if (!t->installed) owners(t, after + 8, 84);
     if (t->cloud.version) {
         whenText(t->cloud.saved ? t->cloud.saved : t->cloud.created, w, sizeof(w));
         snprintf(s, sizeof(s), "%s: %s", t->cloud.device, w);
-        uiText(108, 104, 0.43f, COL_DIM, LEFT, 270, s);
+        uiText(108, y, 0.43f, COL_DIM, LEFT, 270, s);
     }
 }
 

@@ -25,7 +25,8 @@ keep their saves in a folder of the SD card instead of in the console: Resume do
 installed. The ones you install later are added the next time you open Resume. If you deselect one, it
 stays that way. Homebrew is never included, but you can still select it by hand.
 
-The list also shows games that are only on other consoles, with a cloud in the corner. You can
+The list also shows games that are only on other consoles, in grey and with a cloud in the corner;
+the top screen says which consoles have them. You can
 select them too: if you install them here later, the save downloads on its own, without having to
 open the game first.
 

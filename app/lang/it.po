@@ -874,11 +874,8 @@ msgstr "Non si sincronizza"
 msgid "Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no la ve."
 msgstr "Nessun salvataggio sulla console. Se lo tiene in una cartella della scheda SD, Resume non lo vede."
 
-msgid "No está en esta consola%s%s"
-msgstr "Non è su questa console%s%s"
-
-msgid ". Lo tiene "
-msgstr ". Si trova su: "
+msgid "No instalado"
+msgstr "Non installato"
 
 msgid "Aquí todavía no tiene partida"
 msgstr "Qui non c'è ancora un salvataggio"

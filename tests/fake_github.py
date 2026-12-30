@@ -8,6 +8,10 @@ from urllib.parse import parse_qs, urlsplit
 QUERY = "mutation($i:CreateCommitOnBranchInput!){createCommitOnBranch(input:$i){commit{oid}}}"
 
 
+def blob_sha(data):
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
 class Repo:
     def __init__(self, name, private=True, branch="main", granted=True):
         self.name, self.private, self.branch, self.granted = name, private, branch, granted
@@ -186,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.describe(r) for r in gh.repos.values() if r.granted]}, chunk=True)
         if url.path == "/graphql" and self.command == "POST":
             return self.graphql(json.loads(body))
-        m = re.fullmatch(r"/repos/([^/]+/[^/]+)/(commits|contents)/(.+)", url.path)
+        m = re.fullmatch(r"/repos/([^/]+/[^/]+)/(commits|contents|git/blobs)/(.+)", url.path)
         repo = m and gh.repos.get(m[1])
         if not repo or not (repo.granted or self.whole):
             return self.reply(404, {"message": "Not Found"})
@@ -197,6 +201,10 @@ class Handler(BaseHTTPRequestHandler):
             if m[3] != repo.branch:
                 return self.reply(422, {"message": f"No commit found for SHA: {m[3]}"})
             return self.reply(200, repo.head, "application/vnd.github.sha; charset=utf-8")
+        if m[2] == "git/blobs":
+            assert self.command == "GET" and accept == "application/vnd.github.raw+json"
+            data = next((d for c in repo.commits.values() for d in c.values() if blob_sha(d) == m[3]), None)
+            return self.reply(200, data, "application/vnd.github.raw+json; charset=utf-8") if data is not None else self.reply(404, {"message": "Not Found"})
         if self.command == "PUT":
             q = json.loads(body)
             files = dict(repo.files) if repo.head else {}
@@ -204,11 +212,20 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(422, {"message": "Invalid request.\n\n\"sha\" wasn't supplied."})
             files[m[3]] = base64.b64decode(q["content"], validate=True)
             return self.reply(201, {"content": {"path": m[3]}, "commit": {"sha": repo.add(files, q["message"])}})
-        assert accept == "application/vnd.github.raw+json"
         ref = parse_qs(url.query)["ref"][0]
+        if accept == "application/vnd.github+json": # a folder
+            inside = {p: d for p, d in repo.commits[ref].items() if p.startswith(m[3] + "/")}
+            return self.reply(200, [{"name": p.split("/")[-1], "path": p, "sha": blob_sha(d), "size": len(d), "url": "https://x/" + p, "type": "file",
+                                     "_links": {"self": "https://x/" + p, "git": "g"}} for p, d in sorted(inside.items())], chunk=True) if inside else \
+                self.reply(404, {"message": "Not Found"})
+        assert accept == "application/vnd.github.raw+json"
         data = repo.commits[ref].get(m[3]) if ref in repo.commits else None
         if data is None:
             return self.reply(404, {"message": "Not Found"})
+        # A file with no zeros is text to GitHub, and it arrives converted to UTF-8 (seen on 2026-12-30).
+        if b"\0" not in data:
+            try: data.decode()
+            except UnicodeDecodeError: data = data.decode("latin-1").encode()
         self.reply(200, data, "application/vnd.github.raw+json; charset=utf-8", chunk=len(data) > 20000)
 
     def graphql(self, q):

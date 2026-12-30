@@ -874,11 +874,8 @@ msgstr "Not syncing"
 msgid "Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no la ve."
 msgstr "No save on the console. If it saves to a folder on the SD card, Resume can't see it."
 
-msgid "No está en esta consola%s%s"
-msgstr "It isn't on this console%s%s"
-
-msgid ". Lo tiene "
-msgstr ". It's on "
+msgid "No instalado"
+msgstr "Not installed"
 
 msgid "Aquí todavía no tiene partida"
 msgstr "No save here yet"

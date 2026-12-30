@@ -8,7 +8,7 @@
 
 typedef struct { u32 version, time, size, pinned, saved; char device[24]; int design; } SaveVersion;
 
-typedef enum { JOB_NONE, JOB_PAIR, JOB_TEST, JOB_HISTORY, JOB_RESTORE, JOB_PIN, JOB_OVERVIEW, JOB_ME, JOB_ADOPT /* name: id of the console it was */, JOB_CLOCK, JOB_GHLOGIN /* on: whole account */, JOB_GHREPOS, JOB_GHJOIN, JOB_UPLOOK /* on: the user asked for it */, JOB_UPGET } JobKind;
+typedef enum { JOB_NONE, JOB_PAIR, JOB_TEST, JOB_HISTORY, JOB_RESTORE, JOB_PIN, JOB_OVERVIEW, JOB_ICONS, JOB_ME, JOB_ADOPT /* name: id of the console it was */, JOB_CLOCK, JOB_GHLOGIN /* on: whole account */, JOB_GHREPOS, JOB_GHJOIN, JOB_UPLOOK /* on: the user asked for it */, JOB_UPGET } JobKind;
 typedef struct {
     JobKind kind;
     SsConfig cfg;                      // filled in by PAIR; used by the others
@@ -20,7 +20,7 @@ typedef struct {
     u32 made;                          // RESTORE: new version
     char user[24];                     // TEST
     char why[400];                     // if result is a network error: explained for the user
-    char *library;                     // OVERVIEW: gamesLibrary(); freed by the thread
+    char *library;                     // OVERVIEW and ICONS: gamesLibrary(); freed by the thread
     const char *design;                // ME, along with name
     GhRepo repo;                       // GHJOIN, along with name; cfg takes the previous one in and gives the new one out
 } Job;
@@ -41,3 +41,4 @@ bool jobRunning(void);
 void jobCancel(void);           // finish as soon as possible, with SS_CANCELLED
 bool jobFinished(Job *out);     // true only once, when it finishes
 void jobWait(void);
+bool jobIcon(u64 *tid);         // the icon of this game, on another console, has just arrived on the SD card

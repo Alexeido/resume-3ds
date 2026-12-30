@@ -131,22 +131,41 @@ static void planIcons(void *ctx, GhPlan *p)
     say(p, "Icons", x->cfg);
 }
 
+#define ICONS_MAX 32
+typedef struct { uint32_t count; int now; uint64_t tid[ICONS_MAX]; char sha[ICONS_MAX][41]; } Wanted;
+
+static void onIcon(GhJson *j, const char *key, const char *value)
+{
+    Wanted *w = j->ctx;
+    uint64_t tid;
+    if (j->depth != 2) return;
+    if (strcmp(key, "name") == 0) { // it comes before "sha"
+        w->now = -1;
+        if (strlen(value) != 20 || strcmp(value + 16, ".bin") != 0 || !ssParseTid(value, 16, &tid)) return;
+        for (uint32_t i = 0; i < w->count; i++) if (w->tid[i] == tid) w->now = (int)i;
+    } else if (strcmp(key, "sha") == 0 && w->now >= 0 && strlen(value) == 40) strcpy(w->sha[w->now], value);
+}
+
 static SsResult getIcons(const SsReq *q, int *status)
 {
     static char data[ICON_BYTES + 1];
+    static Wanted w;
     const char *p = q->text, *end = q->text + q->len;
-    char t[20], path[40];
-    while (ssWord(&p, end, t, sizeof(t))) {
-        uint64_t tid;
+    char t[20];
+    memset(&w, 0, sizeof(w));
+    w.now = -1;
+    while (w.count < ICONS_MAX && ssWord(&p, end, t, sizeof(t)))
+        if (!ssParseTid(t, strlen(t), &w.tid[w.count++])) { *status = 400; return SS_OK; }
+    SsResult r = ghLoad(false);
+    if (r == SS_OK) r = ghDir("icons", onIcon, &w, status);
+    for (uint32_t i = 0; r == SS_OK && i < w.count; i++) {
         GhText one = {data, 0, sizeof(data)};
-        if (!ssParseTid(t, strlen(t), &tid)) { *status = 400; return SS_OK; }
-        snprintf(path, sizeof(path), "icons/%s.bin", t);
-        SsResult r = ghGet(path, ghCollect, &one, ICON_BYTES, status);
-        if (r != SS_OK) return r;
-        if (*status == 200 && one.len == ICON_BYTES && (!q->sink(q->ctx, &tid, 8) || !q->sink(q->ctx, data, ICON_BYTES))) return SS_ERR_IO;
+        if (strspn(w.sha[i], "0123456789abcdef") != 40) continue;
+        r = ghBlob(w.sha[i], ghCollect, &one, ICON_BYTES, status);
+        if (r == SS_OK && *status == 200 && one.len == ICON_BYTES && (!q->sink(q->ctx, &w.tid[i], 8) || !q->sink(q->ctx, data, ICON_BYTES))) return SS_ERR_IO;
     }
     *status = 200;
-    return SS_OK;
+    return r;
 }
 
 // ---- /v1/overview ----

@@ -129,55 +129,87 @@ static SsResult getHistory(SsSession *s, const char *tid, int *status)
 #define REC (8 + ICON_BYTES)
 #define UP_BATCH 14
 #define DOWN_BATCH 30
+#define RING 64
 
-static bool sendIcons(SsSession *s, const u8 *buf, u32 n)
+static u64 s_ring[RING]; // icons already on the SD card, for the screen to pick up
+static volatile u32 s_ringIn, s_ringOut;
+
+bool jobIcon(u64 *tid)
 {
-    int status;
-    return n == 0 || (talk(s, "/v1/icons", (const char *)buf, n * REC, &status) == SS_OK && status == 200);
+    if (s_ringOut == s_ringIn) return false;
+    __dmb();
+    *tid = s_ring[s_ringOut % RING];
+    s_ringOut++;
+    return true;
 }
 
-static bool fetchIcons(SsSession *s, const char *tids, u8 *buf)
+typedef struct { u8 rec[REC]; u32 len; } Arriving;
+
+// Each one is kept as soon as it is complete: whatever cuts this short, the ones before it are good.
+static bool oneIcon(void *ctx, const void *data, uint32_t len)
 {
-    int status;
-    char path[80];
-    if (!tids[0]) return true;
-    s_reply = (char *)buf;
-    s_cap = DOWN_BATCH * REC + 1;
-    SsResult r = talk(s, "/v1/icons/get", tids, strlen(tids), &status);
-    s_reply = s_small;
-    s_cap = sizeof(s_small);
-    if (r != SS_OK || status != 200) return false;
-    for (u32 i = 0; i + REC <= s_len; i += REC) {
+    Arriving *a = ctx;
+    const u8 *p = data;
+    while (len) {
+        u32 n = REC - a->len < len ? REC - a->len : len;
+        memcpy(a->rec + a->len, p, n);
+        a->len += n;
+        p += n;
+        len -= n;
+        if (a->len < REC) break;
+        char path[80];
         u64 tid;
-        memcpy(&tid, buf + i, 8);
+        a->len = 0;
+        memcpy(&tid, a->rec, 8);
         ssGamePath(path, sizeof(path), SD(SS_ICON_DIR), tid, ".bin");
-        writeAtomic(path, buf + i + 8, ICON_BYTES);
+        if (!writeAtomic(path, a->rec + 8, ICON_BYTES)) return false;
+        if (s_ringIn - s_ringOut == RING) continue; // it will show up the next time the list is read
+        s_ring[s_ringIn % RING] = tid;
+        __dmb();
+        s_ringIn++;
     }
     return true;
 }
 
-static void syncIcons(SsSession *s, const char *library)
+static SsResult sendIcons(SsSession *s, const u8 *buf, u32 n)
+{
+    int status;
+    SsResult r = n ? talk(s, "/v1/icons", (const char *)buf, n * REC, &status) : SS_OK;
+    return r == SS_OK && n && status != 200 ? SS_ERR_SERVER : r;
+}
+
+static SsResult fetchIcons(SsSession *s, const char *tids)
+{
+    static Arriving a;
+    int status;
+    if (!tids[0]) return SS_OK;
+    a.len = 0;
+    SsReq q = {.method = "POST", .path = "/v1/icons/get", .text = tids, .len = strlen(tids), .maxReply = DOWN_BATCH * REC, .sink = oneIcon, .ctx = &a};
+    SsResult r = ssRequest(s, &q, &status);
+    return r == SS_OK && status != 200 ? SS_ERR_SERVER : r;
+}
+
+// After OVERVIEW, which says what there is. If it fails they just look worse: it will be done some other time.
+static SsResult syncIcons(SsSession *s, const char *library)
 {
     static char ask[DOWN_BATCH * 17 + 1];
-    u8 *buf = malloc(DOWN_BATCH * REC + 1);
+    u8 *buf = malloc(UP_BATCH * REC);
     u32 up = 0, down = 0;
-    bool ok = buf != NULL;
+    SsResult r = buf ? SS_OK : SS_ERR_IO;
     ask[0] = '\0';
-    for (const char *p = g_overview; ok && p && *p; p = strchr(p, '\n'), p = p ? p + 1 : NULL) {
+    for (const char *p = g_overview; r == SS_OK && p && *p; p = strchr(p, '\n'), p = p ? p + 1 : NULL) {
         char tid[17];
         u64 id;
         if (p[0] != 'g' || strlen(p) < 24) continue; // "g TID selected icon ..."
         memcpy(tid, p + 2, 16);
         tid[16] = '\0';
-        bool has = p[21] == '1', mine = strstr(library, tid) != NULL;
-        if (!ssParseTid(tid, 16, &id)) continue;
-        if (!has && mine) {
-            memcpy(buf + up * REC, &id, 8);
-            if (readIcon(id, (u16 *)(buf + up * REC + 8)) && ++up == UP_BATCH) { ok = sendIcons(s, buf, up); up = 0; }
-        }
+        if (p[21] == '1' || !strstr(library, tid) || !ssParseTid(tid, 16, &id)) continue;
+        memcpy(buf + up * REC, &id, 8);
+        if (readIcon(id, (u16 *)(buf + up * REC + 8)) && ++up == UP_BATCH) { r = sendIcons(s, buf, up); up = 0; }
     }
-    if (ok) ok = sendIcons(s, buf, up);
-    for (const char *p = g_overview; ok && p && *p; p = strchr(p, '\n'), p = p ? p + 1 : NULL) {
+    if (r == SS_OK) r = sendIcons(s, buf, up);
+    free(buf);
+    for (const char *p = g_overview; r == SS_OK && p && *p; p = strchr(p, '\n'), p = p ? p + 1 : NULL) {
         char tid[17], path[80];
         u64 id;
         FILE *f;
@@ -188,10 +220,9 @@ static void syncIcons(SsSession *s, const char *library)
         ssGamePath(path, sizeof(path), SD(SS_ICON_DIR), id, ".bin");
         if ((f = fopen(path, "rb"))) { fclose(f); continue; }
         strcat(strcat(ask, tid), " ");
-        if (++down == DOWN_BATCH) { ok = fetchIcons(s, ask, buf); down = 0; ask[0] = '\0'; }
+        if (++down == DOWN_BATCH) { r = fetchIcons(s, ask); down = 0; ask[0] = '\0'; }
     }
-    if (ok) fetchIcons(s, ask, buf);
-    free(buf);
+    return r == SS_OK ? fetchIcons(s, ask) : r;
 }
 
 // ---- Which console this is ----
@@ -256,7 +287,6 @@ static SsResult overview(SsSession *s, Job *j)
     g_overviewLen = s_len;
     writeAtomic(SD(SS_CLOUD_FILE), g_overview, g_overviewLen);
     sendHw(s, &j->cfg);
-    syncIcons(s, j->library); // if it fails they just look worse: it will be done some other time
     return SS_OK;
 }
 
@@ -323,6 +353,7 @@ static SsResult work(Job *j)
         return r;
     }
     case JOB_OVERVIEW: return overview(&s, j);
+    case JOB_ICONS: return syncIcons(&s, j->library);
     case JOB_ME: {
         char body[100], hex[50];
         toHex((const uint8_t *)j->name, strlen(j->name), hex);
@@ -455,7 +486,7 @@ static void run(void *arg)
     bool online = goOnline();
     if (soc && R_SUCCEEDED(socInit(soc, SOC_SIZE))) {
         s_job.result = !online ? SS_OFFLINE : s_job.kind == JOB_CLOCK ? SS_OK : work(&s_job);
-        if ((s_job.result == SS_OFFLINE || s_job.result == SS_ERR_NET) && (s_job.kind != JOB_UPLOOK || s_job.on)) explain(&s_job);
+        if ((s_job.result == SS_OFFLINE || s_job.result == SS_ERR_NET) && (s_job.kind != JOB_UPLOOK || s_job.on) && s_job.kind != JOB_ICONS) explain(&s_job);
         ssClose();
         socExit();
     } else s_job.result = SS_OFFLINE;

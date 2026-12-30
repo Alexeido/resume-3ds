@@ -10,7 +10,7 @@
 
 typedef enum { SAVE_NO, SAVE_YES, SAVE_UNKNOWN } SaveState;
 typedef struct {
-    bool known, selected;             // is in the account; selected in it
+    bool known, selected, icon;       // is in the account; selected in it; its icon too
     u32 version, created, saved;      // latest save; dates in local time, 0 = unknown
     char dev[17], device[24];         // which console uploaded it
     int design;
@@ -71,5 +71,7 @@ void configLoad(void);
 bool configSave(const SsConfig *c);
 u32 localNow(void);
 bool writeAtomic(const char *path, const void *data, size_t len); // temporary file, then rename
+bool gamesIconsMissing(void);
+void gamesIconHere(u64 tid); // it has just been saved in SS_ICON_DIR
 bool readIcon(u64 tid, u16 out[48 * 48]); // of the installed game; can be called from another thread
 static inline bool gamesChosen(const Title *t) { return ssListContains(&g_sel, t->id); }

@@ -68,6 +68,8 @@ typedef struct GhJson {
     uint32_t len, uni;
     char key[32], str[720];
 } GhJson;
+SsResult ghDir(const char *path, void (*on)(GhJson *, const char *, const char *), void *ctx, int *status); // what is in a folder
+SsResult ghBlob(const char *sha, SsSink sink, void *ctx, uint32_t max, int *status);
 bool ghJson(void *json, const void *data, uint32_t len); // it is an SsSink
 bool ghCollect(void *text, const void *data, uint32_t len); // another one: into a GhText
 

@@ -874,11 +874,8 @@ msgstr "Nicht synchronisiert"
 msgid "Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no la ve."
 msgstr "Kein Spielstand auf der Konsole. Liegt er in einem Ordner der SD-Karte, sieht Resume ihn nicht."
 
-msgid "No está en esta consola%s%s"
-msgstr "Nicht auf dieser Konsole%s%s"
-
-msgid ". Lo tiene "
-msgstr ". Es ist auf: "
+msgid "No instalado"
+msgstr "Nicht installiert"
 
 msgid "Aquí todavía no tiene partida"
 msgstr "Hier noch kein Spielstand"

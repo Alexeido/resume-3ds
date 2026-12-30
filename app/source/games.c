@@ -68,13 +68,18 @@ static bool smdhName(int lang, char *out, size_t cap)
     return true;
 }
 
-static void loadIcon(Title *t, const u16 *src)
+// In grey if the game isn't installed here.
+static void loadIcon(Title *t, const u16 *src, bool grey)
 {
     if (!C3D_TexInit(&t->tex, 64, 64, GPU_RGB565)) return;
     // The icon already comes in 8x8 blocks like textures; it is copied in strips.
     u16 *dst = (u16 *)t->tex.data;
     memset(dst, 0, t->tex.size);
     for (int y = 0; y < 48; y += 8) memcpy(dst + y * 64, src + y * 48, 48 * 8 * 2);
+    if (grey) for (u32 i = 0; i < t->tex.size / 2; i++) {
+        u32 r = dst[i] >> 11 << 3, g = (dst[i] >> 5 & 63) << 2, b = (dst[i] & 31) << 3, l = 56 + (r * 77 + g * 150 + b * 29) * 3 / 1024;
+        dst[i] = l >> 3 << 11 | l >> 2 << 5 | l >> 3;
+    }
     C3D_TexSetFilter(&t->tex, GPU_LINEAR, GPU_LINEAR);
     C3D_TexFlush(&t->tex);
     t->icon = true;
@@ -165,7 +170,7 @@ void gamesLoad(void (*progress)(u32, u32))
         Title *t = &g_titles[g_count];
         t->id = ids[i];
         bool smdh = readSmdh(t->id);
-        if (smdh) loadIcon(t, (const u16 *)(s_smdh + SMDH_ICON_OFF));
+        if (smdh) loadIcon(t, (const u16 *)(s_smdh + SMDH_ICON_OFF), false);
         t->installed = true;
         t->cloud.design = -1;
         if (!smdh || !(smdhName(lang, t->name, sizeof(t->name)) ||
@@ -377,8 +382,24 @@ static void loadCachedIcon(Title *t)
     ssGamePath(path, sizeof(path), SD(SS_ICON_DIR), t->id, ".bin");
     FILE *f = fopen(path, "rb");
     if (!f) return;
-    if (fread(px, 1, ICON_BYTES, f) == ICON_BYTES) loadIcon(t, px);
+    if (fread(px, 1, ICON_BYTES, f) == ICON_BYTES) loadIcon(t, px, true);
     fclose(f);
+}
+
+// Ours that the cloud doesn't have, or others' that are not here yet.
+bool gamesIconsMissing(void)
+{
+    for (u32 i = 0; i < g_count; i++) {
+        const Title *t = &g_titles[i];
+        if (t->cloud.known && t->icon != t->cloud.icon && (t->installed ? t->icon : t->cloud.icon)) return true;
+    }
+    return false;
+}
+
+void gamesIconHere(u64 tid)
+{
+    Title *t = gamesFind(tid);
+    if (t && !t->icon && !t->installed) loadCachedIcon(t);
 }
 
 static bool hexText(const char **p, const char *end, char *out, size_t cap)
@@ -404,6 +425,7 @@ static bool mergeGame(const char *p, const char *end)
         !ssWord(&p, end, c.dev, sizeof(c.dev)) || !ssDeviceName(&p, end, c.device) || !ssWord(&p, end, w, sizeof(w))) return false;
     c.design = uiDesign(w);
     c.selected = sel;
+    c.icon = icon;
     char where[100];
     if (!ssWord(&p, end, where, sizeof(where)) || !hexText(&p, end, name, sizeof(name))) return false;
     for (const char *q = where; *q >= '0' && *q <= '9';) {

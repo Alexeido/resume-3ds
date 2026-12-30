@@ -874,11 +874,8 @@ msgstr "同期しません"
 msgid "Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no la ve."
 msgstr "本体にセーブデータがありません。SDカードのフォルダーに保存するゲームは、Resumeからは見えません。"
 
-msgid "No está en esta consola%s%s"
-msgstr "この本体にはありません%s%s"
-
-msgid ". Lo tiene "
-msgstr "。ある本体: "
+msgid "No instalado"
+msgstr "未インストール"
 
 msgid "Aquí todavía no tiene partida"
 msgstr "ここにはまだセーブデータがありません"

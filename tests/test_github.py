@@ -216,7 +216,8 @@ def account():
     lib = f"{A} 1 {hx('Zelda')}\n{B} 0 {hx('Mario')}\n"
     x.api("POST", "/v1/library", lib); n = len(repo.log); x.api("POST", "/v1/library", lib); eq(len(repo.log), n)
     y.api("POST", "/v1/library", f"{B} 1 {hx('Mario')}\n{C} 0 {hx('Kirby + 100% ñ-Ñ')}\n")
-    icon = {t: os.urandom(4608) for t in (A, B)}
+    # A: with no zeros, which GitHub takes for text and spoils unless it is asked for as a blob.
+    icon = {A: bytes(1 + b % 255 for b in os.urandom(4608)), B: b"\0" + os.urandom(4607)}
     pack = lambda *t: b"".join(int(i, 16).to_bytes(8, "little") + icon[i] for i in t)
     x.api("POST", "/v1/icons", pack(A, B)); eq(repo.files[f"icons/{A}.bin"], icon[A])
     eq(y.api("POST", "/v1/icons/get", f"{A} {C} {B} "), pack(A, B)); y.api("POST", "/v1/icons", b"corto", want=400)

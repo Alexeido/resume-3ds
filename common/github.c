@@ -260,6 +260,28 @@ SsResult ghGet(const char *path, SsSink sink, void *ctx, uint32_t max, int *stat
     return ghCall(&c, status);
 }
 
+SsResult ghDir(const char *path, void (*on)(GhJson *, const char *, const char *), void *ctx, int *status)
+{
+    static GhJson j;
+    char url[300];
+    memset(&j, 0, sizeof(j));
+    j.on = on;
+    j.ctx = ctx;
+    snprintf(url, sizeof(url), "/repos/%s/contents/%s?ref=%s", s_cfg->repo, path, s_head);
+    GhCall c = {.method = "GET", .path = url, .accept = "application/vnd.github+json", .maxReply = 2u << 20, .sink = ghJson, .ctx = &j};
+    return ghCall(&c, status);
+}
+
+// ghGet is only good for text and for files with zeros in them, like the saves (their header has some):
+// GitHub takes any other one for text in an old encoding, and sends it converted to UTF-8.
+SsResult ghBlob(const char *sha, SsSink sink, void *ctx, uint32_t max, int *status)
+{
+    char url[300];
+    snprintf(url, sizeof(url), "/repos/%s/git/blobs/%s", s_cfg->repo, sha);
+    GhCall c = {.method = "GET", .path = url, .accept = "application/vnd.github.raw+json", .maxReply = max, .sink = sink, .ctx = ctx};
+    return ghCall(&c, status);
+}
+
 // ---- Index text ----
 
 void ghWord(const char *s, char *out, size_t cap)

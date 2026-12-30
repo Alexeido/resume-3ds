@@ -27,7 +27,9 @@ static bool s_firstLook = true;    // the account's first response: time to show
 static bool s_offerAuto;
 static u32 s_clockWait;            // frames to wait for the clock
 static bool s_lookUp = true;       // on opening, once: is there a new version?
-static bool s_quit, s_looking;
+static bool s_quit;
+static bool s_looking;             // the running job is one that can wait: another one stops it
+static bool s_icons;               // there are icons to send or to bring
 static Job s_pair;                 // new server: address and code, only the name is missing
 #define SYNC_LONG 90               // seconds; from then on it can be left
 
@@ -89,10 +91,10 @@ static void runJob(const Job *j, const char *busy)
     if (jobRunning()) {
         s_queued = *j;
         s_queuedText = busy;
-        if (s_looking) jobCancel(); // looking for new versions can wait
+        if (s_looking) jobCancel(); // icons and looking for new versions can wait
     }
     else if (!jobStart(j)) { say(COL_BAD, T("No hay memoria para conectar.")); free(j->library); return; }
-    else s_looking = j->kind == JOB_UPLOOK && !j->on;
+    else s_looking = (j->kind == JOB_UPLOOK && !j->on) || j->kind == JOB_ICONS;
     g_app.busy = busy; // NULL: in the background, the app can still be used
 }
 
@@ -106,9 +108,18 @@ static void startJob(JobKind kind, const char *busy, u32 version)
 
 static void refreshAccount(const char *busy)
 {
-    if (!g_paired || (jobRunning() && !busy)) return;
+    if (!g_paired || (jobRunning() && !busy && !s_looking)) return;
     Job j = {.kind = JOB_OVERVIEW, .cfg = g_cfg, .library = gamesLibrary()};
     if (j.library) runJob(&j, busy);
+}
+
+// In the background: the list can already be used, and each icon shows up when it arrives.
+static void syncIcons(void)
+{
+    Job j = {.kind = JOB_ICONS, .cfg = g_cfg, .library = gamesLibrary()};
+    s_icons = false;
+    if (g_paired && j.library) runJob(&j, NULL);
+    else free(j.library);
 }
 
 static bool typeText(const char *hint, const char *initial, char *out, size_t cap)
@@ -558,6 +569,7 @@ static void accountDone(const Job *j)
     }
     if (!gamesMerge(g_overview, g_overviewLen)) say(COL_BAD, T("La nube ha contestado algo que no se entiende."));
     gamesLoadStates();
+    s_icons = gamesIconsMissing();
     if (!keep) selectTitle(0);
     for (u32 i = 0; i < g_count; i++) if (g_titles[i].id == keep) selectTitle(i);
     if (g_app.setup) {
@@ -644,6 +656,7 @@ static void jobDone(const Job *j)
     char addr[96];
     g_app.busy = NULL;
     if (j->kind == JOB_OVERVIEW) { accountDone(j); return; }
+    if (j->kind == JOB_ICONS) { s_icons = j->result == SS_CANCELLED; return; } // something else came first: go on later
     if (j->kind == JOB_UPLOOK) { updateFound(j); return; }
     if (j->kind == JOB_UPGET) { updateDone(j); return; }
     if (j->kind == JOB_GHLOGIN || j->kind == JOB_GHREPOS) { reposDone(j); return; }
@@ -1307,6 +1320,7 @@ int main(int argc, char **argv)
 
     while (ready && aptMainLoop()) {
         Job j;
+        u64 id;
         touchPosition tp = {0};
         hidScanInput();
         u32 down = hidKeysDown(), rep = hidKeysDownRepeat();
@@ -1322,6 +1336,8 @@ int main(int argc, char **argv)
         }
         if (s_quit) break;
         if (s_lookUp && !jobRunning() && !g_app.busy && !g_app.syncing && !g_app.ask.open) lookForUpdate(false);
+        if (s_icons && !jobRunning() && !g_app.busy && !g_app.syncing) syncIcons();
+        if (jobIcon(&id)) gamesIconHere(id);
         buildRows();
         if (g_app.syncing && g_app.syncSecs >= SYNC_LONG && (down & KEY_B)) leaveSync();
         else if (!g_app.syncing && !g_app.busy) {
