@@ -6,7 +6,7 @@ BasicInfo:
   Logo                    : Homebrew
 
 RomFs:
-  RootPath                : build/romfs
+  RootPath                : "$(ROMFS)"
 
 TitleInfo:
   UniqueId                : 0x5A5D

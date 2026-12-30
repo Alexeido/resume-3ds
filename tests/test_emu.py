@@ -102,7 +102,7 @@ def module():
 
 def github():
     """The same engine saving to GitHub, without a server: one emulated console and one on the PC."""
-    gh = GitHub(Repo("ana/partidas-3ds"))
+    gh = GitHub(Repo("ana/resume-3ds-saves"))
     x, pc = Emu("github"), TMP / "github-pc"
     for d in ("3ds/SaveSync/" + d for d in DIRS):
         (pc / d).mkdir(parents=True)

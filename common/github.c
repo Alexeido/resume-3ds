@@ -678,7 +678,7 @@ static void planSync(void *ctx, GhPlan *p)
     for (const char *l = NULL; (l = ghNext(&g_ghIndex, l));) if (ghGameParse(l, &g)) selected += g.selected;
     if (selected > SS_MAX_GAMES) { p->status = 400; return; }
     ghPlain(me.name, name, sizeof(name));
-    snprintf(p->message, sizeof(p->message), "Juegos elegidos, desde %.100s", name);
+    snprintf(p->message, sizeof(p->message), "Chosen games, from %.100s", name);
     if (!ghChangeIndex(p)) p->status = 413;
 }
 
@@ -775,7 +775,7 @@ static void planSave(void *ctx, GhPlan *p)
     c->len = s->q->len;
     ghPlain(g.name, name, sizeof(name));
     ghPlain(v.devName, dev, sizeof(dev));
-    snprintf(p->message, sizeof(p->message), "%.110s, desde %.60s", name[0] ? name : t, dev);
+    snprintf(p->message, sizeof(p->message), "%.110s, from %.60s", name[0] ? name : t, dev);
 }
 
 static uint32_t param(const char *path, const char *key)
