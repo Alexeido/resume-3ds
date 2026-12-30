@@ -1,7 +1,7 @@
 # Runs inside the container (see build.sh).
 .DEFAULT_GOAL := all
 # Shown in the app's settings and stored in the .cia. Release tags are v$(VERSION).
-VERSION := 0.4.1
+VERSION := 0.4.2
 # Where the app looks for new versions.
 REPO    := Alexeido/resume-3ds
 # Certificates are never checked against a date before this one (common/net.c).
@@ -106,7 +106,7 @@ $(B)/app.elf: $(B)/version.txt $(B)/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/so
 	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(OGG) $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) $(OGG_LD) -lcitro2d -lcitro3d -lctru -lm -o $@
 
 $(B)/app.smdh: app/art/icon.png | $(B)/romfs
-	$(TOOLS)/smdhtool --create "Resume" "Tus partidas, a salvo y en todas tus consolas" "Resume" $< $@
+	$(TOOLS)/smdhtool --create "Resume" "Resume: Cloud Saves" "Alexeido" $< $@
 
 $(B)/app.bnr: app/art/banner.cgfx app/art/banner.wav | $(B)/romfs
 	$(TOOLS)/bannertool makebanner -ci app/art/banner.cgfx -a app/art/banner.wav -o $@

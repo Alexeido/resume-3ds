@@ -108,6 +108,10 @@ AccessControlInfo:
   # The screen, read only: opening the keyboard or the HOME menu copies what is on it
   MemoryMapping:
     - 1f000000-1f5fffff:r
+  # The memory of the sound chip. Without it, playing anything crashes, and only in the .cia: the
+  # Homebrew Launcher already has it, and the emulator doesn't check it.
+  IORegisterMapping:
+    - 1ff00000-1ff7ffff
   ServiceAccessControl:
     - APT:U
     - ac:u
