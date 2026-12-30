@@ -426,7 +426,8 @@ def account(srv, data, a, b):
         now = int(time.time()) + clock
         o = [l.split() for l in api(b, "GET", f"/v1/overview?now={now}")[1].decode().split("\n") if l.startswith("g " + M)][0]
         h = api(b, "GET", f"/v1/history/{M}?now={now}")[1].decode().split()
-        eq((o[5], o[6]), (h[1], h[6])); return int(o[5]) - clock, int(o[6]) - clock
+        assert all(abs(int(x) - int(y)) <= 2 for x, y in ((o[5], h[1]), (o[6], h[6]))), (o, h)  # two requests: a second may pass
+        return int(o[5]) - clock, int(o[6]) - clock
     near = lambda got, want: eq(abs(got - want) < 30, True, (got, want))
     for off, ago in ((3 * 365 * 86400 + 777, 5000), (-20 * 365 * 86400, 90000), (3600, 0)):
         a.write(M, {"main": b"a %d" % off}); eq(a.sync(SIM_CLOCK=off, SIM_AGO=ago), OK, a.out)

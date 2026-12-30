@@ -32,3 +32,5 @@ if bad:
     sys.exit(f"cia: BAD {bad} svc={sorted(calls)} services={services} exefs={sections}")
 v = struct.unpack_from(">H", d, al(al(al(head) + cert) + tik) + 0x140 + 0x9C)[0]
 print(f"cia: OK (version {v >> 10}.{v >> 4 & 63}.{v & 15}, {len(d)} bytes)")
+if len(sys.argv) > 2 and sys.argv[2] != f"{v >> 10}.{v >> 4 & 63}.{v & 15}":
+    sys.exit(f"cia: BAD version, expected {sys.argv[2]}")

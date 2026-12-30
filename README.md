@@ -1,92 +1,98 @@
 <p align="center"><img src="docs/logo.png" alt="Resume" width="420"></p>
 
-<p align="center"><b>Your 3DS saves, safe in the cloud and on all your consoles.</b></p>
+<p align="center"><b>Your 3DS saves, safe and on all your consoles.</b></p>
 
-Resume keeps the save data of your Nintendo 3DS in the cloud, on consoles running
-[Luma3DS](https://github.com/LumaTeam/Luma3DS). Close a game and its save is uploaded.
+<p align="center"><img src="docs/banner3d.png" alt="Resume in the HOME menu, in 3D" width="600"></p>
 
-- **With one console**, it is your backup: if the SD card dies, put in a new one, open Resume and get
-  your saves back.
-- **With several**, it also keeps them in sync: turn on another one and the save is already there.
+## What is it for?
 
-![The app: signing in to GitHub, choosing a console and games; news, history and clock](docs/app.png)
+- **Not losing your saves.** When you close a game, its save is copied off the console. If the SD card
+  dies, put in a new one, open Resume, and it recognises your console and gives your saves back.
+- **Playing on more than one 3DS.** Leave a game on one console and carry on from the same point on
+  another.
+- **Going back in time.** It keeps the last 30 saves of each game, in case you regret something.
 
-> [!WARNING]
-> **Barely tested on real consoles.** So far, real hardware has set its clock, uploaded a save from
-> one console, and had another one download it at boot without ever having opened the game. Everything
-> else has only run on a PC and in an emulator, and saving to GitHub hasn't been tried on a console
-> yet. Back up your SD card and start with a game you don't mind losing.
+You choose which games. Once set up it works on its own, and a purple light tells you that it has
+saved or downloaded something. If two consoles have different saves, it asks you which one to keep.
 
-## What it does
+![The app: setup, choosing a console and games, news, history and clock](docs/app.png)
 
-- **Only the games you choose.** Nothing is synced until you select it.
-- **On its own, if you want.** With autostart on, it downloads whatever is pending at boot and uploads
-  each save when you close the game. A purple light tells you that something was synced.
-- **Without losing saves.** If there are two different ones, it asks which to keep. It makes a backup
-  on the SD card before every download.
-- **It knows your console.** Come back with an empty SD card and it asks "¿Eres tú?" (Is that you?).
-  Say yes and it gets back its name, its games and all their saves.
-- **History.** 30 versions per game, plus up to 50 pinned ones that never expire.
-- **Your saves stay yours.** They go to a private repository in your GitHub account or to a server
-  you run yourself.
-- **The right time, or yours.** If you want, a separate module gets the time from the internet at boot,
-  including daylight saving. If you'd rather keep your console on another date, that's fine too: the
-  dates of your saves are corrected when they are uploaded.
-- **Updates itself.** When there is a new version, the app offers to install it.
-
-Not covered: cartridges (their save travels with them), system apps such as the camera, DSiWare, and
-the extra data (*extdata*) some games store separately.
-
-The app and the server's web panel are only in Spanish for now.
+<sub>The first screen, signing in to GitHub, isn't available yet: for now you pair the console with your own server.</sub>
 
 ## What you need
 
-- Any 3DS or 2DS model with Luma3DS. Autostart needs version 13.4 or 13.5.
-- Wi-Fi.
-- Somewhere to keep the saves:
+- **A 3DS or 2DS, any model, with [Luma3DS](https://github.com/LumaTeam/Luma3DS)** (custom firmware).
+  For it to work on its own, Luma must be version 13.4 or 13.5. If you don't have it yet, follow
+  [this guide](https://3ds.hacks.guide/).
+- **Wi-Fi.**
+- **A computer or Raspberry Pi at home to keep the saves**, turned on while you want them to sync.
+  Saving to your GitHub account, with no computer needed, is on its way.
+
+It works with games installed on the console. It **doesn't** cover cartridges, DSiWare, or system apps
+such as the camera, nor the extra data a few games store apart from the save. The app is only in
+Spanish for now.
+
+> [!WARNING]
+> **This is a beta, barely tested on real consoles.** Back up your SD card first, and start with a game
+> you don't mind losing.
+
+## Installing it
+
+<img src="docs/qr-fbi.png" alt="QR code to install Resume with FBI" width="220" align="right">
+
+1. **Get the computer ready.** Follow [these steps](docs/server.md) to start the server and create your
+   user.
+2. **Get the console ready.** Turn it on holding SELECT, turn on *Enable loading external FIRMs and
+   modules*, and save with START.
+3. **Install Resume.** Open FBI, go to *Remote Install → Scan QR Code* and point the console at this
+   code.
+4. **Open Resume** and follow the steps on screen. To connect it, press *Emparejar una consola* (Pair a
+   console) on the server's web page and scan the code it shows.
+5. **Let it work on its own.** When you trust it, turn on *Ajustes → Arranque automático* (Settings →
+   Autostart) and reboot.
+
+From then on, the app tells you when there is a new version and installs it if you say yes.
+
+No FBI? Download `Resume.3dsx` from [Releases](https://github.com/Alexeido/resume-3ds/releases/latest),
+copy it to the `3ds` folder on the SD card and open it from the Homebrew Launcher. You only need one of
+the two.
+
+> [!IMPORTANT]
+> **Turn autostart off before updating Luma.** If the console ever won't boot,
+> [deleting three files from the SD card fixes it](docs/console.md#if-the-console-wont-boot).
+
+Any questions? [How it works on the console](docs/console.md) covers getting a console back, the
+history, the clock, and what happens in each case.
+
+---
+
+## For the technically minded
+
+### Where the saves go
 
 | | What you have to do | What the console can access |
 |---|---|---|
+| **Your own server** | Keep a PC or a Raspberry Pi running | Only your server |
 | **Automatic GitHub** | Scan a QR code and sign in | All your repositories |
 | **GitHub, one repository** | The same, and create the repository yourself | Only that repository |
-| **Your own server** | Keep a PC or a Raspberry Pi running | Only your server |
 
-The GitHub options don't show up in the app until whoever builds it
-[registers it with GitHub](docs/github.md#if-you-build-the-app). That hasn't been done yet, so for
-now the released files only work with your own server.
+The GitHub options are written but hidden in the released files, because the app still has to be
+[registered with GitHub](docs/github.md#if-you-build-the-app). Saving to GitHub hasn't been tried on a
+real console yet.
 
-## Getting started
+What real hardware has done so far: set its clock, upload a save from one console, and download it at
+boot on another one that had never opened the game. The rest has only run on a PC and in an emulator.
 
-<img src="docs/qr-fbi.png" alt="QR code to install Resume.cia with FBI" width="220" align="right">
+### Documentation
 
-With FBI on the console, choose *Remote Install → Scan QR Code* and point it at this code: it installs
-the latest `Resume.cia`. That file is all you need on the console: the background modules come inside.
-
-You can also download it from [Releases](https://github.com/Alexeido/resume-3ds/releases). If you
-prefer the Homebrew Launcher, use `Resume.3dsx` **instead**: it is the same app without the HOME menu
-icon.
-
-1. Back up your SD card.
-2. In Luma's settings (hold SELECT at boot), turn on *Enable loading external FIRMs and modules*.
-3. Install `Resume.cia` with the QR code, or copy `Resume.3dsx` to `/3ds/`.
-4. Open Resume and follow the steps.
-5. Once you trust it, turn on *Ajustes → Arranque automático* (Settings → Autostart) and reboot.
-
-To build it yourself you need Docker and an internet connection: `./build.sh` leaves both files in
-`build/`.
-
-> [!IMPORTANT]
-> Turn autostart off **before updating Luma**. If the console won't boot,
-> [deleting three files from the SD card fixes it](docs/console.md#if-the-console-wont-boot).
-
-## Documentation
-
-- [On the console](docs/console.md): what it does in each case, history, clock, waiting times and troubleshooting.
-- [Saving to GitHub](docs/github.md): the two ways, what access they give and how to register the app.
+- [On the console](docs/console.md): what it does in each case, waiting times and troubleshooting.
 - [Your own server](docs/server.md): Docker, Cloudflare tunnel and your domain.
-- [Development](docs/development.md): building, tests and connection security.
+- [Saving to GitHub](docs/github.md): the two ways, what access they give and how to register the app.
+- [Development](docs/development.md): building, tests, releases and connection security.
 
-## How it is built
+### Building it
+
+With Docker and an internet connection, `./build.sh` leaves `Resume.cia` and `Resume.3dsx` in `build/`.
 
 | Folder | What it is |
 |---|---|
@@ -98,9 +104,7 @@ To build it yourself you need Docker and an internet connection: `./build.sh` le
 | `server/` | Server with a web panel. Python, no dependencies |
 | `tests/` | The engine against the real server and a simulated GitHub, with power cuts |
 
-<p align="center"><img src="docs/banner3d.png" alt="Resume in the HOME menu, in 3D" width="600"></p>
-
-## Third-party licences
+### Third-party licences
 
 Full texts in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 

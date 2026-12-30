@@ -90,7 +90,13 @@ $(B)/ghapp.h: app/art/github.py server/qr.py github.mk | $(B)/romfs
 $(B)/emu/ghapp.h: app/art/github.py server/qr.py | $(B)/romfs
 	mkdir -p $(@D) && python3 app/art/github.py Iv23prueba resume-prueba Ov23prueba > $@.new && mv $@.new $@
 
-$(B)/app.elf: $(B)/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a
+# Changes only when the version does: everything that carries the number is then built again.
+$(B)/version.txt: FORCE | $(B)/romfs
+	@echo "$(VERSION) $(REPO)" | cmp -s - $@ || echo "$(VERSION) $(REPO)" > $@
+.PHONY: FORCE
+FORCE:
+
+$(B)/app.elf: $(B)/version.txt $(B)/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a
 	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $@
 
 $(B)/app.smdh: app/art/icon.png | $(B)/romfs
@@ -105,13 +111,14 @@ $(B)/Resume.3dsx: $(B)/app.elf $(ROMFS) $(B)/app.smdh tests/check_cxi.py
 	python3 tests/check_cxi.py $(B)/romfs
 	$(TOOLS)/3dsxtool $(B)/app.elf $@ --smdh=$(B)/app.smdh --romfs=$(B)/romfs
 
-$(B)/Resume.cia: $(B)/app.elf $(ROMFS) $(B)/app.smdh $(B)/app.bnr app/app.rsf tests/check_cia.py
+$(B)/Resume.cia: $(B)/version.txt $(B)/app.elf $(ROMFS) $(B)/app.smdh $(B)/app.bnr app/app.rsf tests/check_cia.py
 	$(TOOLS)/makerom -f cia -target t -exefslogo -major $(word 1,$(subst ., ,$(VERSION))) -minor $(word 2,$(subst ., ,$(VERSION))) -micro $(word 3,$(subst ., ,$(VERSION))) -elf $(B)/app.elf -rsf app/app.rsf -icon $(B)/app.smdh -banner $(B)/app.bnr -o $@
-	python3 tests/check_cia.py $@
+	grep -qF "$(VERSION)" $(B)/app.elf
+	python3 tests/check_cia.py $@ $(VERSION)
 
 # To test the console layer in an emulator (see tests/test_emu.py).
 emu: $(B)/emu_engine.3dsx $(B)/emu_clock.3dsx $(B)/emu_module.3dsx $(B)/emu_app.3dsx
-$(B)/emu_app.3dsx: $(B)/emu/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a $(ROMFS) $(B)/app.smdh
+$(B)/emu_app.3dsx: $(B)/version.txt $(B)/emu/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a $(ROMFS) $(B)/app.smdh
 	$(DKA)gcc $(CF) -DSS_EMU -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B)/emu -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $(B)/emu_app.elf
 	$(TOOLS)/3dsxtool $(B)/emu_app.elf $@ --smdh=$(B)/app.smdh --romfs=$(B)/romfs
 $(B)/emu_module.3dsx: tests/emu_module.c sysmodule/source/main.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) $(B)/bear_3ds.a
