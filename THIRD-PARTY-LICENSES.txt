@@ -206,3 +206,13 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
+
+==============================================================================
+Music (app/art/music)
+==============================================================================
+
+The songs in this folder (1.ogg and 2.ogg) were made with Suno (https://suno.com).
+
+They are NOT covered by the GNU Affero General Public License of the rest of the project. They are
+included for non-commercial use only, under Suno's terms. If you want to use Resume commercially,
+remove them or replace them with music you have the rights to.

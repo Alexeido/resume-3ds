@@ -118,6 +118,10 @@ Copyright (C) 2026 Alexeido. Resume is free software under the
 share it, changed or not, or let others use a modified server over a network, you have to give them the
 full source code under this same licence. It comes with no warranty.
 
+**The music is the exception.** The two songs in `app/art/music` were made with [Suno](https://suno.com)
+and are not under the AGPL: they are only for non-commercial use, under Suno's terms. For anything
+commercial, take them out or put your own in their place.
+
 ### Third-party licences
 
 The parts below keep their own.
