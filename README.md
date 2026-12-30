@@ -6,16 +6,16 @@
 
 ## What is it for?
 
-- **Not losing your saves.** When you close a game, its save is copied off the console. If the SD card
+- **Not losing your saves.** When you close a game or the lid, its save is copied off the console. If the SD card
   dies, put in a new one, open Resume, and it recognises your console and gives your saves back.
 - **Playing on more than one 3DS.** Leave a game on one console and carry on from the same point on
   another.
 - **Going back in time.** It keeps the last 30 saves of each game, in case you regret something.
 
-You choose which games. Once set up it works on its own, and a purple light tells you that it has
+You choose which games, or tell it to take all the official ones. Once set up it works on its own, and a purple light tells you that it has
 saved or downloaded something. If two consoles have different saves, it asks you which one to keep.
 
-![The app: setup, choosing a console and games, news, history and clock](docs/app.png)
+![The app: choosing a console, all the official games, the list, news, history and settings](docs/app.png)
 
 ## What you need
 
@@ -45,7 +45,8 @@ Spanish for now.
    code.
 3. **Open Resume** and choose *GitHub automático* (Automatic GitHub). Scan the code on the screen with
    your phone, sign in, and type the letters and numbers the console shows.
-4. **Choose your games** and follow the steps on screen.
+4. **Say which console it is**, and whether you want all your official games synced or would rather pick
+   them.
 5. **Let it work on its own.** When you trust it, turn on *Ajustes → Arranque automático* (Settings →
    Autostart) and reboot.
 
