@@ -1,6 +1,7 @@
 # Saving to GitHub
 
-There is nothing to set up: the console talks directly to GitHub. There are two ways.
+There is nothing to set up: the console talks directly to GitHub. There are two ways; the released
+files only have the first one for now.
 
 **Automatic GitHub** (*GitHub automático*). Scan the QR code with your phone, sign in to your account
 and type the code. The app creates a private repository, `partidas-3ds`, on its own, and there is

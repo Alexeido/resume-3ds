@@ -17,16 +17,15 @@ saved or downloaded something. If two consoles have different saves, it asks you
 
 ![The app: setup, choosing a console and games, news, history and clock](docs/app.png)
 
-<sub>The first screen, signing in to GitHub, isn't available yet: for now you pair the console with your own server.</sub>
-
 ## What you need
 
 - **A 3DS or 2DS, any model, with [Luma3DS](https://github.com/LumaTeam/Luma3DS)** (custom firmware).
   For it to work on its own, Luma must be version 13.4 or 13.5. If you don't have it yet, follow
   [this guide](https://3ds.hacks.guide/).
 - **Wi-Fi.**
-- **A computer or Raspberry Pi at home to keep the saves**, turned on while you want them to sync.
-  Saving to your GitHub account, with no computer needed, is on its way.
+- **A [GitHub](https://github.com/signup) account**, which is free. Your saves are kept there, in a private
+  repository of your own. If you'd rather keep them at home, you can use
+  [your own server](docs/server.md) instead.
 
 It works with games installed on the console. It **doesn't** cover cartridges, DSiWare, or system apps
 such as the camera, nor the extra data a few games store apart from the save. The app is only in
@@ -40,16 +39,22 @@ Spanish for now.
 
 <img src="docs/qr-fbi.png" alt="QR code to install Resume with FBI" width="220" align="right">
 
-1. **Get the computer ready.** Follow [these steps](docs/server.md) to start the server and create your
-   user.
-2. **Get the console ready.** Turn it on holding SELECT, turn on *Enable loading external FIRMs and
+1. **Get the console ready.** Turn it on holding SELECT, turn on *Enable loading external FIRMs and
    modules*, and save with START.
-3. **Install Resume.** Open FBI, go to *Remote Install → Scan QR Code* and point the console at this
+2. **Install Resume.** Open FBI, go to *Remote Install → Scan QR Code* and point the console at this
    code.
-4. **Open Resume** and follow the steps on screen. To connect it, press *Emparejar una consola* (Pair a
-   console) on the server's web page and scan the code it shows.
+3. **Open Resume** and choose *GitHub automático* (Automatic GitHub). Scan the code on the screen with
+   your phone, sign in, and type the letters and numbers the console shows.
+4. **Choose your games** and follow the steps on screen.
 5. **Let it work on its own.** When you trust it, turn on *Ajustes → Arranque automático* (Settings →
    Autostart) and reboot.
+
+On your other consoles, do the same with the same account.
+
+> [!NOTE]
+> GitHub will ask you to let Resume into **all your repositories**: that is what lets it create its own.
+> The permission is stored on the SD card. If you lose the card, remove it in GitHub → *Settings →
+> Applications*. If that is too much for you, use [your own server](docs/server.md).
 
 From then on, the app tells you when there is a new version and installs it if you say yes.
 
@@ -74,16 +79,16 @@ history, the clock, and what happens in each case.
 
 | | What you have to do | What the console can access |
 |---|---|---|
-| **Your own server** | Keep a PC or a Raspberry Pi running | Only your server |
 | **Automatic GitHub** | Scan a QR code and sign in | All your repositories |
-| **GitHub, one repository** | The same, and create the repository yourself | Only that repository |
+| **Your own server** | Keep a PC or a Raspberry Pi running | Only your server |
+| **GitHub, one repository** | The same as automatic, and create the repository yourself | Only that repository |
 
-The GitHub options are written but hidden in the released files, because the app still has to be
-[registered with GitHub](docs/github.md#if-you-build-the-app). Saving to GitHub hasn't been tried on a
-real console yet.
+The last one is written but hidden in the released files: it needs
+[another registration with GitHub](docs/github.md#if-you-build-the-app).
 
 What real hardware has done so far: set its clock, upload a save from one console, and download it at
-boot on another one that had never opened the game. The rest has only run on a PC and in an emulator.
+boot on another one that had never opened the game. The rest, saving to GitHub included, has only run on
+a PC and in an emulator.
 
 ### Documentation
 
