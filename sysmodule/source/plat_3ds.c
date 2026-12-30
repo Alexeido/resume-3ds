@@ -390,6 +390,36 @@ static Result addNotification(const NotificationHeader *h, const u16 *body, u32 
     return res;
 }
 
+static bool notify(const char *title, const char *text)
+{
+    static u16 body[1200];
+    static NotificationHeader h;
+    u32 bodyLen = toWide(body, 1200, text);
+    memset(&h, 0, sizeof(h));
+    h.dataSet = h.unread = true;
+    h.processID = SS_APP_TID;
+    h.time = osGetTime() - 3155673600000ULL; // from 1900 to 2000
+    toWide(h.title, 32, title);
+    Result res = addNotification(&h, body, (bodyLen + 1) * 2);
+    if (R_FAILED(res)) logLine("no se pudo avisar: 0x%08lX", (u32)res);
+    return R_SUCCEEDED(res);
+}
+
+void newsHello(void)
+{
+    static bool done;
+    PlFile f;
+    if (done || !registered("news:s")) return;
+    done = true; // whatever happens, not again until the next boot
+    // First the mark: if it can't be written, it would come back on every boot.
+    if (plExists(SS_HELLO_FILE) || !plOpenWrite(SS_HELLO_FILE, &f)) return;
+    bool ok = plWrite(f, 0, "1", 1);
+    if (!plClose(f) || !ok) return;
+    if (!notify("Resume está activado", "Tus partidas ya se sincronizan solas, sin abrir la app.\n\n"
+                "Si un juego tiene dos partidas distintas, te llegará un aviso como este para que elijas cuál te quedas. "
+                "Si no llega ninguno, es que todo va bien.\n\nAhora no tienes que hacer nada.")) plDelete(SS_HELLO_FILE);
+}
+
 void newsPost(bool show)
 {
     static const char *const what[] = {
@@ -398,8 +428,6 @@ void newsPost(bool show)
         [PL_NEWS_PAIR] = "Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n",
     };
     static char text[1200], name[100];
-    static u16 body[1200];
-    static NotificationHeader h;
     u32 count = s_newsCount;
     int n = 0;
     s_newsCount = 0;
@@ -409,14 +437,7 @@ void newsPost(bool show)
         n += snprintf(text + n, sizeof(text) - n, what[s_news[i].kind], name);
     }
     if (count > NEWS_MAX) snprintf(text + n, sizeof(text) - n, "Y %lu más.", count - NEWS_MAX);
-    u32 bodyLen = toWide(body, 1200, text);
-    memset(&h, 0, sizeof(h));
-    h.dataSet = h.unread = true;
-    h.processID = SS_APP_TID;
-    h.time = osGetTime() - 3155673600000ULL; // from 1900 to 2000
-    toWide(h.title, 32, s_news[0].kind == PL_NEWS_CHOOSE ? "Elige una partida" : "Resume te necesita");
-    Result res = addNotification(&h, body, (bodyLen + 1) * 2);
-    if (R_FAILED(res)) logLine("no se pudo avisar: 0x%08lX", (u32)res);
+    notify(s_news[0].kind == PL_NEWS_CHOOSE ? "Elige una partida" : "Resume te necesita", text);
 }
 
 // ---- Notification light ----

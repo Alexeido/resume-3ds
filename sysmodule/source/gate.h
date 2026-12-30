@@ -16,5 +16,6 @@ void plNetLetGo(void);
 bool plSleepReply(void);     // "ready to sleep". false: it couldn't be said, try again
 u32 plSaveMark(u64 tid);     // changes when the game saves; 0: unknown (common/savetime_3ds.c)
 void newsPost(bool show);     // announces the latest change in the HOME menu, or forgets it
+void newsHello(void);         // the very first notification, only once: it works, and this is what they look like
 void logLine(const char *fmt, ...);
 void logV(const char *fmt, __builtin_va_list ap);

@@ -43,6 +43,8 @@ bool plSleepReply(void) { assert(s_holds == 0 || s_late); s_answers += !s_mute; 
 Result svcCreateTimer(Handle *h, int t) { (void)t; *h = 3; return 0; }
 Result svcSetTimer(Handle h, s64 first, s64 every) { (void)h; assert(first > 0 && every == 0); s_timers++; return 0; }
 void newsPost(bool show) { (void)show; }
+static int s_hellos;
+void newsHello(void) { s_hellos++; }
 const char *ssResultText(SsResult r) { (void)r; return ""; }
 bool ssConfigParse(SsConfig *c, const char *t, size_t n) { (void)c; (void)t; (void)n; return true; }
 Result srvInit(void) { return 0; } void srvExit(void) {} Result fsInit(void) { return 0; } void fsExit(void) {} void svcExitProcess(void) {}
@@ -218,6 +220,12 @@ int main(void)
     assert(app && g_appSessions == 1 && g_appAsked && gateCanWrite()); // with the app in the foreground, yes
     g_appSessions = 0; g_appAsked = false;
     g_hook = true; g_quietUntil = mockTick + SEC; s_during = idleQuiet; doSync(OP_IDLE, 0); // just booted
+
+    // The first notification: only once it is set up, starts on its own and has managed to sync.
+    s_during = NULL; s_hellos = 0; g_paired = true;
+    g_hook = false; doSync(OP_IDLE, 0); g_hook = true; g_paired = false; doSync(OP_IDLE, 0); g_paired = true;
+    s_result = SS_ERR_NET; doSync(OP_IDLE, 0); s_result = SS_OK; doSync(OP_APP, 0); assert(s_hellos == 0);
+    g_paired = true; doSync(OP_IDLE, 0); assert(s_hellos == 1);
 
     // The save of the open game. First look after 30 s; then every minute, but it is only read if it has changed.
     g_quietUntil = 0; mockTick += 100 * SEC; s_during = whileOpen; g_paired = g_live = true; s_mark = 1;

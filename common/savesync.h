@@ -20,6 +20,8 @@
 
 #define SS_NOLIVE_FILE  SS_DIR "/live.off"     // if it exists, nothing is uploaded while playing or on closing the lid
 
+#define SS_ALL_FILE     SS_DIR "/all.txt"      // if it exists, official games are selected on their own; the ones already seen, one per line
+#define SS_HELLO_FILE   SS_DIR "/hello.txt"    // the first notification has already been sent
 #define SS_SYNCED_FILE  SS_DIR "/games.synced" // the list as it was left on the server
 #define SS_CONFIG_FILE  SS_DIR "/server.txt"   // server, port and identity of the console
 #define SS_STATE_DIR    SS_DIR "/state"        // one file per game

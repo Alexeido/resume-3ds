@@ -60,7 +60,7 @@ static u32 themeOf(Screen s)
 {
     switch (s) {
     case S_NEWS: return COL_RUST;
-    case S_PICK: case S_MERGE: case S_NAME: case S_DESIGN: case S_WHO: return COL_LEAF;
+    case S_PICK: case S_MERGE: case S_ALL: case S_DESIGN: case S_WHO: return COL_LEAF;
     case S_SETTINGS: case S_CLOCK: case S_SERVER: case S_SCAN: case S_GHCODE: case S_GHREPO: return COL_GRAPE;
     default: return COL_MAIN;
     }
@@ -74,10 +74,10 @@ static void header(void)
     uiRect(0, 31, 400, 3, g_app.screen == S_HOME || g_app.screen == S_GAME || g_app.screen == S_HISTORY ? RGB(0x8CC83C) : themeOf(g_app.screen));
     uiIcon(I_CLOUD, 10, 3, 24, COL_WHITE);
     uiLogo(42, 4);
-    if (g_app.setup) { // server, name, picture, games
-        static const u8 steps[] = {[S_SERVER] = 1, [S_SCAN] = 1, [S_GHCODE] = 1, [S_GHREPO] = 1, [S_WHO] = 2, [S_NAME] = 2, [S_DESIGN] = 3, [S_PICK] = 4, [S_MERGE] = 4};
+    if (g_app.setup) { // server, console, games
+        static const u8 steps[] = {[S_SERVER] = 1, [S_SCAN] = 1, [S_GHCODE] = 1, [S_GHREPO] = 1, [S_WHO] = 2, [S_DESIGN] = 2, [S_ALL] = 3, [S_PICK] = 3, [S_MERGE] = 3};
         u32 k = g_app.screen < sizeof(steps) ? steps[g_app.screen] : 0;
-        snprintf(s, sizeof(s), k ? "Paso %lu de 4" : "Primera configuración", k);
+        snprintf(s, sizeof(s), k ? "Paso %lu de 3" : "Primera configuración", k);
     }
     else if (!g_paired) snprintf(s, sizeof(s), "Sin servidor");
     else if (g_app.offline) snprintf(s, sizeof(s), g_app.offline == 2 ? "Sin permiso" : "Sin conexión");
@@ -168,7 +168,7 @@ static void cardDesign(void)
     snprintf(s, sizeof(s), "%s · %s", s_models[d->model], d->name);
     uiText(20, 170, 0.5f, COL_INK, LEFT, 200, s);
     uiText(380, 170, 0.5f, COL_MAIN, RIGHT, 165, g_app.name);
-    uiText(20, 190, 0.45f, COL_DIM, LEFT, 370, g_app.setup ? "Así la reconocerás en el historial. Se puede cambiar luego." : "Dibujo y nombre de esta consola");
+    uiText(20, 190, 0.45f, COL_DIM, LEFT, 370, g_app.setup ? "¿Cuál es esta consola? Con \uE003 le pones otro nombre." : "Dibujo y nombre de esta consola");
 }
 
 static void cardClock(void)
@@ -324,7 +324,7 @@ static void drawTop(void)
         "\uE000 Marcar   \uE002 Todos   \uE001 Dejarlo   START Continuar",
         "\uE000 Cambiar   \uE001 Atrás   START Empezar",
         "\uE000 Elegir   \uE001 Volver",
-        "\uE000 Elegir   \uE001 Atrás",
+        "\uE000 Elegir   \uE001 Dejarlo",
         "",
         "\uE001 Dejarlo",
         "\uE000 Elegir   \uE001 Atrás",
@@ -346,7 +346,12 @@ static void drawTop(void)
                "github.com/login/device");
     else if (s == S_GHREPO) cardRepo(r);
     else if (s == S_WHO) cardWho(r);
-    else if (s == S_NAME) cardText("¿Cómo se llama esta consola?", "Con ese nombre la verás en el historial, y sabrás cuál es si algún día tienes que recuperarla.");
+    else if (s == S_ALL) {
+        char text[200];
+        u32 n = gamesOfficialHere();
+        snprintf(text, sizeof(text), "Aquí tienes %lu. Luego puedes quitar los que no quieras. El homebrew no entra: muchos guardan en la SD y Resume no lo ve, pero puedes marcarlo tú.", n);
+        cardText("¿Todos tus juegos oficiales?", text);
+    }
     else if (s == S_DESIGN) cardDesign();
     else if (s == S_CLOCK) cardClock();
     else if (s == S_NEWS) cardNews();
@@ -503,7 +508,7 @@ static void gridDesigns(void)
 
 static void drawRows(void)
 {
-    static const char *const titles[] = {"", "Juego", "Historial de partidas", "", "", "", "Reloj", "", "¿Qué partida se queda?", "Elige cómo", "Nombre", "", "", "Repositorio", "¿Qué consola es esta?"};
+    static const char *const titles[] = {"", "Juego", "Historial de partidas", "", "", "", "Reloj", "", "¿Qué partida se queda?", "Elige cómo", "¿Los sincronizo?", "", "", "Repositorio", "¿Qué consola es esta?"};
     float y0 = rowsY();
     u32 vis = visibleRows();
     if (titles[g_app.screen][0]) {

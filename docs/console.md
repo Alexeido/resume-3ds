@@ -9,14 +9,21 @@ The app is only in Spanish for now, so its buttons are quoted as they appear, wi
 4. With your own server, press "Emparejar una consola" (Pair a console) on its web page: it shows a
    QR code with the address and the code below it.
 5. The app guides you: GitHub or server (scan the QR code or type it in), whether the console is new
-   or [one you already had](#getting-a-console-back), its name and picture, which games to sync and, if
-   a game has a save both here and in the cloud, which one to keep.
-6. Once you trust it, turn on *Ajustes → Arranque automático* (Settings → Autostart) and reboot.
+   or [one you already had](#getting-a-console-back), its picture and name (the model, unless you type
+   another one with Y), and whether to sync all your official games or pick them yourself. If a game has
+   a save both here and in the cloud, it asks which one to keep.
+6. Once you trust it, turn on *Ajustes → Arranque automático* (Settings → Autostart) and reboot. The
+   first time it syncs on its own, a notification in the HOME menu tells you so. After that one, they
+   only come when you have something to do, such as choosing between two different saves.
 
 The list has two sections, and L and R switch between them: *Oficiales* (official games) and *Homebrew
 y otros* (homebrew, ports, GBA games made into titles...). In both, the chosen ones come first. It goes by the number Nintendo gives
 each game, so the odd one may be on the wrong side; it changes nothing about how they sync. Some ports
 keep their saves in a folder of the SD card instead of in the console: Resume doesn't see those.
+
+*Ajustes → Todos los juegos oficiales* (Settings → All the official games) selects every official game
+installed. The ones you install later are added the next time you open Resume. If you deselect one, it
+stays that way. Homebrew is never included, but you can still select it by hand.
 
 The list also shows games that are only on other consoles, with a cloud in the corner. You can
 select them too: if you install them here later, the save downloads on its own, without having to

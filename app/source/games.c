@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <unistd.h>
 #include "plat.h"
 #include "ui.h"
 
@@ -244,6 +245,45 @@ bool gamesSaveSelection(void)
     static char buf[SS_GAMES_MAX_BYTES];
     size_t n = ssListFormat(&g_sel, buf, sizeof(buf));
     return writeAtomic(SD(SS_GAMES_FILE), buf, n);
+}
+
+bool gamesAllOfficial(void) { return access(SD(SS_ALL_FILE), F_OK) == 0; }
+
+u32 gamesOfficialHere(void)
+{
+    u32 n = 0;
+    for (u32 i = 0; i < g_count; i++) n += g_titles[i].installed && ssIsOfficial(g_titles[i].id);
+    return n;
+}
+
+int gamesSelectOfficial(bool start)
+{
+    static char buf[SS_GAMES_MAX_BYTES];
+    static SsGameList seen;
+    int added = 0;
+    seen.count = 0;
+    if (!start) {
+        FILE *f = fopen(SD(SS_ALL_FILE), "rb");
+        if (!f) return 0;
+        size_t n = fread(buf, 1, sizeof(buf), f);
+        bool ok = !ferror(f);
+        fclose(f);
+        if (!ok) return -1;
+        ssListParse(&seen, buf, n);
+    }
+    u32 before = seen.count;
+    if (!gamesLoadSelection()) return -1; // the module may have changed it
+    for (u32 i = 0; i < g_count; i++) {
+        const Title *t = &g_titles[i];
+        if (!t->installed || !ssIsOfficial(t->id) || ssListContains(&seen, t->id)) continue;
+        if (gamesChosen(t)) { ssListAdd(&seen, t->id); continue; }
+        if (!ssListAdd(&g_sel, t->id)) continue; // full: maybe another day
+        ssListAdd(&seen, t->id);
+        added++;
+    }
+    if (!start && seen.count == before) return 0;
+    if (added && !gamesSaveSelection()) { gamesLoadSelection(); return -1; }
+    return writeAtomic(SD(SS_ALL_FILE), buf, ssListFormat(&seen, buf, sizeof(buf))) ? added : -1;
 }
 
 bool gamesToggle(Title *t, const char **error)

@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -120,16 +121,21 @@ static bool typeText(const char *hint, const char *initial, char *out, size_t ca
     return swkbdInputText(&kb, out, cap) == SWKBD_BUTTON_CONFIRM;
 }
 
-static void defaultName(char *out, size_t cap)
+static const char *modelName(void)
 {
     static const char *const models[] = {"3DS", "3DS XL", "New 3DS", "2DS", "New 3DS XL", "New 2DS XL"};
-    u16 raw[0x10] = {0};
-    u8 user[0x20] = {0};
-    CFGU_GetConfigInfoBlk2(0x1C, 0x000A0000, raw);
-    raw[10] = 0;
-    ssize_t n = utf16_to_utf8(user, raw, sizeof(user) - 1);
-    if (n < 0 || n > (ssize_t)sizeof(user) - 1) user[0] = 0;
-    snprintf(out, cap, "%s%s%s", user, user[0] ? " " : "", models[g_app.model]);
+    return models[g_app.model];
+}
+
+// The model, with a number if the account already has another one called that.
+static void defaultName(char *out, size_t cap)
+{
+    snprintf(out, cap, "%s", modelName());
+    for (u32 n = 2, i = 0; i < g_deviceCount; i++) {
+        if ((int)i == g_me || strcasecmp(g_devices[i].name, out) != 0) continue;
+        snprintf(out, cap, "%s %lu", modelName(), n++);
+        i = (u32)-1; // that one may be taken too
+    }
 }
 
 // Before naming a console: does the account already know it?
@@ -142,13 +148,6 @@ static void lookAccount(void)
 static void pairNow(void);
 
 // ---- Which server: with the QR code from its web page or by typing ----
-
-static void askName(void)
-{
-    if (g_me >= 0) snprintf(g_app.name, sizeof(g_app.name), "%s", g_devices[g_me].name);
-    else if (!g_app.name[0]) defaultName(g_app.name, sizeof(g_app.name));
-    go(S_NAME);
-}
 
 static void saveAddress(void)
 {
@@ -290,11 +289,11 @@ static void openDesigns(void)
 {
     static const u8 family[] = {0, 0, 1, 0, 1, 1}; // New or not
     int now = myDesign();
-    bool typed = g_app.screen == S_NAME; // just written there: the account still has the previous one
+    bool here = g_app.screen == S_DESIGN; // only showing more: what has been typed stays
     go(S_DESIGN);
-    if (typed) {}
-    else if (g_me >= 0) snprintf(g_app.name, sizeof(g_app.name), "%s", g_devices[g_me].name);
-    else if (!g_app.name[0]) defaultName(g_app.name, sizeof(g_app.name));
+    // On pairing it got the plain model; now it is known whether another one has that name.
+    if (!here && g_me >= 0 && !(g_app.setup && strcmp(g_devices[g_me].name, modelName()) == 0)) snprintf(g_app.name, sizeof(g_app.name), "%s", g_devices[g_me].name);
+    else if (!here) defaultName(g_app.name, sizeof(g_app.name));
     // First this exact model, then the rest of its family and, if asked, all of them.
     g_app.designCount = 0;
     for (int pass = 0; pass < (g_app.allDesigns ? 3 : 2); pass++)
@@ -317,7 +316,7 @@ static void saveDesign(void)
 static void pairNow(void)
 {
     if (g_me >= 0) snprintf(s_pair.name, sizeof(s_pair.name), "%s", g_devices[g_me].name);
-    else defaultName(s_pair.name, sizeof(s_pair.name));
+    else snprintf(s_pair.name, sizeof(s_pair.name), "%s", modelName());
     if (s_pair.repo.name[0]) { joinRepo(); return; }
     s_pair.kind = JOB_PAIR;
     runJob(&s_pair, "Emparejando...");
@@ -339,7 +338,7 @@ static int sameConsole(void)
 
 static void whoIsIt(void)
 {
-    if ((g_me >= 0 && myDesign() >= 0) || g_deviceCount < (g_me >= 0 ? 2u : 1u)) { askName(); return; }
+    if ((g_me >= 0 && myDesign() >= 0) || g_deviceCount < (g_me >= 0 ? 2u : 1u)) { openDesigns(); return; }
     g_app.match = sameConsole();
     go(S_WHO);
 }
@@ -423,7 +422,7 @@ static void pollSync(void)
     else if (open) say(COL_WARN, "En %lu juego(s) no se ha podido crear la partida. Ábrelos una vez y vuelve a sincronizar.", open);
     else if (s_recovered && away) say(COL_OK, "Partidas recuperadas: %lu. Otras %lu son de juegos sin instalar: se bajarán cuando los instales.", back, away);
     else if (s_recovered) say(COL_OK, "Partidas recuperadas: %lu. Sigue por donde ibas.", back);
-    else if (none) say(COL_OK, "Hecho. %lu juego(s) aún no tienen partida: se subirá cuando la haya.", none);
+    else if (none && !gamesAllOfficial()) say(COL_OK, "Hecho. %lu juego(s) aún no tienen partida: se subirá cuando la haya.", none);
     else say(COL_OK, onlyOne() ? "Todo guardado en la nube." : "Todo sincronizado.");
     if (r.ok && r.result == SS_OK) s_recovered = false;
     if (g_app.screen == S_HISTORY) startJob(JOB_HISTORY, "Leyendo el historial...", 0);
@@ -466,14 +465,21 @@ static bool needsChoice(const Title *t)
     return t->pick && t->installed && t->save != SAVE_NO && t->cloud.version && t->st.status != ST_OK;
 }
 
-static void beginPick(void)
+static void pickKnown(void)
 {
     for (u32 i = 0; i < g_count; i++) g_titles[i].pick = gamesChosen(&g_titles[i]) || g_titles[i].cloud.selected;
+}
+
+static void beginPick(void)
+{
+    pickKnown();
     gamesSort();
     g_app.gridTop = 0;
     selectTitle(0);
     go(S_PICK);
 }
+
+static void beginGames(void) { if (gamesOfficialHere()) go(S_ALL); else beginPick(); }
 
 // It can be left for another day: it shows up again on every start until seen.txt exists.
 static void leaveSetup(void)
@@ -508,7 +514,11 @@ static void endPick(void)
 {
     u32 choices = 0;
     gamesLoadSelection();
-    for (u32 i = 0; i < g_count; i++) if (g_titles[i].pick) ssListAdd(&g_sel, g_titles[i].id);
+    for (u32 i = 0; i < g_count; i++) {
+        const Title *t = &g_titles[i];
+        if (t->pick) ssListAdd(&g_sel, t->id);
+        else if (!t->cloud.selected) ssListRemove(&g_sel, t->id); // selected before going back, and no longer
+    }
     if (!gamesSaveSelection()) { say(COL_BAD, "No se pudo guardar la lista en la SD."); return; }
     gamesLoadStates();
     for (u32 i = 0; i < g_count; i++) {
@@ -520,6 +530,13 @@ static void endPick(void)
         t->keep = gamesNewest(t) == KEEP_LOCAL && !(g_app.recovering && !t->st.base) ? KEEP_LOCAL : KEEP_CLOUD;
     }
     if (choices) go(S_MERGE); else finishSetup();
+}
+
+static void pickOfficial(void)
+{
+    if (gamesSelectOfficial(true) < 0) { say(COL_BAD, "No se pudo guardar la lista en la SD."); return; }
+    pickKnown();
+    endPick();
 }
 
 // ---- End of each job ----
@@ -535,7 +552,7 @@ static void accountDone(const Job *j)
     }
     if (j->result != SS_OK) {
         if (g_app.setup && s_askWho) { go(S_SERVER); say(COL_BAD, "No se pudo leer tu cuenta: %s. Prueba otra vez con \"Seguir como está\".", whyNot(j)); }
-        else if (g_app.setup) { say(COL_BAD, "No se pudo leer tu cuenta: %s.", whyNot(j)); beginPick(); }
+        else if (g_app.setup) { beginGames(); say(COL_BAD, "No se pudo leer tu cuenta: %s.", whyNot(j)); }
         s_askWho = false;
         return;
     }
@@ -547,7 +564,7 @@ static void accountDone(const Job *j)
         s_firstLook = false;
         if (s_askWho) { s_askWho = false; whoIsIt(); }
         else if (myDesign() < 0 && g_me >= 0) openDesigns(); // recovered, but it never had a picture
-        else beginPick();
+        else beginGames();
         return;
     }
     if (!s_firstLook) return;
@@ -834,11 +851,12 @@ static void rowsRepo(void)
     r = add(A_GHAGAIN, I_CHECK, COL_OK, g_ghRepoCount ? "Ya está: buscar otra vez" : "3. Ya está");
 }
 
-static void rowsName(void)
+static void rowsAll(void)
 {
-    Row *r = add(A_NAMEOK, I_CHECK, COL_OK, g_app.name);
-    snprintf(r->sub, sizeof(r->sub), "Usar este nombre");
-    add(A_NAMETYPE, I_PEN, COL_MAIN, "Escribir otro");
+    Row *r = add(A_ALLYES, I_CHECK, COL_OK, "Sí, todos");
+    snprintf(r->sub, sizeof(r->sub), "Y los que instales después");
+    r = add(A_ALLNO, I_GAME, COL_MAIN, "No, los elijo yo");
+    snprintf(r->sub, sizeof(r->sub), "Uno a uno, de una lista");
 }
 
 static void rowsWho(void)
@@ -880,6 +898,11 @@ static void rowsSettings(void)
     r = add(A_AUTO, I_POWER, COL_LEAF, "Arranque automático");
     snprintf(r->sub, sizeof(r->sub), "Sincroniza sin abrir esta app");
     r->sw = g_autoOn ? SW_ON : SW_OFF;
+    if (g_paired) {
+        r = add(A_ALL, I_GAME, COL_MAIN, "Todos los juegos oficiales");
+        snprintf(r->sub, sizeof(r->sub), "Y los que instales después");
+        r->sw = gamesAllOfficial() ? SW_ON : SW_OFF;
+    }
     r = add(A_LIVE, I_CLOUD, COL_MAIN, "Subir mientras juegas");
     snprintf(r->sub, sizeof(r->sub), "Y al cerrar la tapa");
     r->sw = access(SD(SS_NOLIVE_FILE), F_OK) != 0 ? SW_ON : SW_OFF;
@@ -922,7 +945,7 @@ static void buildRows(void)
     case S_SETTINGS: rowsSettings(); break;
     case S_CLOCK: rowsClock(); break;
     case S_SERVER: rowsServer(); break;
-    case S_NAME: rowsName(); break;
+    case S_ALL: rowsAll(); break;
     case S_GHREPO: rowsRepo(); break;
     case S_WHO: rowsWho(); break;
     default: break;
@@ -947,6 +970,23 @@ static void toggleGame(void)
     g_app.status[0] = '\0';
     gamesLoadStates();
     moduleReload();
+}
+
+static void toggleAll(void)
+{
+    if (gamesAllOfficial()) {
+        if (remove(SD(SS_ALL_FILE)) != 0) say(COL_BAD, "No se pudo guardar en la SD.");
+        else say(COL_OK, "Los que ya están marcados siguen igual. Los nuevos, los marcas tú.");
+        return;
+    }
+    int n = gamesSelectOfficial(true);
+    if (n < 0) { say(COL_BAD, "No se pudo guardar la lista en la SD."); return; }
+    gamesLoadStates();
+    gamesSort();
+    selectTitle(0);
+    moduleReload();
+    if (n) say(COL_OK, "Juegos añadidos: %d. Los que instales se añaden al abrir Resume. Si no quieres alguno, quítalo de la lista.", n);
+    else say(COL_OK, "Ya estaban todos. Los que instales se añaden al abrir Resume.");
 }
 
 static void setCity(int city)
@@ -1019,9 +1059,9 @@ static void act(const Row *r)
     case A_NOTME:
         g_app.match = -1;
         g_app.row = 0;
-        if (g_deviceCount < 3) askName(); // there is no other one it could be
+        if (g_deviceCount < 3) openDesigns(); // there is no other one it could be
         break;
-    case A_NEWONE: askName(); break;
+    case A_NEWONE: openDesigns(); break;
     case A_GITHUB: openGithub(false); break;
     case A_GHALL: openGithub(true); break;
     case A_GHPICK: pickRepo(&g_ghRepos[r->value]); break;
@@ -1031,8 +1071,9 @@ static void act(const Row *r)
     case A_SCAN: openScan(); break;
     case A_TYPE: typeServer(false); break;
     case A_CODE: typeServer(true); break;
-    case A_NAMEOK: openDesigns(); break;
-    case A_NAMETYPE: typeText("Nombre de esta consola", g_app.name, g_app.name, sizeof(g_app.name)); break;
+    case A_ALLYES: pickOfficial(); break;
+    case A_ALLNO: remove(SD(SS_ALL_FILE)); beginPick(); break;
+    case A_ALL: toggleAll(); break;
     case A_CONSOLE: openDesigns(); break;
     case A_TEST: startJob(JOB_TEST, "Probando la conexión...", 0); break;
     case A_AUTO: setAuto(); break;
@@ -1172,12 +1213,13 @@ static void inputDesign(u32 down, u32 rep, touchPosition tp)
 
 static void inputRows(u32 down, u32 rep, touchPosition tp)
 {
-    static const Screen back[] = {S_HOME, S_HOME, S_GAME, S_HOME, S_HOME, S_SETTINGS, S_SETTINGS, S_SETTINGS, S_PICK, S_SETTINGS, S_SERVER, S_SERVER, S_SERVER, S_SERVER, S_SERVER};
+    static const Screen back[] = {S_HOME, S_HOME, S_GAME, S_HOME, S_HOME, S_SETTINGS, S_SETTINGS, S_SETTINGS, S_PICK, S_SETTINGS, S_ALL, S_SERVER, S_SERVER, S_SERVER, S_SERVER};
     Screen s = g_app.screen;
     u32 n = g_app.rowCount, vis = visibleRows();
     if ((s == S_SETTINGS || s == S_NEWS) && inputNav(down, tp)) return;
     if (s == S_MERGE && button(down, tp)) { finishSetup(); return; }
-    if ((down & KEY_B) && s == S_SERVER && g_app.setup) { leaveSetup(); return; }
+    if ((down & KEY_B) && (s == S_SERVER || s == S_ALL) && g_app.setup) { leaveSetup(); return; }
+    if ((down & KEY_B) && s == S_MERGE && gamesAllOfficial()) { go(S_ALL); return; }
     if (down & KEY_B) { go(back[s]); return; }
     if ((down & KEY_Y) && s == S_GAME) { startSync(); return; }
     if (!n) return;
@@ -1217,8 +1259,13 @@ int main(int argc, char **argv)
     for (u32 i = 0; i < sizeof(dirs) / sizeof(*dirs); i++) mkdir(dirs[i], 0777);
 
     bool listOk = gamesLoadSelection();
+    int fresh = 0;
     configLoad();
-    if (ready) { gamesLoad(drawLoading); selectTitle(0); }
+    if (ready) {
+        gamesLoad(drawLoading);
+        if (listOk && g_paired && access(SD(SS_SEEN_FILE), F_OK) == 0 && (fresh = gamesSelectOfficial(false)) > 0) { gamesSort(); moduleReload(); }
+        selectTitle(0);
+    }
     if (g_paired) gamesLoadCloudFile();
     gamesLoadStates();
     bool updated = moduleUpdate();
@@ -1227,7 +1274,8 @@ int main(int argc, char **argv)
     if (updated) askUser("Falta reiniciar", "Reiniciar", restart, "Se ha actualizado la parte de Resume que funciona sola, por detrás.\n\n"
                          "Hasta que reinicies la consola sigue en marcha la anterior.");
     musicStart();
-    if (!listOk) say(COL_BAD, "No se pudo leer la lista de juegos: revisa la SD.");
+    if (!listOk || fresh < 0) say(COL_BAD, "No se pudo leer la lista de juegos: revisa la SD.");
+    else if (fresh) say(COL_OK, fresh == 1 ? "Un juego nuevo que ya se sincroniza." : "%d juegos nuevos que ya se sincronizan.", fresh);
     hidSetRepeatParameters(20, 5);
     if (!g_paired || access(SD(SS_SEEN_FILE), F_OK) != 0) { // not started or halfway
         g_app.setup = true;

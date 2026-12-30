@@ -54,6 +54,11 @@ Title *gamesFind(u64 tid);
 void gamesDrawIcon(const Title *t, float x, float y, float size, bool faded);
 bool gamesLoadSelection(void);
 bool gamesSaveSelection(void);
+// "All the official ones": selects those installed that it hasn't seen before, so that one deselected
+// by hand stays that way. `start`: turns it on, and takes them all. Returns how many, or -1 on error.
+int gamesSelectOfficial(bool start);
+bool gamesAllOfficial(void);
+u32 gamesOfficialHere(void); // how many are installed
 bool gamesToggle(Title *t, const char **error);
 void gamesLoadStates(void);
 char *gamesLibrary(void);             // what is installed, for the server. Must be freed

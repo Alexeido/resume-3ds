@@ -401,6 +401,7 @@ static void doSync(Op op, u64 only)
     if (r != lastLogged) logLine("sincronizar: %s", ssResultText(r));
     lastLogged = r;
     newsPost(op != OP_APP); // they are already seeing it in the app
+    if (op == OP_IDLE && r == SS_OK && g_hook && g_paired) newsHello(); // set up, and starting on its own
     reloadList(); // the list may come changed from the server
     LightLock_Lock(&g_lock);
     g_op = OP_NONE;
