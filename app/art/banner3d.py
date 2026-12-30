@@ -10,11 +10,12 @@ The HOME menu turns the whole model around the vertical axis, once every ten sec
 when the user blows into the microphone. So here:
   - What must stay still (the name, the platform and the consoles) is a "billboard": it always faces
     the camera. Its bone is on the axis, or it would go round in circles.
-  - The arrows on the platform hang from it, so they turn on it whatever the menu does. (Turning the
-    other way at the same pace would also do, but blowing would take them off the platform.)
+  - The arrows on the platform are painted on it, and what moves is the painting: a texture that slides
+    along a ring. As parts of their own they would leave the platform: what hangs from a billboard is
+    not one, and turning the other way at the menu's pace stops working when the user blows.
   - The cloud, which is on the axis, just lets itself be turned.
 Learnt from https://github.com/GabeSud0/pokeplatinum-3ds/pull/149, tested there on a console."""
-import json, math, struct, sys, tempfile
+import io, json, math, struct, sys, tempfile
 from pathlib import Path
 import mapbox_earcut, numpy as np
 import logo
@@ -24,10 +25,11 @@ LOOP = 10.0  # seconds until it repeats: what the HOME menu takes to turn the mo
 TAU = math.tau
 
 # colour, own light, roughness (lower is shinier)
-MATS = {
-    "white": ((.95, .97, 1), 0, .35), "blue": ((.04, .46, .80), 0, .3), "deep": ((.03, .27, .52), 0, .35),
+MATS = {  # blue and green: the two arrows of the icon
+    "white": ((.95, .97, 1), 0, .35), "blue": ((.08, .46, .86), .15, .35), "green": ((.38, .72, .16), .15, .35), "deep": ((.03, .27, .52), 0, .35),
     "rim": ((.30, .70, .98), .12, .3), "gold": ((.86, .66, .22), 0, .2), "black": ((.13, .14, .18), 0, .2),
     "screen": ((.16, .50, .78), .15, 1), "text": ((.02, .25, .52), 0, .9), "accent": ((.05, .60, .95), .1, .6), "halo": ((1, 1, 1), .6, 1),
+    "arrows": ((.95, .97, 1), 0, .35),  # as "white", with the texture on top
 }
 
 
@@ -102,10 +104,25 @@ def round_rect(w, h, r, n=4):
 
 # ---- Parts. The platform and what is on it are built with the Z axis up ----
 
-def curved_arrow(a0, a1, r0, r1, head):
-    a = np.radians(np.linspace(a0, a1, 19)); h = math.radians(a1 + head); m = (r0 + r1) / 2; w = (r1 - r0) * 1.05
-    pt = lambda r, t: (r * math.cos(t), r * math.sin(t))
-    return [[pt(r1, t) for t in a] + [pt(m + w, a[-1]), pt(m, h), pt(m - w, a[-1])] + [pt(r0, t) for t in a[::-1]]]
+RING = (5.05, 7.75)  # radii of the strip the arrows slide along
+
+
+def arrow_ring(z, n=48):  # as many sides as lathe(), or there would be gaps
+    """The strip, with texture coordinates: along it (the drawing fits twice) and across it."""
+    a = np.arange(n + 1) * TAU / n
+    p = np.concatenate([np.stack([r * np.cos(a), r * np.sin(a), 0 * a + z], 1) for r in RING])
+    uv = np.concatenate([np.stack([a / math.pi, 0 * a + v], 1) for v in (0, 1)])
+    i = np.arange(n); j = i + n + 1
+    return p, np.tile([0., 0, 1], (len(p), 1)), np.concatenate([np.stack([i, j, j + 1], 1), np.stack([i, j + 1, i + 1], 1)]), uv
+
+
+def arrow_texture(w=256, h=16, k=8):
+    """Half a turn unrolled, with one arrow. Opaque: see-through things can hang the HOME menu."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGB", (w * k, h * k), "white"); d = ImageDraw.Draw(im)
+    pt = lambda deg, off: (deg / 180 * w * k, (.5 + off / (RING[1] - RING[0])) * h * k)
+    d.polygon([pt(14, -.6), pt(126, -.6), pt(126, -1.22), pt(156, 0), pt(126, 1.22), pt(126, .6), pt(14, .6)], fill=(0, 120, 212))
+    return im.resize((w, h), Image.LANCZOS)
 
 
 def console(x, turn):
@@ -202,13 +219,12 @@ def title(size, depth, bevel=.045):
 def parts():
     a, b = console(-2.45, 14), console(2.45, -14)
     tilt = lambda m: move((m[0] * .88, m[1], m[2]), rot("x", TILT[1]), TILT[0])
-    arrows = join(*(extrude(curved_arrow(k + 14, k + 128, 5.75, 7.05, 26), .1, .62, .1) for k in (0, 180)))
+    ring = arrow_ring(.1)
     out = {
         "Base": [(mat, tilt(m)) for mat, m in (
             ("deep", lathe([(0, -1.75), (6.9, -1.75), (8.3, -.35)])), ("rim", lathe([(8.3, -.35), (8.3, .02), (7.95, .22)])),
-            ("white", lathe([(7.95, .22), (7.75, .1), (0, .1)])), ("gold", a[0]), ("black", b[0]), ("screen", join(a[1], b[1])))],
-        "Turn": [("blue", (arrows[0] * .88, *arrows[1:]))],
-        "Cloud": [(mat, (m[0] * .88, *m[1:])) for mat, m in (("white", cloud()), ("blue", straight_arrow(-.13, True)), ("deep", straight_arrow(.15, False)))],
+            ("white", join(lathe([(7.95, .22), (RING[1], .1)]), lathe([(RING[0], .1), (0, .1)]))), ("gold", a[0]), ("black", b[0]), ("screen", join(a[1], b[1])))] + [("arrows", (*tilt(ring[:3]), ring[3]))],
+        "Cloud": [(mat, (m[0] * .88, *m[1:])) for mat, m in (("white", cloud()), ("blue", straight_arrow(-.13, True)), ("green", straight_arrow(.15, False)))],
         "Title": [(mat, move(m, rot("x", -8), (0, -6.35, 6.5))) for mat, m in zip(("text", "accent", "halo"), title(3.1, .8))],
     }
     return out
@@ -216,15 +232,13 @@ def parts():
 
 TILT = ((0, -.35, 0), -70)
 CLOUD_Y = 5.15
-# One bone per row: name, parent, position, rotation (axis, degrees).
-NODES = [("Base", None, (0, 0, 0), None), ("Tilt", "Base", TILT[0], ("x", TILT[1])),
-         ("Turn", "Tilt", (0, 0, 0), None), ("Cloud", None, (0, CLOUD_Y, 0), None), ("Title", None, (0, 0, 0), None)]
+# One bone per row: name and position.
+NODES = [("Base", (0, 0, 0)), ("Cloud", (0, CLOUD_Y, 0)), ("Title", (0, 0, 0))]
 FACING = ("Base", "Title")  # billboards
-SPINS = {"Turn": ("z", 1)}  # axis and turns per loop
 
 
 def pose(t):
-    """The cloud's height at second t. The rest are full turns: see SPINS."""
+    """The cloud's height at second t."""
     return CLOUD_Y + .3 * math.sin(TAU * t * 3 / LOOP)
 
 
@@ -238,28 +252,25 @@ def glb(path):
                     **({"min": np.atleast_1d(a.min(0)).tolist(), "max": np.atleast_1d(a.max(0)).tolist()} if minmax else {})})
         return len(acc) - 1
     names = [n[0] for n in NODES]; mats = list(MATS); meshes, nodes, tris = [], [], 0
-    quat = lambda axis, d: [math.sin(math.radians(d) / 2) * (axis == k) for k in "xyz"] + [math.cos(math.radians(d) / 2)]
     ps = parts()
-    for name, parent, pos, turn in NODES:
-        nd = {"name": name, "translation": [float(x) for x in pos]}
-        if turn: nd["rotation"] = quat(*turn)
-        kids = [i for i, n in enumerate(NODES) if n[1] == name]
-        if kids: nd["children"] = kids
-        if name in ps:
-            prims = []
-            for mat, (p, n, t) in ps[name]:
-                tris += len(t)
-                prims.append({"attributes": {"POSITION": add(p.astype("<f4"), "VEC3", 5126, True), "NORMAL": add(n.astype("<f4"), "VEC3", 5126)},
-                              "indices": add(t.astype("<u2").reshape(-1), "SCALAR", 5123), "material": mats.index(mat)})
-            nd["mesh"] = len(meshes); meshes.append({"name": name, "primitives": prims})
-        nodes.append(nd)
+    for name, pos in NODES:
+        prims = []
+        for mat, (p, n, t, *uv) in ps[name]:
+            tris += len(t)
+            at = {"POSITION": add(p.astype("<f4"), "VEC3", 5126, True), "NORMAL": add(n.astype("<f4"), "VEC3", 5126)}
+            if uv: at["TEXCOORD_0"] = add(uv[0].astype("<f4"), "VEC2", 5126)
+            prims.append({"attributes": at, "indices": add(t.astype("<u2").reshape(-1), "SCALAR", 5123), "material": mats.index(mat)})
+        nodes.append({"name": name, "translation": [float(x) for x in pos], "mesh": len(meshes)}); meshes.append({"name": name, "primitives": prims})
     ts = np.linspace(0, LOOP, 97); tin = add(ts.astype("<f4"), "SCALAR", 5126, True)
     samp = [{"input": tin, "interpolation": "LINEAR", "output": add(np.array([(0, pose(t), 0) for t in ts], "<f4"), "VEC3", 5126)}]
-    samp += [{"input": add(np.array([0, LOOP], "<f4"), "SCALAR", 5126, True), "interpolation": "LINEAR",
-              "output": add(np.array([quat("z", 0)] * 2, "<f4"), "VEC4", 5126)}]  # convert() writes the full turns
-    chans = [{"sampler": int(n in SPINS), "target": {"node": names.index(n), "path": "rotation" if n in SPINS else "translation"}} for n in ("Cloud", *SPINS)]
-    doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": [i for i, n in enumerate(NODES) if n[1] is None]}], "nodes": nodes, "meshes": meshes,
-           "materials": [{"name": k, "pbrMetallicRoughness": {"baseColorFactor": [*c, 1], "roughnessFactor": r}} for k, (c, _, r) in MATS.items()],
+    chans = [{"sampler": 0, "target": {"node": names.index("Cloud"), "path": "translation"}}]
+    while len(blob) % 4: blob.append(0)
+    png = io.BytesIO(); arrow_texture().save(png, "PNG"); png = png.getvalue()
+    views.append({"buffer": 0, "byteOffset": len(blob), "byteLength": len(png)}); blob.extend(png)
+    look = lambda k, c, r: {"baseColorFactor": [*c, 1], "roughnessFactor": r, **({"baseColorTexture": {"index": 0}} if k == "arrows" else {})}
+    doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(NODES)))}], "nodes": nodes, "meshes": meshes,
+           "materials": [{"name": k, "pbrMetallicRoughness": look(k, c, r)} for k, (c, _, r) in MATS.items()],
+           "images": [{"name": "arrows", "mimeType": "image/png", "bufferView": len(views) - 1}], "textures": [{"source": 0}],
            "animations": [{"name": "idle", "samplers": samp, "channels": chans}], "bufferViews": views, "accessors": acc, "buffers": [{"byteLength": len(blob)}]}
     while len(blob) % 4: blob.append(0)
     js = json.dumps(doc).encode(); js += b" " * (-len(js) % 4)
@@ -275,7 +286,7 @@ def convert(tool, src):
     sys.path.insert(0, str(tool)); sys.dont_write_bytecode = True
     import gltflib, main as pycgfx
     from cgfx.shared import ColorFloat, Vector3
-    from cgfx.canm import FloatAnimationCurve, FloatSegment, InterpolationType, QuantizationType, RepeatMethod, StepLinear64Key
+    from cgfx.canm import CANM, CANMBoneVector2, FloatAnimationCurve, FloatSegment, InterpolationType, QuantizationType, RepeatMethod, StepLinear64Key
     from cgfx.sobj import BillboardMode
     c = pycgfx.convert_gltf(gltflib.GLTF.load(str(src), load_file_resources=True))
     model = c.data.models["COMMON"]
@@ -287,18 +298,22 @@ def convert(tool, src):
     assert anim.frame_size == LOOP * 60
     for name in anim.member_animations_data:
         bone = anim.member_animations_data[name]
-        if name in SPINS:  # a quaternion can't say "one full turn"
-            axis, turns = SPINS[name]
-            curve, seg = FloatAnimationCurve(), FloatSegment()
-            seg.start_frame, seg.end_frame = 0.0, LOOP * 60
-            seg.interpolation, seg.quantization = InterpolationType.Linear, QuantizationType.StepLinear64
-            seg.keys = [StepLinear64Key(0.0, 0.0), StepLinear64Key(LOOP * 60, turns * TAU)]
-            curve.segments.append(seg)
-            for k in "xyz": setattr(bone, "rot_" + k, curve if k == axis else None)
         for curve in vars(bone).values():
             if isinstance(curve, FloatAnimationCurve):
                 curve.start_frame, curve.end_frame = 0.0, LOOP * 60
                 curve.pre_repeat_method = curve.post_repeat_method = RepeatMethod.Repeat
+    # The arrows' texture slides two drawings, a full turn, per loop.
+    curve, seg = FloatAnimationCurve(), FloatSegment()
+    curve.start_frame, curve.end_frame = seg.start_frame, seg.end_frame = 0.0, LOOP * 60
+    curve.pre_repeat_method = curve.post_repeat_method = RepeatMethod.Repeat
+    seg.interpolation, seg.quantization = InterpolationType.Linear, QuantizationType.StepLinear64
+    seg.keys = [StepLinear64Key(0.0, 0.0), StepLinear64Key(LOOP * 60, 2.0)]
+    curve.segments.append(seg)
+    slide, mover = CANM(), CANMBoneVector2()
+    slide.name, slide.target_animation_group_name, slide.frame_size = "COMMON", "MaterialAnimation", LOOP * 60
+    mover.bone_path, mover.x = 'Materials["arrows"].TextureCoordinators[0].Translate', curve
+    slide.member_animations_data.add(mover.bone_path, mover)
+    c.data.material_animations.add(slide.name, slide)
     for name in model.materials:
         col, glow, _ = MATS[name]
         m = model.materials[name].material_color
@@ -311,18 +326,16 @@ def convert(tool, src):
 def preview(out, times=(0, 1.2, 2.5, 4.2, 6, 8.4), k=2):
     """The same thing the console will do, computed here: HOME menu camera, its turning and model light. On a light theme and on a dark one."""
     from PIL import Image
+    tex = np.asarray(arrow_texture(), float) / 255
     ps, sheet = parts(), Image.new("RGB", (400 * 3, 172 * 2))
     for f, t in enumerate(times):
         W, H = 400 * k, 240 * k
         img = np.linspace(*(([.93, .94, .96], [.80, .83, .88]) if f < 3 else ([.13, .14, .17], [.05, .05, .07])), H)[:, None, :].repeat(W, 1); zb = np.full((H, W), -1e9)
-        world = {}
-        for name, parent, pos, turn in NODES:
-            r = rot(*turn) if turn else np.eye(3); pos = np.array(pos, float)
-            if name in SPINS: r = rot(SPINS[name][0], 360 * SPINS[name][1] * t / LOOP)
-            if name == "Cloud": pos[1] = pose(t)
-            pr, pp = world.get(parent, (np.eye(3) if name in FACING else rot("y", -360 * t / LOOP), np.zeros(3))); world[name] = (pr @ r, pr @ pos + pp)
-            for mat, m in ps.get(name, []):
-                p, n, tri = move(m, *world[name]); col, glow, rough = MATS[mat]; col = np.array(col)
+        for name, pos in NODES:
+            r = np.eye(3) if name in FACING else rot("y", -360 * t / LOOP)
+            if name == "Cloud": pos = (0, pose(t), 0)
+            for mat, (*m, uv) in ((a, b if len(b) == 4 else (*b, None)) for a, b in ps[name]):
+                p, n, tri = move(m, r, pos); col, glow, rough = MATS[mat]; col = np.array(col)
                 z = 44.786 - p[:, 2]; fl = H / 2 / math.tan(.523599 / 2)
                 sx, sy = W / 2 + p[:, 0] * fl / z, H / 2 - (p[:, 1] - 1) * fl / z
                 view = np.array([0, 1, 44.786]) - p; view /= np.linalg.norm(view, axis=1)[:, None]; hv = view - LIGHT; hv /= np.linalg.norm(hv, axis=1)[:, None]
@@ -339,7 +352,11 @@ def preview(out, times=(0, 1.2, 2.5, 4.2, 6, 8.4), k=2):
                     w1 = ((X - x0) * (y2 - y0) - (x2 - x0) * (Y - y0)) / area; w2 = ((x1 - x0) * (Y - y0) - (X - x0) * (y1 - y0)) / area; w0 = 1 - w1 - w2
                     zz = -(w0 * z[i0] + w1 * z[i1] + w2 * z[i2]); s = zb[ya:yb, xa:xb]
                     ok = (w0 >= 0) & (w1 >= 0) & (w2 >= 0) & (zz > s); s[ok] = zz[ok]
-                    img[ya:yb, xa:xb][ok] = (w0[..., None] * c[i0] + w1[..., None] * c[i1] + w2[..., None] * c[i2])[ok]
+                    px = w0[..., None] * c[i0] + w1[..., None] * c[i1] + w2[..., None] * c[i2]
+                    if uv is not None:
+                        q = w0[..., None] * uv[i0] + w1[..., None] * uv[i1] + w2[..., None] * uv[i2]
+                        px = px * tex[(q[..., 1] * 16).astype(int) % 16, ((q[..., 0] - 2 * t / LOOP) * 256).astype(int) % 256]
+                    img[ya:yb, xa:xb][ok] = px[ok]
         im = Image.fromarray((img * 255).astype("uint8")).resize((400, 240), Image.LANCZOS)
         sheet.paste(im.crop((0, 40, 400, 212)), (f % 3 * 400, f // 3 * 172))  # what the HOME menu's bars leave in view
     sheet.save(out)
