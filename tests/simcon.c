@@ -7,6 +7,9 @@
 #include "../common/engine.h"
 #include "../common/github.h"
 #include "../common/plat.h"
+#ifdef ICONDB
+#include "../app/source/icondb.h"
+#endif
 
 int simWrites(void);
 
@@ -87,6 +90,25 @@ int main(int argc, char **argv)
         if (r == SS_OK) { printf("%d\n", status); fwrite(s_mem, 1, s_memLen, stdout); }
         return r;
     }
+#ifdef ICONDB
+    if (argc >= 5 && !strcmp(argv[1], "dbicon")) { // dbicon LIST OUT TID...: each public icon, as status and pixels
+        FILE *out = fopen(argv[3], "wb");
+        SsResult r = dbLoad(argv[2]) && out ? SS_OK : SS_ERR_IO;
+        for (int i = 4; r == SS_OK && i < argc; i++) {
+            static uint16_t px[48 * 48];
+            uint64_t tid = 0;
+            int status = 0;
+            ssParseTid(argv[i], strlen(argv[i]), &tid);
+            r = dbIcon(tid, px, &status);
+            if (r != SS_OK) break;
+            printf("%d\n", status);
+            if (status == 200) fwrite(px, 1, sizeof(px), out);
+        }
+        dbClose();
+        if (out) fclose(out);
+        return r;
+    }
+#endif
     if (argc == 2 && !strcmp(argv[1], "recover")) return ssRecover();
     if (argc >= 3 && !strcmp(argv[1], "live")) { // with the game open: only reads the save
         uint64_t tid;

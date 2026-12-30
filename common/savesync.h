@@ -31,6 +31,7 @@
 #define SS_TMP_DIR      SS_DIR "/tmp"
 #define SS_JOURNAL_FILE SS_DIR "/restore.txt"  // exists while a save is being written
 
+#define SS_ICONDB_FILE  SS_DIR "/icons/3dsdb.txt" // when the public icons were last there
 #define SS_ICON_DIR     SS_DIR "/icons"        // icons of games that aren't installed here
 #define SS_CLOUD_FILE   SS_DIR "/cloud.txt"    // the last thing seen of the account, to show it when offline
 #define SS_SEEN_FILE    SS_DIR "/seen.txt"     // how far the news have been seen

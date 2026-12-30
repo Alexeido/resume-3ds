@@ -35,6 +35,7 @@ class GitHub(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), Handler)
         self.repos = {r.name: r for r in repos}
         self.port, self.lock, self.requests = self.server_port, threading.RLock(), []
+        self.icons = {}  # of 3dsdb: (kind, Title ID) -> JPEG
         self.access, self.refresh, self.pending = set(), set(), {}
         self.expiring, self.waits, self.deny, self.interval = True, 1, None, 5
         self.release = None     # (version, {file: contents}) published in any repository
@@ -115,6 +116,10 @@ class Handler(BaseHTTPRequestHandler):
                                  f"https://release-assets.githubusercontent.com/asset/{m[4]}?jwt={'x' * 900}")
             if url.path.startswith("/asset/"):
                 return self.reply(200, gh.release[1][url.path[7:]], "application/octet-stream")
+            m = re.fullmatch(r"/ghost-land/3dsdb/[0-9a-f]{40}/db/3ds/([a-z-]+)/([0-9A-F]{16})/icon.jpg", url.path)
+            if m:  # raw.githubusercontent.com: anybody can ask, and it is told nothing about who does
+                assert "Authorization" not in self.headers
+                return self.reply(200, gh.icons[m[1], m[2]], "image/jpeg") if (m[1], m[2]) in gh.icons else self.reply(404, "404: Not Found")
             token = re.fullmatch(r"Bearer (\S+)", self.headers.get("Authorization", ""))
             if not token or token[1] not in gh.access:
                 return self.reply(401, {"message": "Bad credentials", "status": "401"}, close=True)  # this is how the real one answers: without a length

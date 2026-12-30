@@ -1,6 +1,6 @@
 """Several simulated consoles syncing through a GitHub repository (a fake one, see
 fake_github.py), without a server. Usage: test_github.py build/simcon_gh"""
-import os, re, shutil, subprocess, sys, tempfile, time, traceback
+import base64, os, re, shutil, struct, subprocess, sys, tempfile, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from fake_github import GitHub, Repo
@@ -208,6 +208,52 @@ def races():
     gh.shutdown(); return total
 
 
+# 48x48, red grows to the right and green downwards; and another one that isn't 48x48.
+JPG = base64.b64decode(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBA"
+    "UEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAAwADADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAA"
+    "AAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRk"
+    "dISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3"
+    "+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNO"
+    "El8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU"
+    "1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8+rHROny10FjonT5a37LROny1v2WidPlr95xGP8zy8ozPbUwbHROny10FjonT5a3rHROny10FjonT5a"
+    "+bxGP8z9ryjM9tTAsdE6fLXQWOidPlrfstE6fLXQWOidPlr5vEY/zP2vKMz21PHrHROny10FjonT5a37LROny10FjonT5aeIx/mf5oZRme2pgWOidPlroLHROny1vWOidP"
+    "lroLLROny183iMf5n7XlGZ7amDY6J0+WugsdE6fLW9Y6J0+WugsdE6fLXzeIx/mfteUZntqePWOidPlroLHROny1v2OidPlroLHROny08Rj/ADP80MozPbUwLHROny10Fj"
+    "onT5a37LROny10FjonT5a+bxGP8z9qyjM9tTAsdE6fLXQWOidPlrfsdE6fLXQWOidPlr5vEY/zP2vKMz21P//Z")
+NARROW = base64.b64decode(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHi"
+    "gjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAAwACgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAA"
+    "AAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRk"
+    "dISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3"
+    "+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNO"
+    "El8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU"
+    "1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDCVKlVKcqVKqV2uQqcxipUipT1SpFSsnI7qcxipRU6pRWbkdcZ6FVUqVUpypUipTcj5ynMaqVIqU9UqR"
+    "UrJyO6nMYqUVOqUVm5HZGehVVKkVKeqVIqU3I+cpzGqlSKlPVKkVKzcjupzGKlFTqlFZuR1xnof//Z")
+
+
+def public():
+    """The icons of the public database (app/source/icondb.c)."""
+    gh, repo, x, y = world()
+    out, base = x.root / "icons", lambda t: ("base", t)
+    zelda, mario, luigi, bank = "0004000000033600", "0004000000030700", "0004000000076500", "00040000000C9B00"
+    gh.icons = {base(zelda): JPG, base(luigi): NARROW, ("region-free", bank): JPG}
+
+    def get(*t):
+        r = x.raw("dbicon", str(Path("build/romfs/icondb.bin").resolve()), str(out), *t)
+        return [r.returncode] + [int(s) for s in r.stdout.split()]
+    n = len(gh.requests); eq(get(zelda, mario, bank, luigi, "000400000F800100"), [OK, 200, 404, 200, 415, 404])
+    eq(len(gh.requests) - n, 4, "not in the list: nobody is asked")
+    data = out.read_bytes(); eq(len(data), 2 * 4608); eq(data[:4608], data[4608:])
+    for i, v in enumerate(struct.unpack("<2304H", data[:4608])):
+        b = i // 64; px = b % 6 * 8 + (i & 1 | i >> 1 & 2 | i >> 2 & 4); py = b // 6 * 8 + (i >> 1 & 1 | i >> 2 & 2 | i >> 3 & 4)
+        got, want = (v >> 11 << 3, (v >> 5 & 63) << 2, (v & 31) << 3), (px * 5, py * 5, 128)
+        assert max(abs(g - w) for g, w in zip(got, want)) < 24, (px, py, got, want)
+    gh.before = lambda what: "cut" if "3dsdb" in what else None
+    eq(get(zelda), [NET]); gh.before = lambda what: 503 if "3dsdb" in what else None
+    eq(get(zelda), [OK, 503]); gh.before = None
+    gh.shutdown()
+
+
 def account():
     gh, repo, x, y = world()
     for c, d in ((x, "new3dsxl-majora"), (y, "new2dsxl-black")):
@@ -388,7 +434,7 @@ def many():
 
 t0 = time.time()
 with ThreadPoolExecutor(8) as pool:
-    jobs = [pool.submit(f) for f in (basics, tokens, races, account, big, moving, automatic, comeback, many)]
+    jobs = [pool.submit(f) for f in (basics, tokens, races, account, big, moving, automatic, comeback, many, public)]
     for j in jobs:
         if j.exception(): traceback.print_exception(j.exception())
     done = [j.result() for j in jobs]

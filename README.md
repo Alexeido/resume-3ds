@@ -133,10 +133,13 @@ Full texts in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 
 - [BearSSL](https://www.bearssl.org/), by Thomas Pornin: MIT.
 - [quirc](https://github.com/dlbeer/quirc), by Daniel Beer, to read QR codes: ISC.
+- [stb_image](https://github.com/nothings/stb), by Sean Barrett, to read JPEG icons: MIT.
 - [Tremor and libogg](https://xiph.org/vorbis/), by Xiph.Org, for the music: BSD.
 - The `pm` module from [Luma3DS](https://github.com/LumaTeam/Luma3DS), by TuxSH: MIT.
 - The `pm:app` call is based on ideas from tcp3ds (MIT), and secure value handling on DaeMoon (MIT).
 - The HOME menu model is converted with pycgfx, by skyfloogle: MIT.
 - The typeface is Nunito: OFL (`app/art/Nunito-OFL.txt`).
+
+The icons of official games on your other consoles come from [3dsdb](https://github.com/ghost-land/3dsdb).
 
 A hobby project, not affiliated with Nintendo or GitHub. Trademarks belong to their owners.

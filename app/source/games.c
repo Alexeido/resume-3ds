@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include "plat.h"
 #include "ui.h"
+#include "cloud.h"
 #include "lang.h"
 
 #define SMDH_SIZE     0x36C0
@@ -391,7 +392,9 @@ bool gamesIconsMissing(void)
 {
     for (u32 i = 0; i < g_count; i++) {
         const Title *t = &g_titles[i];
-        if (t->cloud.known && t->icon != t->cloud.icon && (t->installed ? t->icon : t->cloud.icon)) return true;
+        if (!t->cloud.known) continue;
+        bool open = iconPublic(&g_cfg, t->id);
+        if (t->installed ? t->icon && !t->cloud.icon && (!open || iconCheckDue()) : !t->icon && (t->cloud.icon || open)) return true;
     }
     return false;
 }

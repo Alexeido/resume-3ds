@@ -22,6 +22,11 @@ same time, GitHub rejects the second one and the console checks again: nothing i
 repository, `index.txt` has the latest save of each game, `history/` the versions, `saves/` the
 saves, and `library.txt` and `icons/` the games on each console.
 
+The icons of official games you have on other consoles aren't in your repository: they come from
+[3dsdb](https://github.com/ghost-land/3dsdb), a public database on GitHub, which is asked for them
+without saying who you are. `icons/` holds the ones it doesn't have, such as homebrew. If one day it
+stopped answering, your consoles would upload the rest too.
+
 Keep in mind that:
 
 - **The access token is stored on the SD card** (`/3ds/SaveSync/github.txt`). Whoever has the SD card

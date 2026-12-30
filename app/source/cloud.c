@@ -8,6 +8,7 @@
 #include <unistd.h>
 #include "pack.h"
 #include "games.h"
+#include "icondb.h"
 #include "net.h"
 #include "plat.h"
 #include "sha256.h"
@@ -189,40 +190,107 @@ static SsResult fetchIcons(SsSession *s, const char *tids)
     return r == SS_OK && status != 200 ? SS_ERR_SERVER : r;
 }
 
-// After OVERVIEW, which says what there is. If it fails they just look worse: it will be done some other time.
-static SsResult syncIcons(SsSession *s, const char *library)
+// With GitHub, the icons of official games come from a public database, and only what isn't there takes up
+// room in the repository. If one day it stops answering, the consoles upload theirs, and it is no longer needed.
+// (With your own server they don't leave home.) Asked from the screen too: it doesn't use the network.
+bool iconPublic(const SsConfig *cfg, u64 tid) { return cfg->repo[0] && dbHas(tid); }
+
+static u32 s_dbSeen; // when it was last there; 0: not read yet
+
+bool iconCheckDue(void)
 {
-    static char ask[DOWN_BATCH * 17 + 1];
-    u8 *buf = malloc(UP_BATCH * REC);
-    u32 up = 0, down = 0;
-    SsResult r = buf ? SS_OK : SS_ERR_IO;
-    ask[0] = '\0';
-    for (const char *p = g_overview; r == SS_OK && p && *p; p = strchr(p, '\n'), p = p ? p + 1 : NULL) {
+    u32 now = localNow();
+    if (!s_dbSeen) {
+        unsigned long t = 0;
+        FILE *f = fopen(SD(SS_ICONDB_FILE), "r");
+        if (f) { if (fscanf(f, "%lu", &t) != 1) t = 0; fclose(f); }
+        s_dbSeen = t ? t : 1;
+    }
+    return now < s_dbSeen || now - s_dbSeen > 86400;
+}
+
+static void dbSeen(void)
+{
+    char t[16];
+    if (!iconCheckDue()) return;
+    s_dbSeen = localNow();
+    writeAtomic(SD(SS_ICONDB_FILE), t, snprintf(t, sizeof(t), "%lu", s_dbSeen));
+}
+
+typedef struct { u64 tid; bool has, mine; } IconLine;
+static const char *iconLine(const char *p, const char *library, IconLine *out) // "g TID selected icon ..."; NULL: no more
+{
+    for (; p && *p; p = strchr(p, '\n'), p = p ? p + 1 : NULL) {
         char tid[17];
-        u64 id;
-        if (p[0] != 'g' || strlen(p) < 24) continue; // "g TID selected icon ..."
+        if (p[0] != 'g' || strlen(p) < 24) continue;
         memcpy(tid, p + 2, 16);
         tid[16] = '\0';
-        if (p[21] == '1' || !strstr(library, tid) || !ssParseTid(tid, 16, &id)) continue;
-        memcpy(buf + up * REC, &id, 8);
-        if (readIcon(id, (u16 *)(buf + up * REC + 8)) && ++up == UP_BATCH) { r = sendIcons(s, buf, up); up = 0; }
+        if (!ssParseTid(tid, 16, &out->tid)) continue;
+        out->has = p[21] == '1';
+        out->mine = strstr(library, tid) != NULL;
+        p = strchr(p, '\n');
+        return p ? p + 1 : "";
+    }
+    return NULL;
+}
+
+static bool iconHere(u64 tid)
+{
+    char path[80];
+    ssGamePath(path, sizeof(path), SD(SS_ICON_DIR), tid, ".bin");
+    return access(path, F_OK) == 0;
+}
+
+// After OVERVIEW, which says what there is. If it fails they just look worse: it will be done some other time.
+static SsResult syncIcons(SsSession *s, const Job *j)
+{
+    static char ask[DOWN_BATCH * 17 + 1];
+    static u16 rec[REC / 2];
+    static Arriving a;
+    IconLine l;
+    u8 *buf = malloc(UP_BATCH * REC);
+    u32 up = 0, down = 0;
+    int status = 200;
+    bool gone = false;
+    SsResult r = buf ? SS_OK : SS_ERR_IO;
+    ask[0] = '\0';
+    if (iconCheckDue())
+        for (const char *p = g_overview; r == SS_OK && (p = iconLine(p, j->library, &l));) {
+            if (l.has || !l.mine || !iconPublic(&j->cfg, l.tid)) continue;
+            SsResult d = dbIcon(l.tid, rec + 4, &status);
+            if (d == SS_CANCELLED) r = d;
+            else if (d == SS_OK && status == 200) dbSeen();
+            else gone = true; // the account has just answered, so it isn't the Wi-Fi
+            break;
+        }
+    dbClose(); // now for the account
+    for (const char *p = g_overview; r == SS_OK && (p = iconLine(p, j->library, &l));) {
+        if (l.has || !l.mine || (iconPublic(&j->cfg, l.tid) && !gone)) continue;
+        memcpy(buf + up * REC, &l.tid, 8);
+        if (readIcon(l.tid, (u16 *)(buf + up * REC + 8)) && ++up == UP_BATCH) { r = sendIcons(s, buf, up); up = 0; }
     }
     if (r == SS_OK) r = sendIcons(s, buf, up);
     free(buf);
-    for (const char *p = g_overview; r == SS_OK && p && *p; p = strchr(p, '\n'), p = p ? p + 1 : NULL) {
-        char tid[17], path[80];
-        u64 id;
-        FILE *f;
-        if (p[0] != 'g' || strlen(p) < 24 || p[21] != '1') continue;
-        memcpy(tid, p + 2, 16);
-        tid[16] = '\0';
-        if (!ssParseTid(tid, 16, &id) || strstr(library, tid)) continue;
-        ssGamePath(path, sizeof(path), SD(SS_ICON_DIR), id, ".bin");
-        if ((f = fopen(path, "rb"))) { fclose(f); continue; }
+    for (const char *p = g_overview; r == SS_OK && (p = iconLine(p, j->library, &l));) {
+        if (!l.has || l.mine || iconHere(l.tid)) continue;
+        char tid[17];
+        ssFormatTid(l.tid, tid);
         strcat(strcat(ask, tid), " ");
         if (++down == DOWN_BATCH) { r = fetchIcons(s, ask); down = 0; ask[0] = '\0'; }
     }
-    return r == SS_OK ? fetchIcons(s, ask) : r;
+    if (r == SS_OK) r = fetchIcons(s, ask);
+    dbClose(); // and now the ones that nobody had to upload
+    a.len = 0;
+    for (const char *p = g_overview; r == SS_OK && (p = iconLine(p, j->library, &l));) {
+        if (l.has || l.mine || !iconPublic(&j->cfg, l.tid) || iconHere(l.tid)) continue;
+        r = dbIcon(l.tid, rec + 4, &status);
+        if (r != SS_OK || status != 200) continue;
+        dbSeen();
+        memcpy(rec, &l.tid, 8);
+        if (!oneIcon(&a, rec, REC)) r = SS_ERR_IO;
+    }
+    dbClose();
+    return r;
 }
 
 // ---- Which console this is ----
@@ -353,7 +421,7 @@ static SsResult work(Job *j)
         return r;
     }
     case JOB_OVERVIEW: return overview(&s, j);
-    case JOB_ICONS: return syncIcons(&s, j->library);
+    case JOB_ICONS: return syncIcons(&s, j);
     case JOB_ME: {
         char body[100], hex[50];
         toHex((const uint8_t *)j->name, strlen(j->name), hex);

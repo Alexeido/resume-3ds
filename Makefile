@@ -1,7 +1,7 @@
 # Runs inside the container (see build.sh).
 .DEFAULT_GOAL := all
 # Shown in the app's settings and stored in the .cia. Release tags are v$(VERSION).
-VERSION := 0.4.3
+VERSION := 0.4.4
 # Where the app looks for new versions.
 REPO    := Alexeido/resume-3ds
 # Certificates are never checked against a date before this one (common/net.c).
@@ -31,6 +31,10 @@ QUIRC        := $(B)/quirc-1.2
 QUIRC_SHA256 := 73c12ea33d337ec38fb81218c7674f57dba7ec0570bddd5c7f7a977c0deb64c5
 QUIRC_SRC    := $(addprefix $(QUIRC)/lib/,quirc.c decode.c identify.c version_db.c)
 QUIRC_OPT    := -I$(QUIRC)/lib -DQUIRC_FLOAT_TYPE=float -DQUIRC_USE_TGMATH -w -O2
+# JPEG decoding, for the icons of app/source/icondb.c.
+STB        := $(B)/stb
+STB_COMMIT := 1da9ade1e66195252114f5da497f244704a6c58d
+STB_SHA256 := dfc2aadda6295f67f677587773f25e5bf8c8ad427ed0db7c518525c91e72e020
 # Music (app/source/music.c). It comes with devkitPro.
 OGG    := -I/opt/devkitpro/portlibs/3ds/include
 OGG_LD := -L/opt/devkitpro/portlibs/3ds/lib -lvorbisidec -logg
@@ -102,8 +106,12 @@ $(B)/version.txt: FORCE | $(B)/romfs
 .PHONY: FORCE
 FORCE:
 
-$(B)/app.elf: $(B)/version.txt $(B)/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a
-	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(OGG) $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) $(OGG_LD) -lcitro2d -lcitro3d -lctru -lm -o $@
+$(B)/app.elf: $(B)/version.txt $(B)/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a $(STB)/stb_image.h
+	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib -I$(STB) $(OGG) $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) $(OGG_LD) -lcitro2d -lcitro3d -lctru -lm -o $@
+
+# Which games have a public icon.
+$(B)/romfs/icondb.bin: app/icondb.txt app/art/icondb.py | $(B)/romfs
+	python3 -B app/art/icondb.py build $@
 
 # The languages (app/lang): a table for each in the app, and the notifications in the module.
 LANGS := $(wildcard app/lang/*.po) app/lang/lang.py
@@ -118,7 +126,7 @@ $(B)/app.smdh: app/art/icon.png | $(B)/romfs
 $(B)/app.bnr: app/art/banner.cgfx app/art/banner.wav | $(B)/romfs
 	$(TOOLS)/bannertool makebanner -ci app/art/banner.cgfx -a app/art/banner.wav -o $@
 
-ROMFS := $(B)/romfs/savesync.cxi $(B)/romfs/clock.cxi $(LUMAS:%=$(B)/romfs/pm-%.cxi) $(B)/romfs/ui.t3x $(B)/romfs/consoles.t3x $(B)/romfs/c/.ok $(B)/romfs/m/1.ogg $(B)/romfs/m/2.ogg $(B)/romfs/lang/.ok
+ROMFS := $(B)/romfs/savesync.cxi $(B)/romfs/clock.cxi $(LUMAS:%=$(B)/romfs/pm-%.cxi) $(B)/romfs/ui.t3x $(B)/romfs/consoles.t3x $(B)/romfs/c/.ok $(B)/romfs/m/1.ogg $(B)/romfs/m/2.ogg $(B)/romfs/lang/.ok $(B)/romfs/icondb.bin
 
 $(B)/Resume.3dsx: $(B)/app.elf $(ROMFS) $(B)/app.smdh tests/check_cxi.py
 	python3 tests/check_cxi.py $(B)/romfs
@@ -131,8 +139,8 @@ $(B)/Resume.cia: $(B)/version.txt $(B)/app.elf $(ROMFS) $(B)/app.smdh $(B)/app.b
 
 # To test the console layer in an emulator (see tests/test_emu.py).
 emu: $(B)/emu_engine.3dsx $(B)/emu_clock.3dsx $(B)/emu_module.3dsx $(B)/emu_app.3dsx
-$(B)/emu_app.3dsx: $(B)/version.txt $(B)/emu/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a $(ROMFS) $(B)/app.smdh
-	$(DKA)gcc $(CF) -DSS_EMU -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B)/emu -I$(QUIRC)/lib $(OGG) $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) $(OGG_LD) -lcitro2d -lcitro3d -lctru -lm -o $(B)/emu_app.elf
+$(B)/emu_app.3dsx: $(B)/version.txt $(B)/emu/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a $(STB)/stb_image.h $(ROMFS) $(B)/app.smdh
+	$(DKA)gcc $(CF) -DSS_EMU -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B)/emu -I$(QUIRC)/lib -I$(STB) $(OGG) $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) $(OGG_LD) -lcitro2d -lcitro3d -lctru -lm -o $(B)/emu_app.elf
 	$(TOOLS)/3dsxtool $(B)/emu_app.elf $@ --smdh=$(B)/app.smdh --romfs=$(B)/romfs
 $(B)/emu_module.3dsx: tests/emu_module.c sysmodule/source/main.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) $(B)/newslang.h $(B)/bear_3ds.a
 	$(DKA)gcc $(CF) -I$(B) -DSS_EMU -DSOC_ADDR=0x0A000000 -Isysmodule/source $(filter-out sysmodule/source/main.c,$(filter %.c,$^)) $(BEAR_3DS) $(LD3) -lctru -o $(B)/emu_module.elf
@@ -168,6 +176,10 @@ $(QUIRC)/.ok: | $(B)/romfs
 	echo "$(QUIRC_SHA256)  $(B)/quirc.tar.gz" | sha256sum -c -
 	tar xzf $(B)/quirc.tar.gz -C $(B)
 	touch $@
+$(STB)/stb_image.h: | $(B)/romfs
+	mkdir -p $(@D) && curl -fsSL -o $@.new https://raw.githubusercontent.com/nothings/stb/$(STB_COMMIT)/stb_image.h
+	echo "$(STB_SHA256)  $@.new" | sha256sum -c -
+	mv $@.new $@
 $(B)/quirc_3ds.a: $(QUIRC)/.ok
 	rm -rf $@.o && mkdir -p $@.o
 	cd $@.o && $(DKA)gcc $(ARCH) -mword-relocations -ffunction-sections $(subst $(B)/,../,$(QUIRC_OPT)) -c $(subst $(B)/,../,$(QUIRC_SRC))
@@ -195,8 +207,8 @@ test-sync: $(B)/bear_host.a
 	gcc $(HOSTCF) -Icommon -I$(BEAR)/inc tests/simcon.c tests/plat_host.c common/github_app.c $(CORE) $(B)/bear_host.a -o $(B)/simcon
 	python3 -B tests/test_sync.py $(B)/simcon
 # Against a fake GitHub (tests/fake_github.py).
-test-github: $(B)/bear_host.a
-	gcc $(HOSTCF) -Icommon -I$(BEAR)/inc tests/simcon.c tests/plat_host.c common/github_app.c $(CORE) $(B)/bear_host.a -o $(B)/simcon_gh
+test-github: $(B)/bear_host.a $(STB)/stb_image.h $(B)/romfs/icondb.bin
+	gcc $(HOSTCF) -DICONDB -Icommon -I$(BEAR)/inc -I$(STB) tests/simcon.c app/source/icondb.c tests/plat_host.c common/github_app.c $(CORE) $(B)/bear_host.a -lm -o $(B)/simcon_gh
 	python3 -B tests/test_github.py $(B)/simcon_gh
 
 clean:

@@ -3,6 +3,7 @@
 #include "music.h"
 #include "app.h"
 #include "ghapp.h"
+#include "icondb.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -1292,6 +1293,7 @@ int main(int argc, char **argv)
     for (u32 i = 0; i < sizeof(dirs) / sizeof(*dirs); i++) mkdir(dirs[i], 0777);
 
     langInit();
+    dbLoad("romfs:/icondb.bin");
     bool listOk = gamesLoadSelection();
     int fresh = 0;
     configLoad();

@@ -9,6 +9,7 @@ server's files and the repository's), so that updating never loses anything.
     python3 app/art/make_art.py   # icon, banner and app icons (Pillow)
     python3 app/art/logo.py       # logo, for the app, the web and the HOME menu
     python3 app/art/banner3d.py PYCGFX_FOLDER preview.png   # 3D model for the HOME menu
+    python3 app/art/icondb.py   # list of the games with a public icon: see inside
     python3 app/art/consoles.py   # console pictures, for the app and the web
 
 ## Releasing

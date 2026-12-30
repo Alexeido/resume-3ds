@@ -41,4 +41,6 @@ bool jobRunning(void);
 void jobCancel(void);           // finish as soon as possible, with SS_CANCELLED
 bool jobFinished(Job *out);     // true only once, when it finishes
 void jobWait(void);
+bool iconPublic(const SsConfig *cfg, u64 tid); // nobody has to upload it
+bool iconCheckDue(void);        // it has been a day since the public ones were last seen
 bool jobIcon(u64 *tid);         // the icon of this game, on another console, has just arrived on the SD card
