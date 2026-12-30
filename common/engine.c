@@ -300,22 +300,20 @@ static SsResult syncList(void)
     return writeList(SS_SYNCED_FILE, header) ? SS_OK : SS_ERR_IO;
 }
 
-static SsResult upload(uint64_t tid, SsGameState *g, uint32_t parent, const char *tmp)
+// `saved`: when the game wrote it. Deletes the package.
+static SsResult sendPack(uint64_t tid, SsGameState *g, uint32_t parent, const char *tmp, const PackInfo *info, uint32_t saved)
 {
     char path[192], t[17], d[65];
-    PackInfo info;
     int status;
     PlFile f;
     uint32_t size;
-    PlStatus st = packCreate(tid, tmp, &info);
-    if (st != PL_OK) return st == PL_BUSY ? SS_CANCELLED : SS_ERR_SAVE;
     ssFormatTid(tid, t);
-    toHex(info.digest, 32, d);
+    toHex(info->digest, 32, d);
     snprintf(path, sizeof(path), "/v1/save/%s?parent=%lu&digest=%s&saved=%lu&now=%lu", t, (unsigned long)parent, d,
-             (unsigned long)plSaveTime(tid), (unsigned long)plNow());
+             (unsigned long)saved, (unsigned long)plNow());
     if (!plOpenRead(tmp, &f, &size)) return SS_ERR_IO;
     SsReq q = {.method = "POST", .path = path, .file = f, .len = size, .maxReply = 64};
-    memcpy(q.sha, info.sha, 32);
+    memcpy(q.sha, info->sha, 32);
     SsResult r = ssRequest(&s_ses, &q, &status);
     plClose(f);
     plDelete(tmp);
@@ -324,11 +322,19 @@ static SsResult upload(uint64_t tid, SsGameState *g, uint32_t parent, const char
     if (status != 200) return SS_ERR_SERVER;
     g->base = g->remote = parent + 1;
     g->device[0] = '\0';
-    memcpy(g->digest, info.digest, 32);
+    memcpy(g->digest, info->digest, 32);
     g->status = ST_OK;
     plLight();
     plLog("%s: subida la version %lu (%lu KB)", t, (unsigned long)g->base, (unsigned long)(size / 1024));
     return SS_OK;
+}
+
+static SsResult upload(uint64_t tid, SsGameState *g, uint32_t parent, const char *tmp)
+{
+    PackInfo info;
+    PlStatus st = packCreate(tid, tmp, &info);
+    if (st != PL_OK) return st == PL_BUSY ? SS_CANCELLED : SS_ERR_SAVE;
+    return sendPack(tid, g, parent, tmp, &info, plSaveTime(tid));
 }
 
 // Unopened games already known to be impossible: don't download the package again.
@@ -541,5 +547,55 @@ SsResult ssSync(uint64_t only, bool *pending)
     ssClose();
     plNetDown();
     *pending = stop || left;
+    return r;
+}
+
+static SsResult sendLive(uint64_t tid, SsGameState *g, const char *tmp, const PackInfo *info, uint32_t saved, SsLive *what)
+{
+    if (!plNetUp()) { plNetDown(); return SS_OFFLINE; }
+    SsResult r = ssHello(&s_ses, &s_cfg);
+    if (r == SS_OK) r = syncList();
+    if (r == SS_OK) {
+        const Remote *rem = NULL;
+        for (uint32_t i = 0; i < s_remoteCount; i++) if (s_remote[i].tid == tid) rem = &s_remote[i];
+        *what = LIVE_LATER;
+        if (rem && rem->version == g->base) {
+            r = sendPack(tid, g, rem->version, tmp, info, saved);
+            // If another console got there first (g->status), nothing is written down: it is
+            // sorted out when the game closes.
+            if (r == SS_OK && g->status == ST_OK) {
+                *what = LIVE_UPLOADED;
+                if (!saveState(tid, g)) r = SS_ERR_IO;
+            }
+        }
+    }
+    ssClose();
+    plNetDown();
+    return r;
+}
+
+SsResult ssLive(uint64_t tid, SsLive *what)
+{
+    char tmp[64];
+    uint32_t len;
+    SsGameState g;
+    PackInfo info;
+    *what = LIVE_LATER;
+    if (plExists(SS_JOURNAL_FILE)) return SS_OK; // a write was left halfway: that comes first
+    ReadRes rd = readText(SS_CONFIG_FILE, s_text, sizeof(s_text), &len);
+    if (rd == RD_ERROR) return SS_ERR_IO;
+    if (rd == RD_MISSING || !ssConfigParse(&s_cfg, s_text, len)) return SS_NOT_PAIRED;
+    if (!loadState(tid, &g)) return SS_ERR_IO;
+
+    // Opened only once and as briefly as possible: the game may want to save at any moment.
+    ssGamePath(tmp, sizeof(tmp), SS_TMP_DIR, tid, ".sspk");
+    uint32_t saved = plSaveTime(tid);
+    PlStatus st = packCreate(tid, tmp, &info);
+    if (st != PL_OK) { *what = LIVE_UNREADABLE; return st == PL_BUSY ? SS_CANCELLED : SS_ERR_SAVE; }
+    SsResult r = SS_OK;
+    if (plSaveTime(tid) != saved) *what = LIVE_MOVING; // it was saving meanwhile: it could be half and half
+    else if (g.base && memcmp(info.digest, g.digest, 32) == 0) *what = LIVE_SAME;
+    else if (info.files) r = sendLive(tid, &g, tmp, &info, saved, what);
+    if (plExists(tmp)) plDelete(tmp);
     return r;
 }

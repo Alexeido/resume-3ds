@@ -436,6 +436,36 @@ def account(srv, data, a, b):
     a.write(M, {"main": b"sin fecha"}); eq(a.sync(SIM_CLOCK=5000), OK, a.out); eq(dates(0)[1], 0, "unknown stays unknown")
 
 
+def live(srv, data, a, b):
+    """The save of the game being played: only read, and only uploaded if nothing else is going on."""
+    SAME, UP, LATER, MOVING, NOREAD = range(5)
+    T = "0004000000077700"
+    def now(c, want, r=OK, **env):
+        eq(c.run("live", T, SIM_READONLY=1, SIM_TRACE=1, **env), r, c.out); eq(int(re.search(r"LIVE (\d)", c.out)[1]), want, c.out)
+        eq(list((c.sd / "tmp").iterdir()), []); return c.out
+    a.select(*a.selected(), T); a.write(T, {"main": b"uno", "d/x": b"2"}); eq(a.sync(), OK, a.out); b.select(*b.selected(), T); eq(b.sync(), OK, b.out)
+    now(a, SAME); a.write(T, {"main": b"dos", "d/x": b"2"})
+    assert "LIGHT" in now(a, UP); eq(a.state(T), ("O", 2, 2)); assert "READ" in now(a, SAME)
+    eq(a.sync(SIM_TRACE=1), OK); assert "LIGHT" not in a.out, a.out  # on closing there is nothing left to do
+    eq(b.sync(), OK, b.out); eq(b.read(T), {"main": b"dos", "d/x": b"2"})
+    # Nothing to connect to, or it can't be read: nothing changes, and it goes up later.
+    a.write(T, {"main": b"tres"}); before = a.state(T)
+    now(a, LATER, OFFLINE, SIM_OFFLINE=1); now(a, NOREAD, CANCEL, SIM_BUSY=T); eq(a.state(T), before); now(a, UP)
+    # The other console got ahead, or the game has emptied it: that is for when it closes.
+    eq(b.sync(), OK, b.out); b.write(T, {"main": b"otra"}); eq(b.sync(), OK, b.out); before = a.state(T)
+    a.write(T, {"main": b"cuatro"}); assert "NEWS" not in now(a, LATER); eq(a.state(T), before); eq(a.read(T), {"main": b"cuatro"})
+    a.sync(); eq(a.state(T)[0], "C"); a.ask(T, f"local {a.state(T)[2]}"); eq(a.sync(), OK, a.out)
+    a.write(T, {}); now(a, LATER); a.write(T, {"main": b"cinco"}); now(a, UP); eq(b.sync(), OK, b.out); eq(b.read(T), {"main": b"cinco"})
+    # First time ever, and a power cut at each write: on the next boot it is sorted out without asking.
+    N = "0004000000077800"; a.select(*a.selected(), N); a.write(N, {"main": b"nueva"}); T = N; now(a, UP); eq(a.state(N), ("O", 1, 1))
+    for n in range(1, 60):
+        a.write(N, {"main": b"corte %d" % n}); r = a.run("live", N, SIM_READONLY=1, SIM_CRASH=n)
+        eq(a.sync(), OK, a.out); eq(a.state(N)[0], "O"); eq(a.read(N), {"main": b"corte %d" % n})
+        if r == OK: break
+    assert 3 < n < 59, n
+    eq(b.sync(), OK, b.out); eq(b.read(T), {"main": b"corte %d" % n}) if (b.root / "saves" / T).exists() else None
+
+
 def comeback(srv, data):
     """The SD card died: the same console comes back empty, says who it was and gets everything back."""
     cli(data, "adduser", "sola", stdin="contrasena5\n")
@@ -573,6 +603,7 @@ try:
     a, b = tunnel(srv, data)
     history(srv, data, a, b)
     account(srv, data, a, b)
+    live(srv, data, a, b)
     comeback(srv, data)
     srv = upgrade(srv, data, a, b)
     web(srv, y)

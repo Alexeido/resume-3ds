@@ -11,6 +11,7 @@ static u64 s_app; // open game according to pm (0: none)
 static u32 s_pid = 1;
 static u8 s_media = MEDIATYPE_SD;
 static void (*s_during)(void);
+static uint32_t s_date;
 
 Result svcSendSyncRequest(Handle h)
 {
@@ -26,6 +27,10 @@ Result svcSendSyncRequest(Handle h)
 }
 static SsResult s_result = SS_OK;
 SsResult ssSync(uint64_t only, bool *pending) { (void)only; *pending = false; if (s_during) s_during(); return s_result; }
+SsResult ssLive(uint64_t tid, SsLive *what) { (void)tid; *what = LIVE_SAME; if (s_during) s_during(); return s_result; }
+uint32_t plSaveTime(uint64_t tid) { (void)tid; return s_date; }
+int plBattery(void) { return 5; }
+u32 g_readMs;
 void newsPost(bool show) { (void)show; }
 const char *ssResultText(SsResult r) { (void)r; return ""; }
 bool ssConfigParse(SsConfig *c, const char *t, size_t n) { (void)c; (void)t; (void)n; return true; }
@@ -108,6 +113,21 @@ static void idleAsked(void)
 static void idleNoWrite(void) { assert(!gateCanWrite() && !gateTake(A, true)); assert(gateTake(A, false)); gateDrop(); }
 static void idleQuiet(void) { assert(!gateCanWrite() && !gateTake(A, false)); }
 
+static int s_lives;
+static void whileOpen(void)
+{
+    s_lives++;
+    assert(!gateCanWrite() && !gateTake(A, true) && !gateTake(B, true) && !gateTake(B, false)); // only the open one, only to read
+    assert(gateTake(A, false)); gateDrop(); assert(!gateCancelled());
+}
+static void whileOpenAsked(void)
+{
+    s_lives++;
+    assert(gateTake(A, false)); assert(ask(A) == 1);  // reopened while it was being read: it waits
+    assert(gateCancelled()); gateDrop();
+}
+static int lives(u32 secs) { s_lives = 0; for (u32 i = 0; i < secs; i += 2) { mockTick += 2 * SEC; live(); } return s_lives; }
+
 int main(void)
 {
     g_hook = true;
@@ -154,6 +174,17 @@ int main(void)
     assert(app && g_appSessions == 1 && g_appAsked && gateCanWrite()); // with the app in the foreground, yes
     g_appSessions = 0; g_appAsked = false;
     g_hook = true; g_quietUntil = mockTick + SEC; s_during = idleQuiet; doSync(OP_IDLE, 0); // just booted
+
+    // The save of the open game: as soon as its date changes, and now and then just in case.
+    g_quietUntil = 0; mockTick += 100 * SEC; s_during = whileOpen; g_paired = true;
+    s_app = 0; refreshRunning("t"); assert(lives(120) == 0);
+    appear(X); assert(lives(120) == 0);
+    s_app = 0; refreshRunning("t"); appear(A); assert(lives(26) == 0 && lives(6) == 1 && lives(40) == 0);
+    s_date = 5; assert(lives(4) == 0 && lives(2) == 1 && lives(50) == 0);
+    s_result = SS_ERR_NET; s_date = 6; assert(lives(6) == 1 && lives(26) == 0 && lives(6) == 1); s_result = SS_OK;
+    s_during = whileOpenAsked; assert(lives(60) >= 1); g_pre.state = PRE_NONE; g_launchTid = 0;
+    assert(!gateTake(A, false) && !gateTake(A, true));    // outside of that, still untouchable
+    s_app = 0; refreshRunning("t");
 
     s_during = NULL; s_media = MEDIATYPE_GAME_CARD; appear(A); // the cartridge neither blocks nor syncs
     assert(g_run.active && g_run.tid == 0);

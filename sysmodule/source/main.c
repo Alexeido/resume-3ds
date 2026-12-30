@@ -8,6 +8,9 @@
 // Rule: a save is only touched if its game is neither open nor opening, and it is only
 // WRITTEN when nobody can open it unexpectedly: with the modified pm (which asks before
 // every game) or while the app is in the foreground, taking the game's place.
+//
+// The exception is SS_LIVE (off; `make LIVE=1`): the save of the open game is read, never
+// written, to upload it as soon as the game saves. Being tried out on consoles.
 
 #include <3ds.h>
 #include <stdarg.h>
@@ -15,6 +18,7 @@
 #include <string.h>
 #include "engine.h"
 #include "gate.h"
+#include "plat.h"
 
 #define NOTIF_TERMINATE  0x100u
 #define NOTIF_APP_START  0x10Cu
@@ -29,6 +33,14 @@
 #define IDLE_SYNC        (600 * SEC)
 #define RETRY_MIN        15
 #define RETRY_MAX        300
+#ifndef SS_LIVE
+#define SS_LIVE 0
+#endif
+#define LIVE_POLL        (2 * SEC)
+#define LIVE_FIRST       (30 * SEC)  // don't get in the way while the game loads
+#define LIVE_SETTLE      (4 * SEC)   // without changes, to call a save finished
+#define LIVE_BLIND       (60 * SEC)  // read it now and then even if its date hasn't changed: does the date work?
+#define LIVE_RETRY       (30 * SEC)
 
 // ---- Minimal startup: no APT, HID or application heap ----
 
@@ -58,7 +70,7 @@ void __appExit(void)
 
 // ---- State shared by the two threads (g_lock) ----
 
-typedef enum { OP_NONE, OP_IDLE, OP_APP, OP_PRE } Op;
+typedef enum { OP_NONE, OP_IDLE, OP_APP, OP_PRE, OP_LIVE } Op;
 typedef enum { PRE_NONE, PRE_ASKED, PRE_RUNNING, PRE_DONE } PreState;
 
 static LightLock g_lock;
@@ -84,7 +96,7 @@ static u32 g_eventId;
 
 static u64 now(void) { return svcGetSystemTick(); }
 
-static bool canWriteLocked(void) { return g_op == OP_PRE || g_appSessions > 0 || (g_hook && now() >= g_quietUntil); }
+static bool canWriteLocked(void) { return g_op != OP_LIVE && (g_op == OP_PRE || g_appSessions > 0 || (g_hook && now() >= g_quietUntil)); }
 
 bool gateCanWrite(void)
 {
@@ -103,7 +115,8 @@ bool gateTake(u64 tid, bool write)
     refreshRunning("comprobacion");
     LightLock_Lock(&g_lock);
     bool ok = !(g_run.active && g_run.tid == tid) && !(g_launchTid == tid && now() < g_launchUntil);
-    if (g_op == OP_PRE) ok = ok && !preExpired();
+    if (g_op == OP_LIVE) ok = !write && g_run.active && g_run.tid == tid; // the open one, and only to read it
+    else if (g_op == OP_PRE) ok = ok && !preExpired();
     else if (g_op == OP_IDLE) ok = ok && now() >= g_quietUntil;
     if (write) ok = ok && canWriteLocked();
     if (ok) g_busyTid = tid;
@@ -321,6 +334,46 @@ static void doSync(Op op, u64 only)
     }
 }
 
+// The save of the game being played. Called every LIVE_POLL.
+static void live(void)
+{
+    static u32 pid, date;
+    static u64 due, blind;
+    static int battery = -1;
+    static const char *const text[] = {"igual", "SUBIDA", "se deja para el cierre", "estaba guardando", "NO SE PUEDE LEER"};
+    u64 tid = g_run.tid, t = now();
+    char id[17];
+    LightLock_Lock(&g_lock);
+    bool chosen = g_run.active && tid && g_paired && ssListContains(&g_games, tid);
+    LightLock_Unlock(&g_lock);
+    if (!chosen) return;
+    ssFormatTid(tid, id);
+    u32 d = plSaveTime(tid);
+    if (pid != g_run.pid) { pid = g_run.pid; date = d; due = 0; blind = t + LIVE_FIRST; battery = -1; }
+    int b = plBattery();
+    if (b != battery) { logLine("EN JUEGO bateria %d", b); battery = b; }
+    if (d != date) { logLine("EN JUEGO %s: cambia la fecha de la partida", id); date = d; due = t + LIVE_SETTLE; }
+    bool byDate = due && t >= due;
+    if (!byDate && t < blind) return;
+
+    LightLock_Lock(&g_lock);
+    g_op = OP_LIVE;
+    LightLock_Unlock(&g_lock);
+    SsLive what;
+    g_readMs = 0;
+    SsResult r = ssLive(tid, &what);
+    newsPost(false);
+    LightLock_Lock(&g_lock);
+    g_op = OP_NONE;
+    LightLock_Unlock(&g_lock);
+    reloadList();
+    logLine("EN JUEGO %s: %s (por %s; leer %lu ms, todo %lu ms; %s)", id, text[what], byDate ? "fecha" : "tiempo", g_readMs,
+            (u32)((now() - t) / (SEC / 1000)), ssResultText(r));
+    blind = now() + LIVE_BLIND;
+    // Still to be uploaded: soon again. (If it can't be read, trying every minute is enough.)
+    due = what == LIVE_MOVING ? now() + LIVE_SETTLE : r != SS_OK && what != LIVE_UNREADABLE ? now() + LIVE_RETRY : 0;
+}
+
 static void worker(void *arg)
 {
     (void)arg;
@@ -342,7 +395,7 @@ static void worker(void *arg)
         s64 wait = 500 * 1000 * 1000LL;
         if (!g_pmRetry) {
             u64 left = g_nextSync > t ? g_nextSync - t : 0;
-            if (g_run.active) left = 5 * SEC; // safety net in case an exit isn't notified
+            if (g_run.active) left = SS_LIVE ? LIVE_POLL : 5 * SEC; // safety net in case an exit isn't notified
             wait = (s64)(left / (SEC / 1000)) * 1000 * 1000;
             if (wait < 10 * 1000 * 1000LL) wait = 10 * 1000 * 1000LL;
         }
@@ -375,6 +428,7 @@ static void worker(void *arg)
         if (app) doSync(OP_APP, 0);
         // With a game open nothing gets started: the Wi-Fi is all its own.
         else if (!pre && !g_run.active && now() >= g_nextSync) doSync(OP_IDLE, 0);
+        else if (SS_LIVE && !pre && g_run.active) live();
     }
     logLine("---- detenido");
 }
