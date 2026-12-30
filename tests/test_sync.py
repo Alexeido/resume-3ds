@@ -434,20 +434,27 @@ def account(srv, data, a, b):
         for clock in (0, 7200, 12345, -25 * 365 * 86400):
             made, saved = dates(clock); near(made, time.time()); near(saved, time.time() - ago)
     a.write(M, {"main": b"sin fecha"}); eq(a.sync(SIM_CLOCK=5000), OK, a.out); eq(dates(0)[1], 0, "unknown stays unknown")
+    # The file keeps an old date: when it was last played counts, unless the file is newer.
+    now = int(time.time())
+    a.write(M, {"main": b"jugada"}); eq(a.sync(SIM_TIME=now - 90000, SIM_PLAYED=now - 60), OK, a.out); assert abs(dates(0)[1] - (now - 60)) <= 3, dates(0)
+    a.write(M, {"main": b"copiada"}); eq(a.sync(SIM_TIME=now - 30, SIM_PLAYED=now - 60), OK, a.out); assert abs(dates(0)[1] - (now - 30)) <= 3, dates(0)
 
 
 def live(srv, data, a, b):
     """The save of the game being played: only read, and only uploaded if nothing else is going on."""
     SAME, UP, LATER, MOVING, NOREAD = range(5)
     T = "0004000000077700"
-    def now(c, want, r=OK, **env):
-        eq(c.run("live", T, SIM_READONLY=1, SIM_TRACE=1, **env), r, c.out); eq(int(re.search(r"LIVE (\d)", c.out)[1]), want, c.out)
+    def now(c, want, r=OK, *how, **env):
+        eq(c.run("live", T, *how, SIM_READONLY=1, SIM_TRACE=1, **env), r, c.out); eq(int(re.search(r"LIVE (\d)", c.out)[1]), want, c.out)
         eq(list((c.sd / "tmp").iterdir()), []); return c.out
     a.select(*a.selected(), T); a.write(T, {"main": b"uno", "d/x": b"2"}); eq(a.sync(), OK, a.out); b.select(*b.selected(), T); eq(b.sync(), OK, b.out)
     now(a, SAME); a.write(T, {"main": b"dos", "d/x": b"2"})
     assert "LIGHT" in now(a, UP); eq(a.state(T), ("O", 2, 2)); assert "READ" in now(a, SAME)
     eq(a.sync(SIM_TRACE=1), OK); assert "LIGHT" not in a.out, a.out  # on closing there is nothing left to do
     eq(b.sync(), OK, b.out); eq(b.read(T), {"main": b"dos", "d/x": b"2"})
+    # The game saves while it is being read: it isn't uploaded until it reads the same twice.
+    a.write(T, {"main": b"dos y medio"}); now(a, MOVING, SIM_MOVING=1); eq(a.state(T), ("O", 2, 2)); now(a, UP); eq(b.sync(), OK, b.out)
+    eq(b.read(T), {"main": b"dos y medio+"}); a.write(T, {"main": b"con la tapa cerrada"}); eq(now(a, UP, OK, "paused").count("READ"), 1)
     # Nothing to connect to, or it can't be read: nothing changes, and it goes up later.
     a.write(T, {"main": b"tres"}); before = a.state(T)
     now(a, LATER, OFFLINE, SIM_OFFLINE=1); now(a, NOREAD, CANCEL, SIM_BUSY=T); eq(a.state(T), before); now(a, UP)

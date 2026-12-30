@@ -11,13 +11,13 @@ static u64 s_app; // open game according to pm (0: none)
 static u32 s_pid = 1;
 static u8 s_media = MEDIATYPE_SD;
 static void (*s_during)(void);
-static uint32_t s_date;
 
 Result svcSendSyncRequest(Handle h)
 {
     (void)h;
     u32 id = mockCmd[0] >> 16;
     FS_ProgramInfo i = {.programId = s_app, .mediaType = s_media};
+    if (id == SS_PM_QUERY) { mockCmd[1] = 0; mockCmd[2] = id; return 0; }
     assert(id == 0x100);
     mockCmd[0] = IPC_MakeHeader(id, 7, 0);
     mockCmd[1] = s_app ? 0 : 0x80000000u | RS_NOTFOUND << 21;
@@ -26,23 +26,35 @@ Result svcSendSyncRequest(Handle h)
     return 0;
 }
 static SsResult s_result = SS_OK;
-SsResult ssSync(uint64_t only, bool *pending) { (void)only; *pending = false; if (s_during) s_during(); return s_result; }
-SsResult ssLive(uint64_t tid, SsLive *what) { (void)tid; *what = LIVE_SAME; if (s_during) s_during(); return s_result; }
-uint32_t plSaveTime(uint64_t tid) { (void)tid; return s_date; }
-int plBattery(void) { return 5; }
-u32 g_readMs;
+static int s_syncs;
+static bool s_paused;
+SsResult ssSync(uint64_t only, bool *pending) { (void)only; s_syncs++; s_paused = false; *pending = false; if (s_during) s_during(); return s_result; }
+static SsLive s_what = LIVE_SAME;
+SsResult ssLive(uint64_t tid, bool paused, SsLive *what) { (void)tid; s_paused = paused; *what = s_what; if (s_during) s_during(); return s_result; }
+static u32 s_mark, s_battery = 5, s_answers, s_timers;
+static bool s_mute;
+u32 plSaveMark(u64 tid) { (void)tid; return s_mark; }
+u32 plNow(void) { return (u32)(mockTick / SEC); }
+int plBattery(void) { return (int)s_battery; }
+bool plSleepReply(void) { s_answers += !s_mute; return !s_mute; }
+Result svcCreateTimer(Handle *h, int t) { (void)t; *h = 3; return 0; }
+Result svcSetTimer(Handle h, s64 first, s64 every) { (void)h; assert(first > 0 && every == 0); s_timers++; return 0; }
 void newsPost(bool show) { (void)show; }
 const char *ssResultText(SsResult r) { (void)r; return ""; }
 bool ssConfigParse(SsConfig *c, const char *t, size_t n) { (void)c; (void)t; (void)n; return true; }
 Result srvInit(void) { return 0; } void srvExit(void) {} Result fsInit(void) { return 0; } void fsExit(void) {} void svcExitProcess(void) {}
 Result svcSignalEvent(Handle h) { (void)h; return 0; } Result svcCreateEvent(Handle *h, int t) { (void)h; (void)t; return 0; }
-void svcSleepThread(s64 n) { (void)n; } Result svcWaitSynchronization(Handle h, s64 n) { (void)h; (void)n; return 0; }
+void svcSleepThread(s64 n) { (void)n; } static void (*s_wait)(s64);
+Result svcWaitSynchronization(Handle h, s64 n) { (void)h; if (s_wait) s_wait(n); return 0; }
 Result svcCloseHandle(Handle h) { (void)h; return 0; } Result svcGetSystemInfo(s64 *o, u32 a, s32 b) { (void)a; (void)b; *o = 0; return 0; }
-Result svcReplyAndReceive(s32 *i, const Handle *h, s32 n, Handle r) { (void)i; (void)h; (void)n; (void)r; return -1; }
+static const int *s_script; // what the main thread gets: a notification, or -1 for the timer
+Result svcReplyAndReceive(s32 *i, const Handle *h, s32 n, Handle r) { (void)h; (void)r; assert(n == 3); if (!s_script || !*s_script) return -1; *i = *s_script < 0 ? 2 : 0; s_script += *s_script < 0; return 0; }
 Result svcAcceptSession(Handle *s, Handle p) { (void)s; (void)p; return -1; }
 Result svcCreatePort(Handle *s, Handle *c, const char *n, s32 m) { (void)s; (void)c; (void)n; (void)m; return -1; }
 Result srvGetServiceHandle(Handle *h, const char *n) { (void)n; *h = 1; return 0; } void srvSetBlockingPolicy(bool b) { (void)b; }
-Result srvSubscribe(u32 i) { (void)i; return 0; } Result srvReceiveNotification(u32 *i) { (void)i; return -1; } Result srvEnableNotification(Handle *h) { (void)h; return 0; }
+static int s_subs;
+Result srvSubscribe(u32 i) { (void)i; s_subs++; return 0; } Result srvUnsubscribe(u32 i) { (void)i; s_subs--; return 0; }
+ Result srvReceiveNotification(u32 *i) { *i = (u32)*s_script++; return 0; } Result srvEnableNotification(Handle *h) { (void)h; return 0; }
 u64 osGetTime(void) { return 0; } u32 osGetMemRegionFree(int r) { (void)r; return 0; }
 Thread threadCreate(void (*f)(void *), void *a, size_t s, int p, int c, bool d) { (void)f; (void)a; (void)s; (void)p; (void)c; (void)d; return 0; }
 Result threadJoin(Thread t, u64 n) { (void)t; (void)n; return 0; } FS_Path fsMakePath(int t, const void *p) { return (FS_Path){t, 0, p}; }
@@ -126,7 +138,36 @@ static void whileOpenAsked(void)
     assert(gateTake(A, false)); assert(ask(A) == 1);  // reopened while it was being read: it waits
     assert(gateCancelled()); gateDrop();
 }
-static int lives(u32 secs) { s_lives = 0; for (u32 i = 0; i < secs; i += 2) { mockTick += 2 * SEC; live(); } return s_lives; }
+static int lives(u32 secs) { s_lives = 0; for (u32 i = 0; i < secs; i += 5) { mockTick += 5 * SEC; live(false, false); } return s_lives; }
+
+// The worker's loop, second by second: with A open, the lid closes at 100 s and opens at 200 s.
+static u64 s_from;
+static u32 s_rounds, s_syncedAt[8], s_answeredAt, s_readAt;
+static bool s_late;
+static u32 secs(void) { return (u32)((mockTick - s_from) / SEC); }
+static void lidRead(void) { s_readAt = secs(); if (s_late && s_paused) { mockTick += 20 * SEC; assert(sleepAnswer()); } mockTick += 2 * SEC; }
+static void lid(s64 ns)
+{
+    static int before;
+    if (!s_rounds++) { s_from = mockTick; before = s_syncs; }
+    if (s_syncs != before) { before = s_syncs; for (u32 i = 0; i < 8; i++) if (!s_syncedAt[i]) { s_syncedAt[i] = secs(); break; } }
+    if (s_answers && !s_answeredAt) s_answeredAt = secs();
+    u32 was = secs();
+    mockTick += (u64)ns * (SEC / 1000000) / 1000;
+    if (was < 100 && secs() >= 100) { s_mark = 50; s_what = LIVE_UPLOADED; const int asked[] = {NOTIF_SLEEP, 0}; s_script = asked; serve(1, 2); }
+    if (was < 200 && secs() >= 200) { const int opened[] = {NOTIF_AWAKE, 0}; s_script = opened; serve(1, 2); }
+    if (secs() > 400) g_quit = true;
+}
+static void theLid(bool late, SsResult r)
+{
+    s_app = A; s_pid++; s_mark = 49; s_what = LIVE_SAME; s_late = late; s_result = r; s_during = lidRead; s_wait = lid;
+    s_rounds = s_answers = s_answeredAt = s_readAt = 0; memset(s_syncedAt, 0, sizeof(s_syncedAt)); g_quit = false; s_timers = 0;
+    worker(NULL);
+    assert(s_answers == 1 && g_sleep == SLEEP_NO && s_timers == 1);
+    assert(s_answeredAt >= 100 && s_answeredAt <= (late ? 135 : 108));
+    assert(s_rounds < 130); // no spinning
+    s_wait = NULL; s_during = NULL; s_result = SS_OK;
+}
 
 int main(void)
 {
@@ -175,15 +216,46 @@ int main(void)
     g_appSessions = 0; g_appAsked = false;
     g_hook = true; g_quietUntil = mockTick + SEC; s_during = idleQuiet; doSync(OP_IDLE, 0); // just booted
 
-    // The save of the open game: as soon as its date changes, and now and then just in case.
-    g_quietUntil = 0; mockTick += 100 * SEC; s_during = whileOpen; g_paired = true;
+    // The save of the open game. First look after 30 s; then every minute, but it is only read if it has changed.
+    g_quietUntil = 0; mockTick += 100 * SEC; s_during = whileOpen; g_paired = g_live = true; s_mark = 1;
     s_app = 0; refreshRunning("t"); assert(lives(120) == 0);
     appear(X); assert(lives(120) == 0);
-    s_app = 0; refreshRunning("t"); appear(A); assert(lives(26) == 0 && lives(6) == 1 && lives(40) == 0);
-    s_date = 5; assert(lives(4) == 0 && lives(2) == 1 && lives(50) == 0);
-    s_result = SS_ERR_NET; s_date = 6; assert(lives(6) == 1 && lives(26) == 0 && lives(6) == 1); s_result = SS_OK;
-    s_during = whileOpenAsked; assert(lives(60) >= 1); g_pre.state = PRE_NONE; g_launchTid = 0;
+    s_app = 0; refreshRunning("t"); appear(A); assert(lives(30) == 0 && lives(5) == 1 && lives(600) == 0);
+    s_mark = 2; s_what = LIVE_UPLOADED; assert(lives(65) == 1);
+    s_mark = 3; assert(lives(890) == 0 && lives(15) == 1);         // at most one upload every 15 minutes
+    s_mark = 4; s_battery = 2; assert(lives(60) == 0); s_battery = 1; assert(lives(5) == 1); // except when it starts blinking
+    s_mark = 5; assert(lives(60) == 0);                            // and only once
+    s_lives = 0; live(true, true); assert(s_lives == 1 && s_paused); live(true, true); assert(s_lives == 1); // or on closing the lid
+    s_mark = 6; assert(lives(890) == 0); s_what = LIVE_MOVING; assert(lives(10) == 1 && !s_paused && lives(5) == 1); // saving right now
+    s_result = SS_ERR_NET; s_what = LIVE_LATER; assert(lives(5) == 1 && lives(55) == 0 && lives(5) == 1 && lives(115) == 0 && lives(5) == 1);
+    s_result = SS_OK; s_what = LIVE_SAME; assert(lives(300) == 1 && lives(300) == 0);
+    s_mark = 0; assert(lives(900) >= 3 && lives(3600) <= 13);      // there is no way to know without reading it: less and less often
+    g_live = false; assert(lives(900) == 0); live(true, true); assert(s_lives == 0); g_live = true;
+    s_during = whileOpenAsked; assert(lives(300) >= 1); g_pre.state = PRE_NONE; g_launchTid = 0;
     assert(!gateTake(A, false) && !gateTake(A, true));    // outside of that, still untouchable
+    assert(gatePlayed(A) == plNow() && gatePlayed(B) == 0);
+    u32 closed = plNow(); s_app = 0; refreshRunning("t"); mockTick += 500 * SEC; assert(gatePlayed(A) == closed);
+
+    // The lid: exactly one answer, sooner or later.
+    s_during = NULL; s_answers = s_timers = 0;
+    sleepAsked(); assert(s_answers == 1 && s_timers == 0 && !sleepAnswer());         // nothing to upload: right away
+    appear(X); sleepAsked(); assert(s_answers == 2 && s_timers == 0);
+    s_app = 0; refreshRunning("t"); appear(A); sleepAsked(); assert(s_answers == 2 && s_timers == 1 && g_sleep == SLEEP_ASKED);
+    assert(sleepAnswer() && s_answers == 3 && !sleepAnswer() && s_answers == 3);    // the worker or the timer, whoever comes first
+    g_live = false; sleepAsked(); assert(s_answers == 4 && s_timers == 1);
+    g_op = OP_IDLE; sleepAsked(); assert(s_answers == 4 && s_timers == 2 && sleepAnswer()); g_op = OP_NONE; g_live = true;
+    s_mute = true; sleepAsked(); sleepAnswer(); assert(g_sleep == SLEEP_ASKED && s_timers == 4); // it couldn't be said: again
+    s_mute = false; assert(sleepAnswer() && s_answers == 6 && g_sleep == SLEEP_NO);
+    // It is only listened to if it is going to be used, and never beyond what sm allows (17 with the one for opening).
+    g_canSleep = true; s_subs = 0; watchSleep(true); watchSleep(true); assert(s_subs == 2 && s_subs + 1 + NOTIF_APP_ENDS <= 17); watchSleep(false); assert(s_subs == 0);
+    s_app = 0; refreshRunning("t");
+    theLid(false, SS_OK); assert(s_syncedAt[0] >= 205 && s_syncedAt[0] <= 215 && !s_syncedAt[1]); // on opening it, once
+    theLid(true, SS_OK);                       // it takes too long: the main thread answers, and only once
+    theLid(false, SS_ERR_NET); assert(s_syncedAt[3] && s_syncedAt[3] < 290 && !s_syncedAt[4]); // the Wi-Fi isn't back yet: a few tries
+    // Nothing to upload: the main thread answers on its own.
+    const int alone[] = {NOTIF_SLEEP, NOTIF_AWAKE, NOTIF_SLEEP, 0}; s_script = alone; s_answers = 0; s_app = 0; refreshRunning("t"); g_quit = false; serve(1, 2);
+    assert(s_answers == 2 && g_awake);
+    const int slow[] = {NOTIF_SLEEP, -1, -1, 0}; s_script = slow; s_answers = 0; appear(A); serve(1, 2); assert(s_answers == 1);
     s_app = 0; refreshRunning("t");
 
     s_during = NULL; s_media = MEDIATYPE_GAME_CARD; appear(A); // the cartridge neither blocks nor syncs

@@ -71,8 +71,6 @@ bool plCanWrite(void) { return gateCanWrite(); }
 
 static uint64_t s_held;
 static PlFormat s_format; // of the last one opened for reading
-static u64 s_opened;
-u32 g_readMs;
 
 PlStatus plHold(uint64_t tid)
 {
@@ -89,7 +87,6 @@ PlStatus plSaveOpen(uint64_t tid, bool write, PlSave *s)
     FS_Path p = {PATH_BINARY, sizeof(path), path};
     FS_Archive a;
     if (s_held ? s_held != tid : write || !gateTake(tid, false)) return PL_BUSY;
-    s_opened = svcGetSystemTick();
     u32 total;
     s_format = (PlFormat){0};
     if (!write && R_FAILED(FSUSER_GetFormatInfo(&total, &s_format.dirs, &s_format.files, &s_format.dup, ARCHIVE_USER_SAVEDATA, p)))
@@ -132,7 +129,6 @@ PlStatus plSaveCreate(uint64_t tid, PlFormat f)
 void plSaveClose(PlSave s)
 {
     FSUSER_CloseArchive(s);
-    g_readMs = (u32)((svcGetSystemTick() - s_opened) / (SYSCLOCK_ARM11 / 1000));
     if (!s_held) gateDrop();
 }
 
@@ -280,6 +276,7 @@ bool plCancelled(void) { return gateCancelled(); }
 
 void plServerAlive(void) { gateServerAlive(); }
 uint32_t plAppEpoch(void) { return gateEpoch(); }
+uint32_t plPlayed(uint64_t tid) { return gatePlayed(tid); }
 
 // ---- Notifications in the HOME menu ----
 
@@ -391,6 +388,19 @@ int plBattery(void)
     int level = R_SUCCEEDED(svcSendSyncRequest(ptm)) && R_SUCCEEDED((Result)cmd[1]) ? (int)(cmd[2] & 0xFF) : -1;
     svcCloseHandle(ptm);
     return level;
+}
+
+bool plSleepReply(void)
+{
+    Handle ptm;
+    if (R_FAILED(srvGetServiceHandle(&ptm, "ptm:sysm"))) return false;
+    u32 *cmd = getThreadCommandBuffer();
+    cmd[0] = IPC_MakeHeader(0x402, 1, 2); // ReplyToSleepQuery: don't refuse it
+    cmd[1] = 0;
+    cmd[2] = IPC_Desc_CurProcessId();
+    bool sent = R_SUCCEEDED(svcSendSyncRequest(ptm)); // if ptm says it is no longer waiting, fine too
+    svcCloseHandle(ptm);
+    return sent;
 }
 
 void plLog(const char *fmt, ...)

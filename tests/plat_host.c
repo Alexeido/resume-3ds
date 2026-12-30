@@ -3,6 +3,7 @@
 //   SIM_CRASH=n  power cut right before write n
 //   SIM_FAIL=n   only write n fails
 //   SIM_TIME=n   date of the saves
+//   SIM_PLAYED=n when the game was last open; SIM_MOVING the game saves while its save is being read
 //   SIM_NOFORMAT the console won't create saves; SIM_MISSING=<TID> not installed
 //   SIM_GITHUB=port  fake GitHub at 127.0.0.1 (tests/fake_github.py)
 //   SIM_OFFLINE, SIM_BUSY=<TID>, SIM_COUNT=file (stores how many writes there were)
@@ -110,7 +111,17 @@ PlStatus plSaveOpen(uint64_t tid, bool write, PlSave *s)
     *s = tid;
     return PL_OK;
 }
-void plSaveClose(PlSave s) { (void)s; }
+void plSaveClose(PlSave s)
+{
+    if (!getenv("SIM_MOVING")) return;
+    unsetenv("SIM_MOVING");
+    char p[2100];
+    snprintf(p, sizeof(p), "%s/main", inSave(s, NULL));
+    FILE *f = fopen(p, "ab");
+    if (!f) abort();
+    fputs("+", f);
+    fclose(f);
+}
 
 static const char *formatPath(uint64_t tid)
 {
@@ -253,5 +264,6 @@ void plLog(const char *fmt, ...)
 uint32_t plNow(void) { return (uint32_t)time(NULL) + (uint32_t)env("SIM_CLOCK"); } // SIM_CLOCK: how many seconds it runs ahead
 // SIM_TIME: by that same clock. SIM_AGO: how long ago it was.
 uint32_t plSaveTime(uint64_t tid) { (void)tid; return getenv("SIM_AGO") ? plNow() - (uint32_t)env("SIM_AGO") : (uint32_t)env("SIM_TIME"); }
+uint32_t plPlayed(uint64_t tid) { (void)tid; return (uint32_t)env("SIM_PLAYED"); }
 void plNews(uint64_t tid, PlNewsKind kind) { (void)tid; if (getenv("SIM_TRACE")) printf("NEWS %d\n", kind); }
 void plLight(void) { if (getenv("SIM_TRACE")) puts("LIGHT"); }

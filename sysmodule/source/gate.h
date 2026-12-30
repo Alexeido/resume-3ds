@@ -9,8 +9,10 @@ bool gateCancelled(void);
 void gateServerAlive(void);  // it has answered: the waiting game can wait a little longer
 u32 gateEpoch(void);         // changes every time an application opens or closes
 FS_Archive gateSd(void);
-extern u32 g_readMs;          // how long the last save read was open
+u32 gatePlayed(u64 tid);      // when that game was last open; 0: not since turning the console on
 int plBattery(void);         // 5 full ... 1 blinking red, 0 empty; -1 unknown
+bool plSleepReply(void);     // "ready to sleep". false: it couldn't be said, try again
+u32 plSaveMark(u64 tid);     // changes when the game saves; 0: unknown (common/savetime_3ds.c)
 void newsPost(bool show);     // announces the latest change in the HOME menu, or forgets it
 void logLine(const char *fmt, ...);
 void logV(const char *fmt, __builtin_va_list ap);

@@ -18,6 +18,8 @@
 #define SS_LOG_OLD      SS_DIR "/log.old.txt"
 #define SS_DISABLE_FILE SS_DIR "/disabled"     // if it exists, the sysmodule exits on its own
 
+#define SS_NOLIVE_FILE  SS_DIR "/live.off"     // if it exists, nothing is uploaded while playing or on closing the lid
+
 #define SS_SYNCED_FILE  SS_DIR "/games.synced" // the list as it was left on the server
 #define SS_CONFIG_FILE  SS_DIR "/server.txt"   // server, port and identity of the console
 #define SS_STATE_DIR    SS_DIR "/state"        // one file per game

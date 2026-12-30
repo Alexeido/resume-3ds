@@ -40,5 +40,6 @@ SsResult ssSync(uint64_t only, bool *pending);
 
 // Uploads the save of the game being played, which is only read. Whatever isn't a plain upload
 // (a newer one in the cloud, a conflict, an empty save) is left for when the game closes.
+// paused: the game is stopped and can't be saving meanwhile.
 typedef enum { LIVE_SAME, LIVE_UPLOADED, LIVE_LATER, LIVE_MOVING, LIVE_UNREADABLE } SsLive;
-SsResult ssLive(uint64_t tid, SsLive *what);
+SsResult ssLive(uint64_t tid, bool paused, SsLive *what);

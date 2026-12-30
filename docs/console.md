@@ -56,6 +56,24 @@ With your own server, both the server and the app need this version.
 About 20 seconds after turning the console on, if there is Wi-Fi, everything pending is downloaded
 without opening any game. It checks again when you open a game, just in case. This needs autostart.
 
+## While you play
+
+There is no need to close the game for its save to go up. With autostart on:
+
+- About a minute after the game saves, the save is uploaded. After that, at most once every 15 minutes.
+- **On closing the lid**, right away if there is anything new. The console goes to sleep when the
+  upload finishes, or after 15 seconds at most. While it sleeps, nothing runs.
+- **On opening it**, everything is synced a few seconds later, when the Wi-Fi is back. The save of a
+  game that is open is never replaced: a newer one from another console has to wait until you close it.
+- When the battery light starts blinking red, right away as well.
+- On closing the game, always.
+
+The save of the open game is only read. If two reads in a row don't match, the game was saving, and it
+is tried again later. What you haven't saved in the game can't be uploaded.
+
+To turn it off: *Ajustes → Subir mientras juegas* (Settings → Upload while playing). Saves then go up
+only when you close the game, and the lid is no longer watched.
+
 ## Light and notifications
 
 Every time a save is uploaded or downloaded, the notification light pulses **purple** three times.

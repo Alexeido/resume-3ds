@@ -329,12 +329,19 @@ static SsResult sendPack(uint64_t tid, SsGameState *g, uint32_t parent, const ch
     return SS_OK;
 }
 
+// When the save is from, to compare it with the ones on other consoles.
+static uint32_t savedAt(uint64_t tid)
+{
+    uint32_t file = plSaveTime(tid), played = plPlayed(tid);
+    return played > file ? played : file;
+}
+
 static SsResult upload(uint64_t tid, SsGameState *g, uint32_t parent, const char *tmp)
 {
     PackInfo info;
     PlStatus st = packCreate(tid, tmp, &info);
     if (st != PL_OK) return st == PL_BUSY ? SS_CANCELLED : SS_ERR_SAVE;
-    return sendPack(tid, g, parent, tmp, &info, plSaveTime(tid));
+    return sendPack(tid, g, parent, tmp, &info, savedAt(tid));
 }
 
 // Unopened games already known to be impossible: don't download the package again.
@@ -550,7 +557,7 @@ SsResult ssSync(uint64_t only, bool *pending)
     return r;
 }
 
-static SsResult sendLive(uint64_t tid, SsGameState *g, const char *tmp, const PackInfo *info, uint32_t saved, SsLive *what)
+static SsResult sendLive(uint64_t tid, SsGameState *g, const char *tmp, const PackInfo *info, SsLive *what)
 {
     if (!plNetUp()) { plNetDown(); return SS_OFFLINE; }
     SsResult r = ssHello(&s_ses, &s_cfg);
@@ -560,7 +567,7 @@ static SsResult sendLive(uint64_t tid, SsGameState *g, const char *tmp, const Pa
         for (uint32_t i = 0; i < s_remoteCount; i++) if (s_remote[i].tid == tid) rem = &s_remote[i];
         *what = LIVE_LATER;
         if (rem && rem->version == g->base) {
-            r = sendPack(tid, g, rem->version, tmp, info, saved);
+            r = sendPack(tid, g, rem->version, tmp, info, savedAt(tid));
             // If another console got there first (g->status), nothing is written down: it is
             // sorted out when the game closes.
             if (r == SS_OK && g->status == ST_OK) {
@@ -574,12 +581,12 @@ static SsResult sendLive(uint64_t tid, SsGameState *g, const char *tmp, const Pa
     return r;
 }
 
-SsResult ssLive(uint64_t tid, SsLive *what)
+SsResult ssLive(uint64_t tid, bool paused, SsLive *what)
 {
     char tmp[64];
     uint32_t len;
     SsGameState g;
-    PackInfo info;
+    PackInfo info, again;
     *what = LIVE_LATER;
     if (plExists(SS_JOURNAL_FILE)) return SS_OK; // a write was left halfway: that comes first
     ReadRes rd = readText(SS_CONFIG_FILE, s_text, sizeof(s_text), &len);
@@ -589,13 +596,17 @@ SsResult ssLive(uint64_t tid, SsLive *what)
 
     // Opened only once and as briefly as possible: the game may want to save at any moment.
     ssGamePath(tmp, sizeof(tmp), SS_TMP_DIR, tid, ".sspk");
-    uint32_t saved = plSaveTime(tid);
     PlStatus st = packCreate(tid, tmp, &info);
     if (st != PL_OK) { *what = LIVE_UNREADABLE; return st == PL_BUSY ? SS_CANCELLED : SS_ERR_SAVE; }
     SsResult r = SS_OK;
-    if (plSaveTime(tid) != saved) *what = LIVE_MOVING; // it was saving meanwhile: it could be half and half
-    else if (g.base && memcmp(info.digest, g.digest, 32) == 0) *what = LIVE_SAME;
-    else if (info.files) r = sendLive(tid, &g, tmp, &info, saved, what);
+    if (g.base && memcmp(info.digest, g.digest, 32) == 0) *what = LIVE_SAME;
+    else if (info.files) {
+        // The game may have been saving meanwhile: it only counts if it reads the same twice.
+        st = paused ? PL_OK : packCreate(tid, NULL, &again);
+        if (st != PL_OK) { *what = LIVE_UNREADABLE; r = st == PL_BUSY ? SS_CANCELLED : SS_ERR_SAVE; }
+        else if (!paused && memcmp(info.digest, again.digest, 32) != 0) *what = LIVE_MOVING;
+        else r = sendLive(tid, &g, tmp, &info, what);
+    }
     if (plExists(tmp)) plDelete(tmp);
     return r;
 }

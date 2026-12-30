@@ -51,6 +51,8 @@ AccessControlInfo:
     CreateEvent: 23
     SignalEvent: 24
     ClearEvent: 25
+    CreateTimer: 26
+    SetTimer: 27
     CreateMemoryBlock: 30
     MapMemoryBlock: 31
     UnmapMemoryBlock: 32

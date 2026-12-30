@@ -9,8 +9,9 @@
 // WRITTEN when nobody can open it unexpectedly: with the modified pm (which asks before
 // every game) or while the app is in the foreground, taking the game's place.
 //
-// The exception is SS_LIVE (off; `make LIVE=1`): the save of the open game is read, never
-// written, to upload it as soon as the game saves. Being tried out on consoles.
+// The exception is live(): the save of the open game is read, never written, to upload it now and
+// then, when the battery runs low and when the lid is closed. For that last one the console is
+// kept awake for a moment: whatever happens, SLEEP_MAX later it is told to go ahead.
 
 #include <3ds.h>
 #include <stdarg.h>
@@ -23,6 +24,9 @@
 #define NOTIF_TERMINATE  0x100u
 #define NOTIF_APP_START  0x10Cu
 #define NOTIF_APP_END    0x110u // 0x110-0x11F depending on how the game was launched
+#define NOTIF_APP_ENDS   14     // up to 0x11D: see main()
+#define NOTIF_SLEEP      0x101u // the lid has been closed: it waits for everyone's answer
+#define NOTIF_AWAKE      0x106u
 #define LOG_MAX_BYTES    (256 * 1024)
 #define SEC              ((u64)SYSCLOCK_ARM11)
 #define PRE_FIRST        (5 * SEC)   // how long a game waits for the server to answer
@@ -33,14 +37,15 @@
 #define IDLE_SYNC        (600 * SEC)
 #define RETRY_MIN        15
 #define RETRY_MAX        300
-#ifndef SS_LIVE
-#define SS_LIVE 0
-#endif
-#define LIVE_POLL        (2 * SEC)
 #define LIVE_FIRST       (30 * SEC)  // don't get in the way while the game loads
-#define LIVE_SETTLE      (4 * SEC)   // without changes, to call a save finished
-#define LIVE_BLIND       (60 * SEC)  // read it now and then even if its date hasn't changed: does the date work?
-#define LIVE_RETRY       (30 * SEC)
+#define LIVE_LOOK        60          // seconds between looks; longer each time there is no use
+#define LIVE_LOOK_MAX    300
+#define LIVE_COOLDOWN    (900 * SEC) // between two uploads
+#define LIVE_SETTLE      (5 * SEC)   // it was saving right now
+#define SLEEP_MAX_MS     15000       // how long the console waits, at most, to go to sleep
+#define AWAKE_WAIT       (6 * SEC)   // the Wi-Fi takes a while to come back
+#define AWAKE_RETRY      (15 * SEC)
+#define AWAKE_TRIES      4
 
 // ---- Minimal startup: no APT, HID or application heap ----
 
@@ -90,6 +95,14 @@ static u32 g_rounds, g_lastResult;
 static u64 g_quietUntil;
 static u64 g_downUntil;                                  // the server wasn't answering just now
 static u32 g_epoch;                                      // see plAppEpoch
+
+static bool g_live;                                      // see SS_NOLIVE_FILE
+static Handle g_timer;
+static bool g_canSleep;                                  // the timer works: without it, better not to get in the way
+static enum { SLEEP_NO, SLEEP_ASKED, SLEEP_ANSWERING } g_sleep; // the console is waiting for us
+static bool g_awake;                                     // the lid has just been opened
+static struct { u64 tid; u32 when; } g_played[8];
+static u32 g_playedNext;
 
 static bool g_eventSeen;
 static u32 g_eventId;
@@ -149,6 +162,66 @@ void gateServerAlive(void)
 
 u32 gateEpoch(void) { return __atomic_load_n(&g_epoch, __ATOMIC_SEQ_CST); }
 static void bumpEpoch(void) { __atomic_add_fetch(&g_epoch, 1, __ATOMIC_SEQ_CST); }
+
+static void playedLocked(u64 tid)
+{
+    u32 i = 0;
+    while (i < 8 && g_played[i].tid != tid) i++;
+    if (i == 8) i = g_playedNext++ % 8;
+    g_played[i].tid = tid;
+    g_played[i].when = plNow();
+}
+
+u32 gatePlayed(u64 tid)
+{
+    u32 when = 0;
+    LightLock_Lock(&g_lock);
+    if (g_run.active && g_run.tid == tid) when = plNow();
+    else for (u32 i = 0; i < 8; i++) if (g_played[i].tid == tid) when = g_played[i].when;
+    LightLock_Unlock(&g_lock);
+    return when;
+}
+
+// ---- Sleep ----
+//
+// Subscribing means having to answer every time, so it is only done if it is going to be used.
+
+static void watchSleep(bool on)
+{
+    static bool watching;
+    if (on == watching || !g_canSleep) return;
+    if (on) { srvSubscribe(NOTIF_AWAKE); srvSubscribe(NOTIF_SLEEP); }
+    else { srvUnsubscribe(NOTIF_SLEEP); srvUnsubscribe(NOTIF_AWAKE); }
+    watching = on;
+}
+
+// From either thread; only the first one answers. false: it was already answered.
+static bool sleepAnswer(void)
+{
+    LightLock_Lock(&g_lock);
+    bool mine = g_sleep == SLEEP_ASKED;
+    if (mine) g_sleep = SLEEP_ANSWERING;
+    LightLock_Unlock(&g_lock);
+    if (!mine) return false;
+    bool sent = false;
+    for (int i = 0; i < 20 && !sent; i++) { if (i) svcSleepThread(20 * 1000 * 1000LL); sent = plSleepReply(); }
+    LightLock_Lock(&g_lock);
+    g_sleep = sent ? SLEEP_NO : SLEEP_ASKED;
+    LightLock_Unlock(&g_lock);
+    if (!sent) svcSetTimer(g_timer, 500 * 1000 * 1000LL, 0); // the console must never be left waiting
+    return true;
+}
+
+static bool liveLocked(void) { return g_live && g_paired && g_run.active && g_run.tid && ssListContains(&g_games, g_run.tid); }
+
+static void sleepAsked(void)
+{
+    LightLock_Lock(&g_lock);
+    bool wait = g_op != OP_NONE || liveLocked(); // a pass halfway through also gets to finish
+    g_sleep = SLEEP_ASKED;
+    LightLock_Unlock(&g_lock);
+    if (!wait || R_FAILED(svcSetTimer(g_timer, SLEEP_MAX_MS * 1000000LL, 0))) sleepAnswer();
+}
 
 // ---- SD card ----
 
@@ -213,8 +286,10 @@ static void reloadList(void)
     SsConfig cfg;
     ssListParse(&l, text, readFile(SS_GAMES_FILE, text, sizeof(text)));
     bool paired = ssConfigParse(&cfg, text, readFile(SS_CONFIG_FILE, text, sizeof(text)));
-    bool unfinished = fileExists(SS_JOURNAL_FILE);
+    bool unfinished = fileExists(SS_JOURNAL_FILE), live = !fileExists(SS_NOLIVE_FILE);
+    watchSleep(live && paired);
     LightLock_Lock(&g_lock);
+    g_live = live;
     g_unfinished = unfinished;
     g_games = l;
     g_paired = paired;
@@ -276,6 +351,7 @@ static void refreshRunning(const char *why)
         u64 closed = g_run.tid;
         LightLock_Lock(&g_lock);
         g_run.active = false;
+        playedLocked(closed);
         bumpEpoch();
         bool chosen = ssListContains(&g_games, closed);
         LightLock_Unlock(&g_lock);
@@ -334,44 +410,58 @@ static void doSync(Op op, u64 only)
     }
 }
 
-// The save of the game being played. Called every LIVE_POLL.
-static void live(void)
+// The save of the game being played. `urgent`: the lid is closing or has just been opened, so
+// there is no waiting. `paused`: the game is stopped.
+static void live(bool urgent, bool paused)
 {
-    static u32 pid, date;
-    static u64 due, blind;
-    static int battery = -1;
-    static const char *const text[] = {"igual", "SUBIDA", "se deja para el cierre", "estaba guardando", "NO SE PUEDE LEER"};
-    u64 tid = g_run.tid, t = now();
+    static u32 pid, look, seen;
+    static u64 next;
+    static bool low;
+    static const char *const text[] = {"igual", "subida", "se deja para el cierre", "estaba guardando", "no se puede leer"};
+    u64 t = now();
     char id[17];
     LightLock_Lock(&g_lock);
-    bool chosen = g_run.active && tid && g_paired && ssListContains(&g_games, tid);
+    bool chosen = liveLocked();
+    u64 tid = g_run.tid;
     LightLock_Unlock(&g_lock);
     if (!chosen) return;
-    ssFormatTid(tid, id);
-    u32 d = plSaveTime(tid);
-    if (pid != g_run.pid) { pid = g_run.pid; date = d; due = 0; blind = t + LIVE_FIRST; battery = -1; }
-    int b = plBattery();
-    if (b != battery) { logLine("EN JUEGO bateria %d", b); battery = b; }
-    if (d != date) { logLine("EN JUEGO %s: cambia la fecha de la partida", id); date = d; due = t + LIVE_SETTLE; }
-    bool byDate = due && t >= due;
-    if (!byDate && t < blind) return;
+    int battery = plBattery();
+    bool dying = battery == 0 || battery == 1;
+    if (pid != g_run.pid) { pid = g_run.pid; next = t + LIVE_FIRST; look = LIVE_LOOK; seen = 0; low = dying; }
+    if (dying && !low) urgent = true; // the light has just started blinking: maybe there is no later
+    low = dying;
+    if (!urgent && t < next) return;
 
+    u32 mark = plSaveMark(tid);
+    if (mark && mark == seen) { // it hasn't saved since last time
+        if (t >= next) next = t + LIVE_LOOK * SEC;
+        return;
+    }
     LightLock_Lock(&g_lock);
     g_op = OP_LIVE;
     LightLock_Unlock(&g_lock);
     SsLive what;
-    g_readMs = 0;
-    SsResult r = ssLive(tid, &what);
+    SsResult r = ssLive(tid, paused, &what);
     newsPost(false);
     LightLock_Lock(&g_lock);
     g_op = OP_NONE;
     LightLock_Unlock(&g_lock);
     reloadList();
-    logLine("EN JUEGO %s: %s (por %s; leer %lu ms, todo %lu ms; %s)", id, text[what], byDate ? "fecha" : "tiempo", g_readMs,
-            (u32)((now() - t) / (SEC / 1000)), ssResultText(r));
-    blind = now() + LIVE_BLIND;
-    // Still to be uploaded: soon again. (If it can't be read, trying every minute is enough.)
-    due = what == LIVE_MOVING ? now() + LIVE_SETTLE : r != SS_OK && what != LIVE_UNREADABLE ? now() + LIVE_RETRY : 0;
+    bool done = r == SS_OK && what != LIVE_MOVING;
+    if (done) seen = mark;
+    if (what != LIVE_SAME || urgent) {
+        ssFormatTid(tid, id);
+        logLine("jugando %s: %s, %s (marca %s, bateria %d, %lu ms)", id, text[what], ssResultText(r), mark ? "si" : "no", battery,
+                (u32)((now() - t) / (SEC / 1000)));
+    }
+    t = now();
+    if (r == SS_OK && what == LIVE_MOVING) next = t + LIVE_SETTLE;
+    else if (done && what != LIVE_SAME) { next = t + LIVE_COOLDOWN; look = LIVE_LOOK; }
+    else {
+        next = t + look * SEC;
+        // Without a mark, each look reads the whole save.
+        if (!done || !mark) look = look * 2 > LIVE_LOOK_MAX ? LIVE_LOOK_MAX : look * 2;
+    }
 }
 
 static void worker(void *arg)
@@ -389,30 +479,35 @@ static void worker(void *arg)
             osGetMemRegionFree(MEMREGION_BASE) / 1024, osGetMemRegionFree(MEMREGION_SYSTEM) / 1024);
     refreshRunning("inicio");
     g_nextSync = g_quietUntil;
+    u64 awakeAt = 0;
+    u32 awakeTries = 0;
 
     while (!g_quit) {
         u64 t = now();
         s64 wait = 500 * 1000 * 1000LL;
         if (!g_pmRetry) {
             u64 left = g_nextSync > t ? g_nextSync - t : 0;
-            if (g_run.active) left = SS_LIVE ? LIVE_POLL : 5 * SEC; // safety net in case an exit isn't notified
+            if (g_run.active) left = 5 * SEC; // safety net in case an exit isn't notified
+            if (awakeAt && awakeAt < t + left) left = awakeAt > t ? awakeAt - t : 0;
             wait = (s64)(left / (SEC / 1000)) * 1000 * 1000;
             if (wait < 10 * 1000 * 1000LL) wait = 10 * 1000 * 1000LL;
         }
         LightLock_Lock(&g_lock);
-        if (g_pre.state == PRE_ASKED || g_appAsked || g_reload || g_eventSeen) wait = 0;
+        if (g_pre.state == PRE_ASKED || g_appAsked || g_reload || g_eventSeen || g_sleep == SLEEP_ASKED || g_awake) wait = 0;
         LightLock_Unlock(&g_lock);
         svcWaitSynchronization(g_wake, wait);
         if (g_quit) break;
 
         LightLock_Lock(&g_lock);
         bool pre = g_pre.state == PRE_ASKED, app = g_appAsked, reload = g_reload, event = g_eventSeen;
+        bool asleep = g_sleep == SLEEP_ASKED, awake = g_awake;
         u32 id = g_eventId;
         u64 preTid = g_pre.tid;
         if (pre) g_pre.state = PRE_RUNNING;
-        g_reload = g_eventSeen = false; // doSync clears g_appAsked, so that the app doesn't see a gap
+        g_reload = g_eventSeen = g_awake = false; // doSync clears g_appAsked, so that the app doesn't see a gap
         LightLock_Unlock(&g_lock);
 
+        if (awake) { awakeAt = now() + AWAKE_WAIT; awakeTries = 0; logLine("tapa abierta"); }
         if (event || g_run.active || g_pmRetry) {
             char why[12] = "sondeo";
             if (event) sniprintf(why, sizeof(why), "0x%lX", id);
@@ -428,7 +523,20 @@ static void worker(void *arg)
         if (app) doSync(OP_APP, 0);
         // With a game open nothing gets started: the Wi-Fi is all its own.
         else if (!pre && !g_run.active && now() >= g_nextSync) doSync(OP_IDLE, 0);
-        else if (SS_LIVE && !pre && g_run.active) live();
+        else if (!pre && asleep) {
+            u64 began = now();
+            live(true, true);
+            u64 took = now() - began;
+            if (sleepAnswer()) logLine("tapa cerrada: listo en %lu ms", (u32)(took / (SEC / 1000)));
+            else logLine("tapa cerrada: no ha dado tiempo");
+        } else if (!pre && awakeAt && now() >= awakeAt) {
+            // Also with a game open, once: the other games get up to date, and its own save goes up
+            // if there was no time to do it on closing the lid.
+            doSync(OP_IDLE, 0);
+            bool offline = g_lastResult == SS_OFFLINE || g_lastResult == SS_ERR_NET;
+            awakeAt = offline && ++awakeTries < AWAKE_TRIES ? now() + AWAKE_RETRY : 0;
+            if (!offline) live(true, false);
+        } else if (!pre && g_run.active) live(false, false);
     }
     logLine("---- detenido");
 }
@@ -503,12 +611,13 @@ static void handleCommand(bool *isApp)
 }
 
 #define MAX_SESSIONS 4
+#define FIXED 3 // notifications, port and timer
 
 static void serve(Handle sem, Handle port)
 {
-    Handle h[2 + MAX_SESSIONS] = {sem, port};
-    bool isApp[2 + MAX_SESSIONS] = {false};
-    s32 n = 2;
+    Handle h[FIXED + MAX_SESSIONS] = {sem, port, g_timer};
+    bool isApp[FIXED + MAX_SESSIONS] = {false};
+    s32 n = FIXED;
     Handle reply = 0;
     while (!g_quit) {
         s32 i = -1;
@@ -516,9 +625,9 @@ static void serve(Handle sem, Handle port)
         Result res = svcReplyAndReceive(&i, h, n, reply);
         if (R_FAILED(res)) {
             if ((u32)res != 0xC920181A) return; // session closed by the other side
-            if (i < 0) for (i = 2; i < n && h[i] != reply; i++);
+            if (i < 0) for (i = FIXED; i < n && h[i] != reply; i++);
             reply = 0;
-            if (i < 2 || i >= n) return;
+            if (i < FIXED || i >= n) return;
             svcCloseHandle(h[i]);
             if (isApp[i]) { LightLock_Lock(&g_lock); g_appSessions--; LightLock_Unlock(&g_lock); }
             n--;
@@ -531,19 +640,21 @@ static void serve(Handle sem, Handle port)
             u32 id = 0;
             if (R_FAILED(srvReceiveNotification(&id))) continue;
             if (id == NOTIF_TERMINATE) return;
-            bumpEpoch();
+            if (id == NOTIF_SLEEP) sleepAsked();
+            else if (id != NOTIF_AWAKE) bumpEpoch();
             LightLock_Lock(&g_lock);
-            g_eventSeen = true;
-            g_eventId = id;
+            if (id == NOTIF_AWAKE) g_awake = true;
+            else if (id != NOTIF_SLEEP) { g_eventSeen = true; g_eventId = id; }
             LightLock_Unlock(&g_lock);
             svcSignalEvent(g_wake);
         } else if (i == 1) {
             Handle s;
             if (R_FAILED(svcAcceptSession(&s, port))) continue;
-            if (n == 2 + MAX_SESSIONS) { svcCloseHandle(s); continue; }
+            if (n == FIXED + MAX_SESSIONS) { svcCloseHandle(s); continue; }
             h[n] = s;
             isApp[n++] = false;
-        } else {
+        } else if (i == 2) sleepAnswer(); // time is up
+        else {
             handleCommand(&isApp[i]);
             reply = h[i];
         }
@@ -556,6 +667,10 @@ int main(void)
     LightLock_Init(&g_lock);
     g_quietUntil = now() + BOOT_QUIET;
     if (R_FAILED(svcCreateEvent(&g_wake, RESET_ONESHOT)) || R_FAILED(srvEnableNotification(&sem))) return 0;
+
+    srvSetBlockingPolicy(true); // this thread must never get stuck waiting for a service
+    g_canSleep = R_SUCCEEDED(svcCreateTimer(&g_timer, RESET_ONESHOT));
+    if (!g_canSleep && R_FAILED(svcCreateEvent(&g_timer, RESET_ONESHOT))) return 0; // one that never fires
 
     // At boot the SD card may not be mounted yet.
     Result res = -1;
@@ -571,9 +686,10 @@ int main(void)
 
     if (R_FAILED(svcCreatePort(&port, &client, SS_PORT, MAX_SESSIONS))) goto end;
     svcCloseHandle(client);
-    // sm allows 17 subscriptions per process: exactly these.
+    // sm allows 17 subscriptions per process: exactly these and the two in watchSleep. Two of the
+    // sixteen ways of closing are left out; if one ever comes, the worker sees it within 5 s.
     srvSubscribe(NOTIF_APP_START);
-    for (u32 i = 0; i < 16; i++) srvSubscribe(NOTIF_APP_END + i);
+    for (u32 i = 0; i < NOTIF_APP_ENDS; i++) srvSubscribe(NOTIF_APP_END + i);
 
     // Lower priority than this thread (50), so that notifications always come first.
     Thread th = threadCreate(worker, NULL, WORKER_STACK, 0x3A, -2, false);
@@ -591,6 +707,8 @@ int main(void)
             if (!busy && i >= 5) break;
         }
     }
+    watchSleep(false);
+    sleepAnswer();
     svcCloseHandle(port);
 end:
     FSUSER_CloseArchive(g_sd);

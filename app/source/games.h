@@ -22,6 +22,7 @@ typedef struct {
     bool installed;
     SaveState save;
     u32 saved;                        // date of the local save; 0 = unknown
+    bool played;                      // it comes from the activity log: the save can't be newer than that
     SsGameState st;
     Cloud cloud;
     C3D_Tex tex;

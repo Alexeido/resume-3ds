@@ -14,9 +14,6 @@ CF    := -std=gnu11 -Wall -Wextra -O2 -g -mword-relocations -ffunction-sections 
          $(ARCH) -D__3DS__ -DBUILD_TIME=$(BUILD_TIME)u -Icommon -I$(CTRU)/include
 LD3   := -specs=3dsx.specs $(ARCH) -Wl,--gc-sections -L$(CTRU)/lib
 B     := build
-# LIVE=1: a trial build that uploads the save while the game is open (sysmodule/source/main.c).
-# Use another folder for it: make LIVE=1 B=build-live
-LIVE  := 0
 # Luma versions with autostart support. Also listed in app/source/module.c and tests/check_cxi.py.
 LUMAS := 13.4 13.5
 LUMA_COMMIT_13.4 := b3282131c4c091cfa9a57d59c1b6fc67f08a3a3f
@@ -48,7 +45,7 @@ $(B)/romfs:
 	mkdir -p $@
 
 $(B)/savesync.elf: sysmodule/source/main.c sysmodule/source/plat_3ds.c common/rand_3ds.c common/savetime_3ds.c $(CORE) $(HDRS) sysmodule/source/gate.h $(B)/bear_3ds.a
-	$(DKA)gcc $(CF) -DSS_LIVE=$(LIVE) $(filter %.c,$^) $(BEAR_3DS) $(LD3) -lctru -o $@
+	$(DKA)gcc $(CF) $(filter %.c,$^) $(BEAR_3DS) $(LD3) -lctru -o $@
 
 # No -nocodepadding: Luma's loader puts each section on its own page and needs the padding.
 # (pm does use it: that one is loaded at boot, like Luma's own modules.)
@@ -100,7 +97,7 @@ $(B)/version.txt: FORCE | $(B)/romfs
 FORCE:
 
 $(B)/app.elf: $(B)/version.txt $(B)/ghapp.h $(APP_SRC) $(HDRS) $(wildcard app/source/*.h) $(B)/bear_3ds.a $(B)/quirc_3ds.a
-	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)$(if $(filter 1,$(LIVE)), (prueba))"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $@
+	$(DKA)gcc $(CF) -DVERSION='"$(VERSION)"' -DAPP_REPO='"$(REPO)"' $(APP_SRC) -I$(B) -I$(QUIRC)/lib $(B)/quirc_3ds.a $(BEAR_3DS) $(LD3) -lcitro2d -lcitro3d -lctru -lm -o $@
 
 $(B)/app.smdh: app/art/icon.png | $(B)/romfs
 	$(TOOLS)/smdhtool --create "Resume" "Tus partidas, a salvo y en todas tus consolas" "Resume" $< $@

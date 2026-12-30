@@ -43,6 +43,25 @@ uint32_t plSaveTime(uint64_t tid)
     return R_SUCCEEDED(res) && ms && (t > 1300000000u || now < 1300000000u) && t <= now + 86400 ? t : 0;
 }
 
+// Changes every time the game saves: the beginning of the file carries a signature of everything
+// else. It is a tiny read, much shorter than opening the save. 0: it can't be read.
+uint32_t plSaveMark(uint64_t tid)
+{
+    static u8 b[512];
+    FS_Archive sd;
+    FS_Path file;
+    Handle f;
+    u32 got = 0, h = 2166136261u;
+    if (!openSd(tid, &sd, &file)) return 0;
+    if (R_SUCCEEDED(FSUSER_OpenFile(&f, sd, file, FS_OPEN_READ, 0))) {
+        if (R_FAILED(FSFILE_Read(f, &got, 0, b, sizeof(b)))) got = 0;
+        FSFILE_Close(f);
+    }
+    FSUSER_CloseArchive(sd);
+    for (u32 i = 0; i < got; i++) h = (h ^ b[i]) * 16777619u;
+    return got == sizeof(b) ? h | 1 : 0;
+}
+
 // When a game is installed, the console reserves its save file: a 32-byte header and the
 // rest filled with one value (FF or 00). A real save is encrypted and never looks like that.
 bool plSaveUnused(uint64_t tid)

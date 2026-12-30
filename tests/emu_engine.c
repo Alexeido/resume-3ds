@@ -22,6 +22,7 @@ void gateDrop(void) { s_taken--; }
 bool gateCancelled(void) { return false; }
 void gateServerAlive(void) {}
 u32 gateEpoch(void) { return 0; }
+u32 gatePlayed(u64 tid) { (void)tid; return 0; }
 void logV(const char *fmt, va_list ap) { vfprintf(s_out, fmt, ap); fputc('\n', s_out); }
 void logLine(const char *fmt, ...) { va_list ap; va_start(ap, fmt); logV(fmt, ap); va_end(ap); }
 

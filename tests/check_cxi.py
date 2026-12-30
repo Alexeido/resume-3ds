@@ -74,6 +74,9 @@ for name, (tid, product, title) in EXPECT.items():
         "FS access": all(struct.unpack_from("<I", e, 0x248)[0] & m for m in ACCESS.get(name, ())),
     }
     module = not name.startswith("pm-")
+    if name == "savesync.cxi":  # sleep: a timer that can't be made would leave the console awake
+        calls = {(c >> 24 & 7) * 24 + b for c in flags if c >> 27 == 0b11110 for b in range(24) if c >> b & 1}
+        checks["timers"] = {26, 27} <= calls
     elf = f"{sys.argv[1]}/../{name[:-4]}.elf" if module else f"{sys.argv[1]}/../luma-{name[3:-4]}/sysmodules/pm/pm.elf"
     checks["layout"] = layout(d, open(elf, "rb").read(), module)
     bad = [k for k, ok in checks.items() if not ok]

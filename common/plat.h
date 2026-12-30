@@ -60,7 +60,10 @@ bool plSecureSet(uint64_t tid, bool has, uint64_t value);
 
 // ---- Everything else ----
 uint32_t plNow(void);                                          // seconds since 1970 according to the console's clock, which says whatever the user wants
-uint32_t plSaveTime(uint64_t tid);                             // last write, by the same clock; 0: unknown
+// Date of the file, by the same clock; 0: unknown. The console may leave it as it was when the game
+// saves, so it only says that the save is at least that new.
+uint32_t plSaveTime(uint64_t tid);
+uint32_t plPlayed(uint64_t tid);                               // when the game was last seen open since turning the console on; 0: it wasn't
 // Things only the user can sort out: shown as a notification in the HOME menu.
 typedef enum { PL_NEWS_CHOOSE, PL_NEWS_OPEN, PL_NEWS_PAIR } PlNewsKind;
 void plNews(uint64_t tid, PlNewsKind kind);

@@ -115,14 +115,14 @@ static int cmpTitle(const void *a, const void *b)
     return strcasecmp(x->name, y->name);
 }
 
-// If the file has no date, use the last time the game was closed according to the
-// console's activity log.
+// The date of the file may stay as it was when the game saves (seen on a console), so what counts is
+// the last time the game was closed according to the console's activity log.
 static void datesFromHistory(void)
 {
     static PtmPlayEvent ev[512];
     s32 total = 0, start = 0, end = 0;
     bool need = false;
-    for (u32 i = 0; i < g_count; i++) need |= g_titles[i].save == SAVE_YES && !g_titles[i].saved;
+    for (u32 i = 0; i < g_count; i++) need |= g_titles[i].save == SAVE_YES;
     if (!need || R_FAILED(ptmPlaysInit())) return;
     if (R_SUCCEEDED(PTMPLAYS_GetPlayHistorySize(&total)) && R_SUCCEEDED(PTMPLAYS_GetPlayHistoryStart(&start)) &&
         total > 0 && total <= (s32)PTM_MAX_PLAY_EVENTS) {
@@ -134,14 +134,12 @@ static void datesFromHistory(void)
                 if (ev[k].type != PTMPLAYEVENT_APPLICATION_EXIT) continue;
                 Title *t = gamesFind(ptmGetPlayEventTitleId(ev[k]));
                 u32 when = ev[k].minutesSince2000 * 60 + 946684800u;
-                // `keep` works as a mark meanwhile: only those without a date.
-                if (t && t->save == SAVE_YES && (!t->saved || t->keep) && when > 1300000000u && when <= localNow() + 86400) {
+                if (t && t->save == SAVE_YES && when >= t->saved && when > 1300000000u && when <= localNow() + 86400) {
                     t->saved = when;
-                    t->keep = 1;
+                    t->played = true;
                 }
             }
         }
-        for (u32 i = 0; i < g_count; i++) g_titles[i].keep = KEEP_NONE;
     }
     ptmPlaysExit();
 }
@@ -440,8 +438,11 @@ u8 gamesNewest(const Title *t)
 {
     // The game has only just created the local one: even if it is from today, it is worth nothing.
     if (t->st.status == ST_FRESH) return KEEP_CLOUD;
-    if (!t->saved || !t->cloud.saved) return KEEP_NONE;
-    return t->saved > t->cloud.saved ? KEEP_LOCAL : KEEP_CLOUD;
+    // The cloud one was saved some time between `saved` and `created`. If that isn't enough to be
+    // sure, better to say nothing than to recommend the old one.
+    if (t->saved && t->saved > t->cloud.created) return KEEP_LOCAL;
+    if (t->played && t->saved <= t->cloud.saved) return KEEP_CLOUD;
+    return KEEP_NONE;
 }
 
 // ---- News ----

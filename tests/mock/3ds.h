@@ -12,6 +12,7 @@ typedef struct { u64 programId; u8 mediaType; u8 pad[7]; } FS_ProgramInfo;
 enum { MEDIATYPE_NAND, MEDIATYPE_SD, MEDIATYPE_GAME_CARD };
 enum { PATH_EMPTY, PATH_ASCII };
 enum { ARCHIVE_SDMC = 9, FS_OPEN_READ = 1, FS_OPEN_WRITE = 2, FS_OPEN_CREATE = 4, FS_WRITE_FLUSH = 1 };
+static inline u32 IPC_Desc_CurProcessId(void) { return 0x20; }
 enum { RESET_ONESHOT, MEMREGION_SYSTEM, MEMREGION_BASE, RS_NOTFOUND = 4 };
 #define SYSCLOCK_ARM11 268111856
 #define R_FAILED(r) ((r) < 0)
@@ -27,6 +28,7 @@ static inline void LightLock_Init(LightLock *l) { *l = 0; }
 static inline void LightLock_Lock(LightLock *l) { if (*l) __builtin_trap(); *l = 1; } // twice = deadlock
 static inline void LightLock_Unlock(LightLock *l) { if (!*l) __builtin_trap(); *l = 0; }
 Result srvInit(void); void srvExit(void); Result fsInit(void); void fsExit(void); void svcExitProcess(void);
+Result srvUnsubscribe(u32 id); Result svcCreateTimer(Handle *h, int t); Result svcSetTimer(Handle h, s64 first, s64 every);
 Result svcSignalEvent(Handle h); Result svcCreateEvent(Handle *h, int t); void svcSleepThread(s64 ns);
 Result svcWaitSynchronization(Handle h, s64 ns); Result svcCloseHandle(Handle h); Result svcSendSyncRequest(Handle h);
 Result svcGetSystemInfo(s64 *o, u32 a, s32 b); Result svcReplyAndReceive(s32 *i, const Handle *h, s32 n, Handle r);

@@ -1,5 +1,5 @@
 // A simulated console on the command line; driven by tests/test_sync.py.
-//   simcon pair ADDRESS CODE NAME | simcon sync [TID] | simcon live TID | simcon recover | simcon api METHOD PATH
+//   simcon pair ADDRESS CODE NAME | simcon sync [TID] | simcon live TID [paused] | simcon recover | simcon api METHOD PATH
 // Exits with the SsResult number (+100 if something is pending).
 #include <stdio.h>
 #include <stdlib.h>
@@ -88,11 +88,11 @@ int main(int argc, char **argv)
         return r;
     }
     if (argc == 2 && !strcmp(argv[1], "recover")) return ssRecover();
-    if (argc == 3 && !strcmp(argv[1], "live")) { // with the game open: only reads the save
+    if (argc >= 3 && !strcmp(argv[1], "live")) { // with the game open: only reads the save
         uint64_t tid;
         SsLive what;
         ssParseTid(argv[2], strlen(argv[2]), &tid);
-        SsResult r = ssLive(tid, &what);
+        SsResult r = ssLive(tid, argc > 3, &what);
         printf("LIVE %d\n", (int)what);
         return (int)r;
     }

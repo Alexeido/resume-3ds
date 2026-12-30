@@ -865,6 +865,9 @@ static void rowsSettings(void)
     r = add(A_AUTO, I_POWER, COL_MAIN, "Arranque automático");
     snprintf(r->sub, sizeof(r->sub), "Sincroniza sin abrir esta app");
     r->sw = g_autoOn ? SW_ON : SW_OFF;
+    r = add(A_LIVE, I_CLOUD, COL_MAIN, "Subir mientras juegas");
+    snprintf(r->sub, sizeof(r->sub), "Y al cerrar la tapa");
+    r->sw = access(SD(SS_NOLIVE_FILE), F_OK) != 0 ? SW_ON : SW_OFF;
     r = add(A_CLOCK, I_CLOCK, COL_MAIN, "Reloj");
     snprintf(r->sub, sizeof(r->sub), "%s", g_app.city >= 0 ? tzCities[g_app.city].name : "Desactivado: la hora la pones tú");
     if (g_paired) add(A_TEST, I_CLOUD, COL_MAIN, "Probar la conexión");
@@ -936,6 +939,15 @@ static void setCity(int city)
     g_app.city = clockCity();
 }
 
+static void toggleLive(void)
+{
+    bool off = access(SD(SS_NOLIVE_FILE), F_OK) == 0;
+    bool ok = off ? remove(SD(SS_NOLIVE_FILE)) == 0 : writeAtomic(SD(SS_NOLIVE_FILE), "1", 1);
+    if (!ok) say(COL_BAD, "No se pudo guardar en la SD.");
+    else say(COL_OK, off ? "Se subirá mientras juegas y al cerrar la tapa." : "Solo se subirá al cerrar el juego.");
+    if (ok) moduleReload();
+}
+
 static void act(const Row *r)
 {
     char when[40];
@@ -998,6 +1010,7 @@ static void act(const Row *r)
     case A_CONSOLE: openDesigns(); break;
     case A_TEST: startJob(JOB_TEST, "Probando la conexión...", 0); break;
     case A_AUTO: setAuto(); break;
+    case A_LIVE: toggleLive(); break;
     case A_CLOCK: go(S_CLOCK); break;
     case A_UPDATE: if (g_newVersion[0]) offerUpdate(); else lookForUpdate(true); break;
     case A_CLOCKSW: setCity(g_app.city >= 0 ? -1 : 0); break;
