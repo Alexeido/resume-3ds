@@ -1,78 +1,82 @@
-<p align="center"><img src="docs/logo.png" alt="Resume" width="420"></p>
+<p align="center"><img src="docs/header.png" alt="Resume" width="640"></p>
 
-<p align="center"><b>Your 3DS saves, safe and on all your consoles.</b></p>
+<p align="center"><b>Your 3DS saves, backed up on their own and the same on all your consoles.</b><br>
+Free, with no server to set up: they go to a private repository in your own GitHub account.</p>
 
-<p align="center"><img src="docs/banner3d.png" alt="Resume in the HOME menu, in 3D" width="600"></p>
+<img src="docs/qr-fbi.png" alt="QR code to install Resume with FBI" width="200" align="right">
 
-## What is it for?
+### Install it from the console
 
-- **Not losing your saves.** When you close a game or the lid, its save is copied off the console. If the SD card
-  dies, put in a new one, open Resume, and it recognises your console and gives your saves back.
-- **Playing on more than one 3DS.** Leave a game on one console and carry on from the same point on
-  another.
-- **Going back in time.** It keeps the last 30 saves of each game, in case you regret something.
+1. In FBI, go to **Remote Install → Scan QR Code** and point the console at this code.
+2. Open Resume and follow its three steps.
 
-You choose which games, or tell it to take all the official ones. Once set up it works on its own, and a purple light tells you that it has
-saved or downloaded something. If two consoles have different saves, it asks you which one to keep.
-
-![The app: choosing a console, all the official games, the list, news, history and settings](docs/app.png)
-
-## What you need
-
-- **A 3DS or 2DS, any model, with [Luma3DS](https://github.com/LumaTeam/Luma3DS)** (custom firmware).
-  For it to work on its own, Luma must be version 13.4 or 13.5. If you don't have it yet, follow
-  [this guide](https://3ds.hacks.guide/).
-- **Wi-Fi.**
-- **A [GitHub](https://github.com/signup) account**, which is free. Your saves are kept there, in a private
-  repository of your own. If you'd rather keep them at home, you can use
-  [your own server](docs/server.md) instead.
-
-It works with games installed on the console. It **doesn't** cover cartridges, DSiWare, or system apps
-such as the camera, nor the extra data a few games store apart from the save.
-
-The app, its notifications and the server's web page speak English, Spanish, French, German, Italian, Portuguese and Japanese.
-Is a translation off? They are plain text files in [app/lang](app/lang).
+You need [Luma3DS](https://github.com/LumaTeam/Luma3DS). First time? Read [the whole guide](#installing-it) below.
 
 > [!WARNING]
 > **This is a beta, barely tested on real consoles.** Back up your SD card first, and start with a game
 > you don't mind losing.
 
-## Installing it
+<br clear="right">
 
-<img src="docs/qr-fbi.png" alt="QR code to install Resume with FBI" width="220" align="right">
+## What is it for?
+
+<table>
+<tr>
+<td width="33%" align="center" valign="top"><b>Play on any of your consoles</b><br><br><img src="docs/home.png" alt="The list of games, all up to date. In grey, the ones only other consoles have"><br><br>Leave a game on one and carry on from the same point on another. In grey, what only the others have.</td>
+<td width="33%" align="center" valign="top"><b>Go back in time</b><br><br><img src="docs/history.png" alt="Save history of Majora's Mask, with saves from two consoles over several days"><br><br>It keeps the last 30 saves of each game, and the ones you pin with a star for good.</td>
+<td width="33%" align="center" valign="top"><b>Nothing gets lost</b><br><br><img src="docs/choose.png" alt="Mario Kart 7 with two different saves, one on each console, to choose from"><br><br>Played on two consoles at once? It asks you which save to keep. The other one stays in the history.</td>
+</tr>
+</table>
+
+- **It works on its own.** When you close a game or the lid, its save is copied off the console. A purple light
+  tells you that it has saved or downloaded something.
+- **If the SD card dies**, put in a new one and open Resume: it recognises your console and gives your saves back.
+- **You choose which games**, or tell it to take all the official ones.
+- **It speaks your console's language**: English, Spanish, French, German, Italian, Portuguese or Japanese. Is a
+  translation off? They are plain text files in [app/lang](app/lang).
+
+## What you need
+
+- **A 3DS or 2DS, any model, with [Luma3DS](https://github.com/LumaTeam/Luma3DS)** (custom firmware). For it
+  to work on its own, version 13.4 or 13.5. If you don't have it yet, follow [this guide](https://3ds.hacks.guide/).
+- **Wi-Fi.**
+- **A [GitHub](https://github.com/signup) account**, which is free. If you'd rather keep your saves at home, you
+  can use [your own server](docs/server.md) instead.
+
+It works with games installed on the console. It **doesn't** cover cartridges, DSiWare, or system apps
+such as the camera, nor the extra data a few games store apart from the save.
+
+## Installing it
 
 1. **Get the console ready.** Turn it on holding SELECT, turn on *Enable loading external FIRMs and
    modules*, and save with START.
-2. **Install Resume.** Open FBI, go to *Remote Install → Scan QR Code* and point the console at this
-   code.
-3. **Open Resume** and choose *GitHub automático* (Automatic GitHub). Scan the code on the screen with
-   your phone, sign in, and type the letters and numbers the console shows.
+2. **Install Resume** with the QR code [at the top](#install-it-from-the-console).
+3. **Open Resume** and choose *GitHub, automatic*. Scan the code on the screen with your phone, sign in, and
+   type the letters and numbers the console shows.
 4. **Say which console it is**, and whether you want all your official games synced or would rather pick
    them.
-5. **Let it work on its own.** When you trust it, turn on *Ajustes → Arranque automático* (Settings →
-   Autostart) and reboot.
+5. **Let it work on its own.** When you trust it, turn on *Settings → Autostart* and reboot.
 
-On your other consoles, do the same with the same account.
+On your other consoles, do the same with the same account. From then on, the app tells you when there is a
+new version and installs it if you say yes.
 
 > [!NOTE]
 > GitHub will ask you to let Resume into **all your repositories**: that is what lets it create its own.
 > The permission is stored on the SD card. If you lose the card, remove it in GitHub → *Settings →
 > Applications*. If that is too much for you, use [your own server](docs/server.md).
 
-From then on, the app tells you when there is a new version and installs it if you say yes.
-
-No FBI? Download `Resume.3dsx` from [Releases](https://github.com/Alexeido/resume-3ds/releases/latest),
-copy it to the `3ds` folder on the SD card and open it from the Homebrew Launcher. You only need one of
-the two.
-
 > [!IMPORTANT]
 > **Turn autostart off before updating Luma.** If the console ever won't boot,
 > [deleting three files from the SD card fixes it](docs/console.md#if-the-console-wont-boot).
 
-**Resume is free.** If you paid for it, you were ripped off: get it here for nothing.
+**No FBI?** Download `Resume.3dsx` from [Releases](https://github.com/Alexeido/resume-3ds/releases/latest),
+copy it to the `3ds` folder on the SD card and open it from the Homebrew Launcher. You only need one of
+the two.
 
-Any questions? [How it works on the console](docs/console.md) covers getting a console back, the
+**Any questions?** [How it works on the console](docs/console.md) covers getting a console back, the
 history, the clock, and what happens in each case.
+
+**Resume is free.** If you paid for it, you were ripped off: get it here for nothing.
 
 ---
 
@@ -89,9 +93,9 @@ history, the clock, and what happens in each case.
 The last one is written but hidden in the released files: it needs
 [another registration with GitHub](docs/github.md#if-you-build-the-app).
 
-What real hardware has done so far: set its clock, upload a save from one console, and download it at
-boot on another one that had never opened the game. The rest, saving to GitHub included, has only run on
-a PC and in an emulator.
+What real hardware has done so far: set its clock, upload saves to GitHub, even with the game open, and
+download one at boot on another console that had never opened the game. The rest has only run on a PC and
+in an emulator.
 
 ### Documentation
 
