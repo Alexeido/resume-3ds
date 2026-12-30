@@ -6,7 +6,7 @@
     python3 app/lang/lang.py module FILE.h    the module's notifications
 
 To add a language: copy en.po, translate the msgstr lines, and add it to g_langs in app/source/lang.c."""
-import re, struct, sys
+import json, re, struct, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -62,6 +62,10 @@ def check():
     for p in sorted((ROOT / "app/source").glob("*.c")):
         code = re.sub(r"//[^\n]*", "", re.sub(r"\b[TN]\(\s*" + LIT + r"\s*\)", "", p.read_text()))
         bad += [f"{p.name}: not marked for translation: {m}" for m in re.findall(LIT, code) if re.search("[áéíóúñ¿¡]", m) and "Español" not in m and "Português" not in m]
+    # The server's web page has its own file.
+    page = set(re.findall(r"""\bt\((?:"([^"]*)"|'([^']*)')\)""", (ROOT / "server/savesync_server.py").read_text()))
+    for code, have in json.loads((ROOT / "server/texts.json").read_text()).items():
+        bad += [f"server/texts.json, {code}: missing: {a or b}" for a, b in page if not have.get(a or b)]
     if bad: sys.exit("languages: BAD\n" + "\n".join(bad))
     print(f"languages: OK ({len(files()) + 1}, {len(want)} texts)")
 

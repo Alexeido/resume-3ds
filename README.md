@@ -30,7 +30,7 @@ saved or downloaded something. If two consoles have different saves, it asks you
 It works with games installed on the console. It **doesn't** cover cartridges, DSiWare, or system apps
 such as the camera, nor the extra data a few games store apart from the save.
 
-The app and its notifications speak English, Spanish, French, German, Italian, Portuguese and Japanese.
+The app, its notifications and the server's web page speak English, Spanish, French, German, Italian, Portuguese and Japanese.
 Is a translation off? They are plain text files in [app/lang](app/lang).
 
 > [!WARNING]

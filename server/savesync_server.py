@@ -55,6 +55,10 @@ try:  # the console pictures; without the file the panel works just the same, mi
     DESIGNS = json.loads(Path(__file__).with_name("consoles.json").read_text())
 except OSError:
     DESIGNS = {}
+try:  # the web page in other languages; the Spanish is in the code
+    TEXTS = json.loads(Path(__file__).with_name("texts.json").read_text())
+except OSError:
+    TEXTS = {}
 try:
     LOGO = Path(__file__).with_name("logo.svg").read_text().strip()
 except OSError:
@@ -705,6 +709,26 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- web panel ----
 
+    def lang(self):
+        """The first one of the browser's that there is a translation for; if none, English."""
+        for part in self.headers.get("Accept-Language", "es").lower().split(","):
+            code = part.split(";")[0].strip()[:2]
+            if code == "es" or code in TEXTS:
+                return code
+        return "en"
+
+    def t(self, text):
+        return TEXTS.get(self.lang(), {}).get(text, text)
+
+    def when(self, t):
+        return time.strftime("%Y-%m-%d %H:%M" if self.lang() in ("en", "ja") else "%d/%m/%Y %H:%M", time.localtime(t))
+
+    def login_form(self):
+        return f"""<h1>{LOGO}</h1><br><section><form method="post" action="/entrar">
+<label>{self.t("Usuario")} <input name="user" autocomplete="username" required></label>
+<label>{self.t("Contraseña")} <input type="password" name="pw" autocomplete="current-password" required></label>
+<button class="main">{self.t("Entrar")}</button></form></section>"""
+
     def session(self):
         c = SimpleCookie(self.headers.get("Cookie", ""))
         token = c["ss"].value if "ss" in c else ""
@@ -715,7 +739,7 @@ class Handler(BaseHTTPRequestHandler):
         return None
 
     def page(self, title, inner, status=200, headers=()):
-        doc = (f'<!doctype html><html lang="es"><meta charset="utf-8"><title>{html.escape(title)}</title>'
+        doc = (f'<!doctype html><html lang="{self.lang()}"><meta charset="utf-8"><title>{html.escape(title)}</title>'
                '<meta name="viewport" content="width=device-width,initial-scale=1"><style>' + CSS +
                f"</style><main>{inner}</main></html>")
         csp = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'"
@@ -742,7 +766,7 @@ class Handler(BaseHTTPRequestHandler):
         if not s:
             if url.path != "/":
                 return self.redirect("/")
-            return self.page("Entrar", LOGIN)
+            return self.page(self.t("Entrar"), self.login_form())
         if url.path == "/":
             return self.home(s)
         m = re.fullmatch(r"/juego/([0-9A-F]{16})", url.path)
@@ -770,7 +794,7 @@ class Handler(BaseHTTPRequestHandler):
             ok = check_password(form.get("pw", "")[:1024], user["pw"] if user else DUMMY_PW)
         if not user or not ok:
             self.server.limiter.fail(ip)
-            return self.page("Entrar", '<p class="bad">Usuario o contraseña incorrectos.</p>' + LOGIN, 403)
+            return self.page(self.t("Entrar"), f'<p class="bad">{self.t("Usuario o contraseña incorrectos.")}</p>' + self.login_form(), 403)
         token = secrets.token_urlsafe(32)
         with self.server.state_lock:
             now = time.time()
@@ -809,22 +833,22 @@ class Handler(BaseHTTPRequestHandler):
         return f'<form method="post" action="{path}">{hidden}<button class="{cls}">{label}</button></form>'
 
     def home(self, s):
-        e = html.escape
+        e, t = html.escape, self.t
         code, s["code"] = s["code"], None
-        out = [f'<header><h1>{LOGO}</h1><div>{e(s["name"])} {self.button(s, "/salir", "Salir")}</div></header>']
+        out = [f'<header><h1>{LOGO}</h1><div>{e(s["name"])} {self.button(s, "/salir", t("Salir"))}</div></header>']
         if code:
             addr = public_address(self.headers.get("Host", ""))
             pic = f'<div class="qr">{qr.svg(pair_text(addr, code))}</div>' if addr else ""
-            how = "<p>En la 3DS, abre Resume y elige <strong>Escanear el código QR</strong>.</p><p>O escríbelo a mano:</p>" if addr else \
-                "<p>Escribe este código en la app. Para tener también un QR, abre esta página con la dirección que vaya a usar la consola, no con localhost.</p>"
-            where = f"<p>Dirección <strong>{e(addr)}</strong></p>" if addr else ""
-            out.append(f'<section class="pair">{pic}<div><h2>Emparejar una consola</h2>{how}{where}'
-                       f'<p class="code">{code[:4]}-{code[4:8]}-{code[8:]}</p><small>Vale 15 minutos y una sola consola.</small></div></section>')
+            how = f"<p>{t('En la 3DS, abre Resume y elige')} <strong>{t('Escanear el código QR')}</strong></p><p>{t('O escríbelo a mano:')}</p>" if addr else \
+                f"<p>{t('Escribe este código en la app. Para tener también un QR, abre esta página con la dirección que vaya a usar la consola, no con localhost.')}</p>"
+            where = f"<p>{t('Dirección')} <strong>{e(addr)}</strong></p>" if addr else ""
+            out.append(f'<section class="pair">{pic}<div><h2>{t("Emparejar una consola")}</h2>{how}{where}'
+                       f'<p class="code">{code[:4]}-{code[4:8]}-{code[8:]}</p><small>{t("Vale 15 minutos y una sola consola.")}</small></div></section>')
         rows = [f"<tr><td class=pic>{drawing(d['design'])}<td><strong>{e(d['name'])}</strong>"
-                f"<small>{e(DESIGNS.get(d['design'], {}).get('name', ''))}</small><td>{when(d['seen'])}<td>" + self.button(s, "/revocar", "Quitar", id=d["id"])
+                f"<small>{e(t(DESIGNS.get(d['design'], {}).get('name', '')))}</small><td>{self.when(d['seen'])}<td>" + self.button(s, "/revocar", t("Quitar"), id=d["id"])
                 for d in self.store.all("SELECT * FROM devices WHERE user_id=? ORDER BY name", s["user"])]
-        out.append("<section><h2>Consolas</h2>" + table("<th><th>Nombre<th>Última conexión<th>", rows, "Todavía no hay ninguna.") +
-                   self.button(s, "/codigo", "Emparejar una consola", "main") + "</section>")
+        out.append(f"<section><h2>{t('Consolas')}</h2>" + table(f"<th><th>{t('Nombre')}<th>{t('Última conexión')}<th>", rows, t("Todavía no hay ninguna.")) +
+                   self.button(s, "/codigo", t("Emparejar una consola"), "main") + "</section>")
         rows = []
         icons = {r["tid"] for r in self.store.all("SELECT tid FROM icons WHERE user_id=?", s["user"])}
         for g in self.store.games(s["user"]):
@@ -832,26 +856,26 @@ class Handler(BaseHTTPRequestHandler):
                 continue  # only installed on some console
             name = f'<a href="/juego/{g["tid"]}">{e(g["name"] or g["tid"])}</a>'
             pic = f'<img src="/icono/{g["tid"]}" alt="" width="40" height="40">' if g["tid"] in icons else ""
-            last = f"{when(g['created'])}<small>{e(g['device'])}</small>" if g["version"] else "Sin partida aún"
-            act = self.button(s, "/quitar", "Dejar de sincronizar", tid=g["tid"]) if g["selected"] else "<small>No se sincroniza</small>"
+            last = f"{self.when(g['created'])}<small>{e(g['device'])}</small>" if g["version"] else t("Sin partida aún")
+            act = self.button(s, "/quitar", t("Dejar de sincronizar"), tid=g["tid"]) if g["selected"] else f"<small>{t('No se sincroniza')}</small>"
             rows.append(f"<tr><td class=pic>{pic}<td>{name}<td>{last}<td>{act}")
-        out.append("<section><h2>Juegos</h2>" + table("<th><th>Juego<th>Última partida<th>", rows, "Márcalos desde la app de la 3DS.") + "</section>")
+        out.append(f"<section><h2>{t('Juegos')}</h2>" + table(f"<th><th>{t('Juego')}<th>{t('Última partida')}<th>", rows, t("Márcalos desde la app de la 3DS.")) + "</section>")
         self.page("Resume", "".join(out))
 
     def game(self, s, tid):
-        e = html.escape
+        e, t = html.escape, self.t
         g = self.store.one("SELECT * FROM games WHERE user_id=? AND tid=?", s["user"], tid)
         if not g:
             raise Reject(404, "no existe")
         rows = []
         for i, v in enumerate(self.store.history(s["user"], tid)):
-            act = "<strong>Actual</strong>" if i == 0 else self.button(s, "/volver", "Volver a esta", tid=tid, v=v["version"])
-            pin = self.button(s, "/fijar", "Soltar" if v["pinned"] else "Fijar", tid=tid, v=v["version"], on=0 if v["pinned"] else 1)
-            rows.append(f"<tr{' class=pinned' if v['pinned'] else ''}><td class=pic>{drawing(v['design'])}<td>{when(v['created'])}<small>v{v['version']} · {e(v['device'])} · "
-                        f'{v["size"] // 1024} KB</small><td>{act}<td>{pin}<td><a href="/bajar/{tid}/{v["version"]}">Bajar</a>')
-        self.page(g["name"] or tid, f'<header><h1>{e(g["name"] or tid)}</h1><a href="/">Volver</a></header><section>'
-                  f"<p>Se guardan las {KEEP_VERSIONS} últimas partidas. Las que fijes no caducan.</p>" +
-                  table("<th><th>Partida<th><th><th>", rows, "Sin partidas.") + "</section>")
+            act = f"<strong>{t('Actual')}</strong>" if i == 0 else self.button(s, "/volver", t("Volver a esta"), tid=tid, v=v["version"])
+            pin = self.button(s, "/fijar", t("Soltar") if v["pinned"] else t("Fijar"), tid=tid, v=v["version"], on=0 if v["pinned"] else 1)
+            rows.append(f"<tr{' class=pinned' if v['pinned'] else ''}><td class=pic>{drawing(v['design'])}<td>{self.when(v['created'])}<small>v{v['version']} · {e(v['device'])} · "
+                        f'{v["size"] // 1024} KB</small><td>{act}<td>{pin}<td><a href="/bajar/{tid}/{v["version"]}">{t("Bajar")}</a>')
+        self.page(g["name"] or tid, f'<header><h1>{e(g["name"] or tid)}</h1><a href="/">{t("Volver")}</a></header><section>'
+                  f"<p>{t('Se guardan las %d últimas partidas. Las que fijes no caducan.') % KEEP_VERSIONS}</p>" +
+                  table(f"<th><th>{t('Partida')}<th><th><th>", rows, t("Sin partidas.")) + "</section>")
 
 
 _drawn = itertools.count()
@@ -859,10 +883,6 @@ _drawn = itertools.count()
 
 def drawing(design):
     return DESIGNS[design]["svg"].replace("cID", f"c{next(_drawn)}_") if design in DESIGNS else ""
-
-
-def when(t):
-    return time.strftime("%d/%m/%Y %H:%M", time.localtime(t))
 
 
 def table(head, rows, empty):
@@ -887,10 +907,6 @@ button:hover,button:focus-visible{border-color:var(--main)}button.main{backgroun
 .code{font:600 1.5rem ui-monospace,monospace;letter-spacing:.04em;margin:.4rem 0}.bad{color:var(--warn)}label{display:block;margin:.8rem 0}
 input:not([type=hidden]){display:block;width:100%;font:inherit;padding:.5rem;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:inherit}
 """
-LOGIN = f"""<h1>{LOGO}</h1><br><section><form method="post" action="/entrar">
-<label>Usuario <input name="user" autocomplete="username" required></label>
-<label>Contraseña <input type="password" name="pw" autocomplete="current-password" required></label>
-<button class="main">Entrar</button></form></section>"""
 DUMMY_PW = hash_password(secrets.token_hex(8))
 
 
