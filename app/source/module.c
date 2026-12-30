@@ -142,6 +142,19 @@ static int updatePm(void)
     return pm ? installFile(pm, SD(SS_PM_CXI)) : 0;
 }
 
+// What our pm needs when Luma changes (luma-pm/resume.c): all of the pms, to put the right one in place, and whether it
+// can open Resume, which is only in the HOME Menu if the .cia is installed.
+static void helpPm(bool on)
+{
+    u64 id = SS_APP_TID;
+    AM_TitleEntry e;
+#define X(n, first, last, file) if (on) installFile(file, SD(LUMA_PM_SPARE(n))); else remove(SD(LUMA_PM_SPARE(n)));
+    LUMA_PMS(X)
+#undef X
+    if (on && R_SUCCEEDED(AM_GetTitleInfo(MEDIATYPE_SD, 1, &id, &e))) writeAtomic(SD(LUMA_OPEN_FILE), "1", 1);
+    else remove(SD(LUMA_OPEN_FILE));
+}
+
 bool pmAway(void) { return installedPm() == 0 && access(SD(LUMA_PM_AWAY), F_OK) == 0; }
 
 // Luma changed and our pm stepped aside (luma-pm/resume.c). If there is one for the new Luma, autostart goes
@@ -420,6 +433,7 @@ bool moduleUpdate(void)
     if (clockCity() >= 0) installFile("romfs:/clock.cxi", SD(SS_CLOCK_CXI));
     changed |= updatePm() == 1;
     changed |= bringPmBack() == 1;
+    helpPm(installedPm() == 1);
     return changed;
 }
 
@@ -435,6 +449,7 @@ bool moduleSetAuto(char *msg, size_t cap)
     if (have == 1) {
         bool ok = remove(SD(SS_PM_CXI)) == 0;
         remove(SD(LUMA_PM_AWAY));
+        helpPm(false);
         say(ok ? T("Arranque automático desactivado.") : T("No se pudo borrar pm.cxi."));
         moduleRefresh();
         return ok;
@@ -445,7 +460,7 @@ bool moduleSetAuto(char *msg, size_t cap)
     bool ok = installFile("romfs:/savesync.cxi", SD(SS_MODULE_CXI)) >= 0 && installFile(pm, SD(SS_PM_CXI)) >= 0;
     if (!ok) say(T("No se pudo copiar a la SD."));
     else say(T("Activado: funcionará al reiniciar. Antes de actualizar Luma, mira en Ajustes hasta qué versión sirve."));
-    if (ok) remove(SD(LUMA_PM_AWAY));
+    if (ok) { remove(SD(LUMA_PM_AWAY)); helpPm(true); }
     moduleRefresh();
     return ok;
 }

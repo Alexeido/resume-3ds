@@ -172,6 +172,12 @@ msgstr "お使いのLumaは%sです。自動起動が使えるのは%sまでな�
 msgid "No se detecta Luma3DS."
 msgstr "Luma3DSが見つかりません。"
 
+msgid "Has cambiado de Luma"
+msgstr "Lumaが変わりました"
+
+msgid "Ahora tienes la %s y el arranque automático se ha desactivado.\n\nResume puede mirar en GitHub si vale también para la tuya."
+msgstr "現在のLumaは%sです。自動起動はオフになりました。\n\n引き続き使えるかどうか、ResumeがGitHubで確認できます。"
+
 msgid "No terminó: %s."
 msgstr "完了しませんでした: %s。"
 

@@ -44,7 +44,11 @@ the user's version with `LUMA_NEWEST_TREE` (`common/luma.c`), and leaves the ans
 `/3ds/SaveSync/luma.ok`, which `pm` reads when it boots in a version it doesn't know. The module asks once a week, and the
 app when the user presses the button.
 
-In both cases, update `LUMA_NEWEST`, `LUMA_NEWEST_PM`, `LUMA_NEWEST_TREE` (the build checks it), the versions in `tests/test_pm.c`, and the README. The `pm` of 13.0, 13.1 and 13.4,
+When `pm` steps aside (`luma-pm/resume.c`), it puts the right one in place from the copies that the app leaves in
+`/3ds/SaveSync/pm-*.cxi`. If there is none, it opens Resume in the next boot, with the same parameters that Luma uses for
+its "Hbmenu autoboot": with Luma's own `pm` nothing of ours runs, so no module could post a notification.
+
+Whether it is the same or it changes, update `LUMA_NEWEST`, `LUMA_NEWEST_PM`, `LUMA_NEWEST_TREE` (the build checks it), the versions in `tests/test_pm.c`, and the README. The `pm` of 13.0, 13.1 and 13.4,
 compiled, are the same byte by byte, and its code didn't change from 13.1 to 13.3.3: that is why there is one for all of them.
 
 If Docker Desktop isn't running, use `DOCKER_CONTEXT=default ./build.sh`.

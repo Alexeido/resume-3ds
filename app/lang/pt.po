@@ -172,6 +172,12 @@ msgstr "Tens o Luma %s. O arranque automático vai até ao %s: não passes para 
 msgid "No se detecta Luma3DS."
 msgstr "Luma3DS não encontrado."
 
+msgid "Has cambiado de Luma"
+msgstr "Mudaste de Luma"
+
+msgid "Ahora tienes la %s y el arranque automático se ha desactivado.\n\nResume puede mirar en GitHub si vale también para la tuya."
+msgstr "Agora tens o %s e o arranque automático foi desativado.\n\nO Resume pode ver no GitHub se também funciona com o teu."
+
 msgid "No terminó: %s."
 msgstr "Não terminou: %s."
 

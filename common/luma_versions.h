@@ -24,4 +24,8 @@
 
 // When Luma changes under a pm that isn't for it, pm moves itself here. The app sees it and puts the right one.
 #define LUMA_PM_FILE "/luma/sysmodules/pm.cxi"
+// All of them are also left here, so that pm can put the right one in place by itself: LUMA_PM_SPARE(1304).
+#define LUMA_PM_SPARE(id) "/3ds/SaveSync/pm-" #id ".cxi"
+// If it exists, Resume is installed in the HOME Menu, and pm opens it when it has had to step aside.
+#define LUMA_OPEN_FILE    "/3ds/SaveSync/luma.open"
 #define LUMA_PM_AWAY "/3ds/SaveSync/pm.off"

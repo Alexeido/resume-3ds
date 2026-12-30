@@ -223,9 +223,12 @@ FIRMs and modules". That menu comes before `pm.cxi` is loaded.
 Autostart works with Luma 13.0 to 13.5, and `pm.cxi` depends on the version. *Ajustes → Luma3DS* (Settings) says
 which one you have and how far you can go: **don't move to a newer one until Resume supports it**.
 
-If Luma changes anyway, `pm.cxi` notices when the console boots: it moves itself to `/3ds/SaveSync/pm.off` and
-reboots, and Luma starts with its own. Autostart is then off. The next time you open Resume, it turns it back on
-if it has the right `pm.cxi` for the new version; if not, it tells you, and you can still sync with the Y button.
+If Luma changes anyway, `pm.cxi` notices when the console boots, moves itself to `/3ds/SaveSync/pm.off` and reboots:
+
+- If Resume has the right one for the new version, it takes its place and autostart goes on working.
+- If it doesn't, Luma starts with its own and autostart is off. **Resume opens by itself**, to tell you and to check
+  whether it can be turned on again. You can still sync with the Y button. With only the `.3dsx`, which isn't in the
+  HOME Menu, you will see it the next time you open Resume.
 
 Once a week, with autostart on and no game open, the console asks GitHub whether there is a new Luma. If its `pm` is
 the same one as in 13.5, it writes that down and you can update without autostart turning off. If it isn't, a

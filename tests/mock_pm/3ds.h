@@ -9,6 +9,10 @@ enum { PATH_EMPTY, PATH_ASCII, ARCHIVE_SDMC, FS_OPEN_READ };
 static inline FS_Path fsMakePath(int type, const char *p) { return (FS_Path){type, p}; }
 Result svcGetSystemInfo(s64 *out, u32 type, s32 param);
 Result svcKernelSetState(u32 type, ...);
+Result svcWaitSynchronization(Handle h, s64 ns);
+typedef struct { u8 app_memtype; } MockKernelConfig;
+extern MockKernelConfig mockConfig;
+#define OS_KernelConfig (&mockConfig)
 void svcSleepThread(s64 ns);
 Result fsInit(void);
 void fsExit(void);

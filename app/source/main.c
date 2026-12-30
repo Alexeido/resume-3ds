@@ -438,7 +438,8 @@ static void lumaTalk(void)
     }
 }
 
-// Autostart stopped because Luma was updated to one that it doesn't work with: say it once for each version.
+// Autostart stopped because Luma was updated to one that it doesn't work with: say it once for each version. It is
+// what the user finds after updating: pm has opened Resume by itself.
 static void lumaChanged(void)
 {
     char v[16], last[16], told[16] = "";
@@ -448,7 +449,9 @@ static void lumaChanged(void)
     if (f) { if (!fgets(told, sizeof(told), f)) told[0] = '\0'; fclose(f); }
     if (strcmp(told, v) == 0) return;
     writeAtomic(SD(SS_LUMA_FILE), v, strlen(v));
-    lumaTalk();
+    if (fit == LUMA_OLD) { lumaTalk(); return; }
+    askUser(T("Has cambiado de Luma"), T("Comprobar"), lumaCheck,
+            T("Ahora tienes la %s y el arranque automático se ha desactivado.\n\nResume puede mirar en GitHub si vale también para la tuya."), v);
 }
 
 static void setAuto(void)
