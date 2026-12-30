@@ -6,7 +6,7 @@
 #include "../luma-pm/resume.c"
 
 static struct { bool pm, away, folder, readOnly, stuck, noKext, noFs; int notYet; } s_sd;
-static u32 s_luma;
+static u32 s_running, s_also[2], s_alsoLen; // luma.ok
 static int s_reboots, s_open, s_fs, s_touched;
 
 Result svcGetSystemInfo(s64 *out, u32 type, s32 param)
@@ -15,7 +15,7 @@ Result svcGetSystemInfo(s64 *out, u32 type, s32 param)
     if (s_sd.noKext) return -1;
     if (type == 0x20000) return 1;
     assert(type == 0x10000);
-    *out = s_luma;
+    *out = s_running;
     return 0;
 }
 Result svcKernelSetState(u32 type, ...) { assert(type == 7 && !s_open && !s_fs); s_reboots++; return 0; }
@@ -55,12 +55,19 @@ Result FSUSER_OpenFile(Handle *f, FS_Archive a, FS_Path p, u32 flags, u32 attr)
 {
     (void)attr;
     assert(flags == FS_OPEN_READ);
-    *f = 3;
-    return *file(a, p) ? 0 : -1;
+    if (!strcmp(p.data, "/3ds/SaveSync/luma.ok")) { *f = 4; s_open++; return s_alsoLen ? 0 : (s_open--, -1); }
+    *f = 3; s_open++;
+    return *file(a, p) ? 0 : (s_open--, -1);
 }
-Result FSFILE_Close(Handle f) { assert(f == 3); return 0; }
+Result FSFILE_Read(Handle f, u32 *got, u64 off, void *b, u32 len)
+{
+    assert(f == 4 && off == 0 && len == 8);
+    memcpy(b, s_also, *got = s_alsoLen);
+    return 0;
+}
+Result FSFILE_Close(Handle f) { assert(f == 3 || f == 4); s_open--; return 0; }
 
-static void boot(u32 luma) { s_luma = luma; s_reboots = s_touched = 0; g_resumeAway = false; resumeCheckLuma(); assert(!s_open && !s_fs); }
+static void boot(u32 luma) { s_running = luma; s_reboots = s_touched = 0; g_resumeAway = false; resumeCheckLuma(); assert(!s_open && !s_fs); }
 
 int main(void)
 {
@@ -94,6 +101,15 @@ int main(void)
     SD(.folder = true, .stuck = true); boot(other); assert(!s_reboots && g_resumeAway);
     SD(.folder = true, .noFs = true); boot(other); assert(!s_reboots && g_resumeAway);
     SD(.folder = true, .noKext = true); boot(other); assert(!s_reboots && !g_resumeAway && s_sd.pm); // it can't know
+    // A newer one that the app has checked: only that one, with that pm, and only if the file is whole.
+    static const struct { u32 pm, v, len; bool good; } also[] = {{RESUME_PM, other, 8, true}, {RESUME_PM, LUMA_VERSION(13, 9, 0), 8, false},
+                                                               {RESUME_PM + 1, other, 8, false}, {RESUME_PM, other, 4, false}};
+    for (u32 i = 0; i < 4; i++) {
+        s_also[0] = also[i].pm; s_also[1] = also[i].v; s_alsoLen = also[i].len;
+        SD(.folder = true); boot(other);
+        assert(s_reboots == !also[i].good && s_sd.pm == also[i].good && g_resumeAway == !also[i].good);
+    }
+    assert(LUMA_NEWEST_PM == 1305 && strlen(LUMA_NEWEST_TREE) == 40);
     printf("pm %d: OK (steps aside in %d of %u versions of Luma)\n", RESUME_PM, away, (u32)(sizeof(all) / sizeof(*all)));
     return 0;
 }

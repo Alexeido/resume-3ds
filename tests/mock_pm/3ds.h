@@ -17,4 +17,5 @@ Result FSUSER_CloseArchive(FS_Archive a);
 Result FSUSER_DeleteFile(FS_Archive a, FS_Path p);
 Result FSUSER_RenameFile(FS_Archive a, FS_Path from, FS_Archive b, FS_Path to);
 Result FSUSER_OpenFile(Handle *f, FS_Archive a, FS_Path p, u32 flags, u32 attr);
+Result FSFILE_Read(Handle f, u32 *got, u64 off, void *b, u32 len);
 Result FSFILE_Close(Handle f);

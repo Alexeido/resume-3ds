@@ -406,6 +406,7 @@ static SsResult work(Job *j)
     if (j->kind == JOB_GHREPOS) return findRepos(j);
     if (j->kind == JOB_UPLOOK) return updateLook(&j->status);
     if (j->kind == JOB_UPGET) return updateGet(&j->status);
+    if (j->kind == JOB_LUMA) return updateLuma(j->name, &j->on, &j->status);
     if (j->kind == JOB_GHJOIN) {
         SsConfig old = j->cfg;
         return ghJoin(&j->repo, j->name, old.repo[0] ? &old : NULL, &j->cfg);

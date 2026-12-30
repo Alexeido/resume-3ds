@@ -85,21 +85,43 @@ static u32 lumaVersion(void)
     return (u32)raw & ~0xFFu;
 }
 
+// Checked by lumaApprove. pm reads the same file when booting.
+static bool lumaApproved(u32 v)
+{
+    size_t n;
+    u8 *b = readAll(SD(LUMA_ALSO_FILE), &n);
+    u32 is[2] = {0};
+    if (b && n == sizeof(is)) memcpy(is, b, n);
+    free(b);
+    return v > LUMA_NEWEST && is[0] == LUMA_NEWEST_PM && is[1] == v;
+}
+
 // The pm that matches the running Luma; NULL if there is none.
 static const char *pmForLuma(void)
 {
     u32 v = lumaVersion();
 #define X(id, first, last, file) if (v >= (first) && v <= (last)) return file;
+#define P(id, first, last, file) if (id == LUMA_NEWEST_PM && lumaApproved(v)) return file;
     LUMA_PMS(X)
+    LUMA_PMS(P)
+#undef P
 #undef X
     return NULL;
 }
 
-LumaFit lumaFit(char text[16])
+LumaFit lumaFit(char text[16], char last[16])
 {
     u32 v = lumaVersion();
     snprintf(text, 16, (v >> 8) & 0xFF ? "%lu.%lu.%lu" : "%lu.%lu", v >> 24, (v >> 16) & 0xFF, (v >> 8) & 0xFF);
-    return !v ? LUMA_NONE : pmForLuma() ? LUMA_FITS : v < LUMA_OLDEST ? LUMA_OLD : LUMA_NEW;
+    LumaFit fit = !v ? LUMA_NONE : pmForLuma() ? LUMA_FITS : v < LUMA_OLDEST ? LUMA_OLD : LUMA_NEW;
+    snprintf(last, 16, "%s", fit == LUMA_FITS && v > LUMA_NEWEST ? text : LUMA_NEWEST_TEXT);
+    return fit;
+}
+
+bool lumaApprove(void)
+{
+    u32 is[2] = {LUMA_NEWEST_PM, lumaVersion()};
+    return is[1] > LUMA_NEWEST && writeAtomic(SD(LUMA_ALSO_FILE), is, sizeof(is));
 }
 
 // 0 = none, 1 = ours, 2 = from another project

@@ -35,6 +35,7 @@ class GitHub(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), Handler)
         self.repos = {r.name: r for r in repos}
         self.port, self.lock, self.requests = self.server_port, threading.RLock(), []
+        self.luma = {}  # Luma version -> hash of its pm folder
         self.icons = {}  # of 3dsdb: (kind, Title ID) -> JPEG
         self.access, self.refresh, self.pending = set(), set(), {}
         self.expiring, self.waits, self.deny, self.interval = True, 1, None, 5
@@ -116,6 +117,11 @@ class Handler(BaseHTTPRequestHandler):
                                  f"https://release-assets.githubusercontent.com/asset/{m[4]}?jwt={'x' * 900}")
             if url.path.startswith("/asset/"):
                 return self.reply(200, gh.release[1][url.path[7:]], "application/octet-stream")
+            if url.path == "/repos/LumaTeam/Luma3DS/contents/sysmodules":  # without a token too
+                assert "Authorization" not in self.headers
+                pm = gh.luma.get(url.query.removeprefix("ref=v"))
+                return self.reply(200, [{"name": n, "path": f"sysmodules/{n}", "sha": s, "_links": {"self": "x"}} for n, s in
+                                        (("loader", "1" * 40), ("pm", pm), ("sm", "2" * 40))]) if pm else self.reply(404, {"message": "Not Found"})
             m = re.fullmatch(r"/ghost-land/3dsdb/[0-9a-f]{40}/db/3ds/([a-z-]+)/([0-9A-F]{16})/icon.jpg", url.path)
             if m:  # raw.githubusercontent.com: anybody can ask, and it is told nothing about who does
                 assert "Authorization" not in self.headers

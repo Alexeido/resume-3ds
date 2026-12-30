@@ -14,6 +14,12 @@
 #define LUMA_NEWEST      LUMA_VERSION(13, 5, 0)
 #define LUMA_NEWEST_TEXT "13.5"
 
+// A newer Luma whose sysmodules/pm folder is still this one, by its git hash, works with the last pm. The app asks
+// GitHub when the user wants to know, and writes the answer here for pm: which pm it is, and with which Luma.
+#define LUMA_NEWEST_PM   1305
+#define LUMA_NEWEST_TREE "541c9d885262942652aa57da029421d836745927" // git rev-parse v13.5:sysmodules/pm
+#define LUMA_ALSO_FILE   "/3ds/SaveSync/luma.ok" // two u32
+
 // When Luma changes under a pm that isn't for it, pm moves itself here. The app sees it and puts the right one.
 #define LUMA_PM_FILE "/luma/sysmodules/pm.cxi"
 #define LUMA_PM_AWAY "/3ds/SaveSync/pm.off"

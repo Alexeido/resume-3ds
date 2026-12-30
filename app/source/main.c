@@ -394,24 +394,45 @@ static void startSync(void)
 }
 
 // Whether to update Luma or not: autostart only works with the versions there is a pm for.
+static void setAuto(void);
+static void lumaCheck(void)
+{
+    Job j = {.kind = JOB_LUMA};
+    char last[16];
+    lumaFit(j.name, last);
+    runJob(&j, T("Comprobando tu Luma..."));
+}
+
+static void lumaChecked(const Job *j)
+{
+    if (j->result != SS_OK) say(COL_BAD, T("No se pudo mirar: %s."), whyNot(j));
+    else if (!j->on)
+        askUser(T("Todavía no está disponible"), T("Entendido"), NULL,
+                T("El arranque automático no vale para Luma %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."),
+                j->name);
+    else if (!lumaApprove()) say(COL_BAD, T("No se pudo escribir en la SD."));
+    else askUser(T("Tu Luma sirve"), T("Activar"), setAuto,
+                 T("Luma %s no ha cambiado la parte que usa Resume desde la %s, así que el arranque automático vale igual."), j->name, LUMA_NEWEST_TEXT);
+}
+
 static void lumaTalk(void)
 {
-    char v[16];
-    switch (lumaFit(v)) {
+    char v[16], last[16];
+    switch (lumaFit(v, last)) {
     case LUMA_OLD:
         askUser(T("Actualiza Luma"), T("Entendido"), NULL,
                 T("Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."),
                 v, LUMA_OLDEST_TEXT, LUMA_NEWEST_TEXT);
         break;
     case LUMA_NEW:
-        askUser(T("Todavía no está disponible"), T("Entendido"), NULL,
-                T("Tienes Luma %s y el arranque automático llega hasta la %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."),
-                v, LUMA_NEWEST_TEXT);
+        askUser(T("Todavía no está disponible"), T("Comprobar"), lumaCheck,
+                T("Tienes Luma %s y el arranque automático llega hasta la %s.\n\nQuizá valga también para la tuya: Resume puede mirarlo en GitHub."),
+                v, last);
         break;
     case LUMA_FITS:
         askUser(T("Tu Luma sirve"), T("Entendido"), NULL,
                 T("Tienes Luma %s. El arranque automático llega hasta la %s: no pases a una más nueva hasta que Resume la admita.\n\nSi lo haces, se desactiva solo."),
-                v, LUMA_NEWEST_TEXT);
+                v, last);
         break;
     case LUMA_NONE: say(COL_BAD, T("No se detecta Luma3DS.")); break;
     }
@@ -420,8 +441,8 @@ static void lumaTalk(void)
 // Autostart stopped because Luma was updated to one that it doesn't work with: say it once for each version.
 static void lumaChanged(void)
 {
-    char v[16], told[16] = "";
-    LumaFit fit = lumaFit(v);
+    char v[16], last[16], told[16] = "";
+    LumaFit fit = lumaFit(v, last);
     if (!pmAway() || (fit != LUMA_OLD && fit != LUMA_NEW)) return;
     FILE *f = fopen(SD(SS_LUMA_FILE), "r");
     if (f) { if (!fgets(told, sizeof(told), f)) told[0] = '\0'; fclose(f); }
@@ -432,8 +453,8 @@ static void lumaChanged(void)
 
 static void setAuto(void)
 {
-    char msg[400] = "", v[16];
-    LumaFit fit = lumaFit(v);
+    char msg[400] = "", v[16], last[16];
+    LumaFit fit = lumaFit(v, last);
     if (!g_autoOn && (fit == LUMA_OLD || fit == LUMA_NEW)) { lumaTalk(); return; }
     bool ok = moduleSetAuto(msg, sizeof(msg));
     say(ok ? COL_OK : COL_BAD, "%s", msg);
@@ -479,8 +500,8 @@ static void pollSync(void)
     if (r.ok && r.result == SS_OK) s_recovered = false;
     if (g_app.screen == S_HISTORY) startJob(JOB_HISTORY, T("Leyendo el historial..."), 0);
     else refreshAccount(NULL);
-    char luma[16];
-    LumaFit fit = lumaFit(luma);
+    char luma[16], last[16];
+    LumaFit fit = lumaFit(luma, last);
     if (s_offerAuto && !g_autoOn && (fit == LUMA_OLD || fit == LUMA_NEW)) lumaTalk();
     else if (s_offerAuto && !g_autoOn)
         askUser(T("Que funcione solo"), T("Activar"), setAuto,
@@ -699,6 +720,7 @@ static void jobDone(const Job *j)
 {
     char addr[96];
     g_app.busy = NULL;
+    if (j->kind == JOB_LUMA) { lumaChecked(j); return; }
     if (j->kind == JOB_OVERVIEW) { accountDone(j); return; }
     if (j->kind == JOB_ICONS) { s_icons = j->result == SS_CANCELLED; return; } // something else came first: go on later
     if (j->kind == JOB_UPLOOK) { updateFound(j); return; }
@@ -955,12 +977,12 @@ static void rowsSettings(void)
     r = add(A_AUTO, I_POWER, COL_LEAF, T("Arranque automático"));
     snprintf(r->sub, sizeof(r->sub), T("Sincroniza sin abrir esta app"));
     r->sw = g_autoOn ? SW_ON : SW_OFF;
-    char luma[16];
-    LumaFit fit = lumaFit(luma);
+    char luma[16], last[16];
+    LumaFit fit = lumaFit(luma, last);
     if (fit != LUMA_NONE) {
         r = add(A_LUMA, fit == LUMA_FITS ? I_CHECK : I_WARN, fit == LUMA_FITS ? COL_LEAF : COL_WARN, "Luma3DS");
         if (fit == LUMA_OLD) snprintf(r->sub, sizeof(r->sub), T("Tienes la %s. Actualízala"), luma);
-        else snprintf(r->sub, sizeof(r->sub), T("Tienes la %s. Resume llega hasta la %s"), luma, LUMA_NEWEST_TEXT);
+        else snprintf(r->sub, sizeof(r->sub), T("Tienes la %s. Resume llega hasta la %s"), luma, last);
     }
     if (g_paired) {
         r = add(A_ALL, I_GAME, COL_MAIN, T("Todos los juegos oficiales"));

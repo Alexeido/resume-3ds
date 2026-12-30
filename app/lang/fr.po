@@ -124,23 +124,44 @@ msgstr "Choisissez d'abord où garder les sauvegardes, dans Réglages."
 msgid "Todavía está con lo anterior. Prueba en un momento."
 msgstr "L'opération précédente n'est pas finie. Réessayez dans un instant."
 
-msgid "Actualiza Luma"
-msgstr "Mets Luma à jour"
+msgid "Comprobando tu Luma..."
+msgstr "Vérification de ton Luma..."
 
-msgid "Entendido"
-msgstr "Compris"
-
-msgid "Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."
-msgstr "Tu as Luma %s. Le démarrage auto demande la %s ou une plus récente, jusqu'à la %s.\n\nMets-le à jour et reviens ici pour l'activer."
+msgid "No se pudo mirar: %s."
+msgstr "Vérification impossible : %s."
 
 msgid "Todavía no está disponible"
 msgstr "Pas encore disponible"
 
-msgid "Tienes Luma %s y el arranque automático llega hasta la %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
-msgstr "Tu as Luma %s et le démarrage auto va jusqu'à la %s.\n\nPréviens @minepejpg sur Twitter pour la mise à jour. En attendant, ouvre Resume et appuie sur \uE003 pour synchroniser."
+msgid "Entendido"
+msgstr "Compris"
+
+msgid "El arranque automático no vale para Luma %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
+msgstr "Le démarrage auto ne marche pas avec Luma %s.\n\nPréviens @minepejpg sur Twitter pour la mise à jour. En attendant, ouvre Resume et appuie sur \uE003 pour synchroniser."
+
+msgid "No se pudo escribir en la SD."
+msgstr "Impossible d'écrire sur la carte SD."
 
 msgid "Tu Luma sirve"
 msgstr "Ton Luma convient"
+
+msgid "Activar"
+msgstr "Activer"
+
+msgid "Luma %s no ha cambiado la parte que usa Resume desde la %s, así que el arranque automático vale igual."
+msgstr "Luma %s n'a pas changé la partie que Resume utilise depuis la %s : le démarrage auto marche donc pareil."
+
+msgid "Actualiza Luma"
+msgstr "Mets Luma à jour"
+
+msgid "Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."
+msgstr "Tu as Luma %s. Le démarrage auto demande la %s ou une plus récente, jusqu'à la %s.\n\nMets-le à jour et reviens ici pour l'activer."
+
+msgid "Comprobar"
+msgstr "Vérifier"
+
+msgid "Tienes Luma %s y el arranque automático llega hasta la %s.\n\nQuizá valga también para la tuya: Resume puede mirarlo en GitHub."
+msgstr "Tu as Luma %s et le démarrage auto va jusqu'à la %s.\n\nIl marche peut-être aussi avec le tien : Resume peut regarder sur GitHub."
 
 msgid "Tienes Luma %s. El arranque automático llega hasta la %s: no pases a una más nueva hasta que Resume la admita.\n\nSi lo haces, se desactiva solo."
 msgstr "Tu as Luma %s. Le démarrage auto va jusqu'à la %s : ne passe pas à une plus récente avant que Resume l'accepte.\n\nSinon, il se désactive tout seul."
@@ -181,17 +202,11 @@ msgstr "Lecture de l'historique..."
 msgid "Que funcione solo"
 msgstr "Laisser faire tout seul"
 
-msgid "Activar"
-msgstr "Activer"
-
 msgid "Con el arranque automático, las partidas se bajan al encender y se suben al cerrar cada juego, sin abrir esta app."
 msgstr "Avec le démarrage automatique, les sauvegardes arrivent à l'allumage et partent quand vous fermez un jeu, sans ouvrir cette appli."
 
 msgid "Se ha dejado a medias. No se pierde nada: se terminará en la próxima."
 msgstr "Arrêté en route. Rien n'est perdu : ce sera fini la prochaine fois."
-
-msgid "No se pudo escribir en la SD."
-msgstr "Impossible d'écrire sur la carte SD."
 
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "La configuration attendra la prochaine ouverture de l'appli."
@@ -234,9 +249,6 @@ msgstr "À la fin, l'appli se rouvre toute seule."
 
 msgid "Al acabar, tendrás que abrir la app otra vez."
 msgstr "À la fin, il faudra rouvrir l'appli."
-
-msgid "No se pudo mirar: %s."
-msgstr "Vérification impossible : %s."
 
 msgid "Ya tienes la última versión."
 msgstr "Vous avez déjà la dernière version."

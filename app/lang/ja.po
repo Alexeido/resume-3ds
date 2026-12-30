@@ -124,23 +124,44 @@ msgstr "まず設定で、セーブデータの保存先を選んでください
 msgid "Todavía está con lo anterior. Prueba en un momento."
 msgstr "まだ前の処理の途中です。少し待ってからためしてください。"
 
-msgid "Actualiza Luma"
-msgstr "Lumaを更新してください"
+msgid "Comprobando tu Luma..."
+msgstr "Lumaを確認しています..."
 
-msgid "Entendido"
-msgstr "わかった"
-
-msgid "Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."
-msgstr "お使いのLumaは%sです。自動起動には%s以降、%sまでのバージョンが必要です。\n\n更新してから、ここでオンにしてください。"
+msgid "No se pudo mirar: %s."
+msgstr "確認できませんでした: %s。"
 
 msgid "Todavía no está disponible"
 msgstr "まだ対応していません"
 
-msgid "Tienes Luma %s y el arranque automático llega hasta la %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
-msgstr "お使いのLumaは%sですが、自動起動が使えるのは%sまでです。\n\nTwitterで@minepejpgに知らせてください。それまでは、Resumeを開いて\uE003を押すと同期できます。"
+msgid "Entendido"
+msgstr "わかった"
+
+msgid "El arranque automático no vale para Luma %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
+msgstr "Luma %sでは自動起動を使えません。\n\nTwitterで@minepejpgに知らせてください。それまでは、Resumeを開いて\uE003を押すと同期できます。"
+
+msgid "No se pudo escribir en la SD."
+msgstr "SDカードに書きこめませんでした。"
 
 msgid "Tu Luma sirve"
 msgstr "このLumaで使えます"
+
+msgid "Activar"
+msgstr "オンにする"
+
+msgid "Luma %s no ha cambiado la parte que usa Resume desde la %s, así que el arranque automático vale igual."
+msgstr "Luma %sでは、Resumeが使う部分は%sから変わっていないので、自動起動をそのまま使えます。"
+
+msgid "Actualiza Luma"
+msgstr "Lumaを更新してください"
+
+msgid "Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."
+msgstr "お使いのLumaは%sです。自動起動には%s以降、%sまでのバージョンが必要です。\n\n更新してから、ここでオンにしてください。"
+
+msgid "Comprobar"
+msgstr "確認する"
+
+msgid "Tienes Luma %s y el arranque automático llega hasta la %s.\n\nQuizá valga también para la tuya: Resume puede mirarlo en GitHub."
+msgstr "お使いのLumaは%sですが、自動起動が使えるのは%sまでです。\n\nそのまま使える場合もあります。ResumeがGitHubで確認します。"
 
 msgid "Tienes Luma %s. El arranque automático llega hasta la %s: no pases a una más nueva hasta que Resume la admita.\n\nSi lo haces, se desactiva solo."
 msgstr "お使いのLumaは%sです。自動起動が使えるのは%sまでなので、Resumeが対応するまで新しいものに更新しないでください。\n\n更新すると自動でオフになります。"
@@ -181,17 +202,11 @@ msgstr "履歴を読みこみ中..."
 msgid "Que funcione solo"
 msgstr "自動で動かす"
 
-msgid "Activar"
-msgstr "オンにする"
-
 msgid "Con el arranque automático, las partidas se bajan al encender y se suben al cerrar cada juego, sin abrir esta app."
 msgstr "自動起動をオンにすると、電源を入れたときにダウンロードし、ゲームを終えるたびにアップロードします。このアプリを開く必要はありません。"
 
 msgid "Se ha dejado a medias. No se pierde nada: se terminará en la próxima."
 msgstr "途中で止まりました。データは失われません。次回に完了します。"
-
-msgid "No se pudo escribir en la SD."
-msgstr "SDカードに書きこめませんでした。"
 
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "設定の続きは、次にアプリを開いたときに行います。"
@@ -234,9 +249,6 @@ msgstr "終わると、アプリが自動で開きなおします。"
 
 msgid "Al acabar, tendrás que abrir la app otra vez."
 msgstr "終わったら、アプリを開きなおしてください。"
-
-msgid "No se pudo mirar: %s."
-msgstr "確認できませんでした: %s。"
 
 msgid "Ya tienes la última versión."
 msgstr "最新のバージョンです。"

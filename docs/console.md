@@ -226,6 +226,10 @@ which one you have and how far you can go: **don't move to a newer one until Res
 If Luma changes anyway, `pm.cxi` notices when the console boots: it moves itself to `/3ds/SaveSync/pm.off` and
 reboots, and Luma starts with its own. Autostart is then off. The next time you open Resume, it turns it back on
 if it has the right `pm.cxi` for the new version; if not, it tells you, and you can still sync with the Y button.
+
+With a Luma newer than 13.5, *Comprobar* (Check) asks GitHub whether that version changed its `pm`. If it is the same
+one as in 13.5, autostart can be turned on without waiting for a new Resume. The answer is only good for that version.
+
 Turning autostart off before updating Luma is still the safest way: a very different Luma could fail before
 `pm.cxi` gets to check anything.
 

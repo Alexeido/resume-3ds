@@ -124,23 +124,44 @@ msgstr "Prima scegli dove tenere i salvataggi, in Opzioni."
 msgid "Todavía está con lo anterior. Prueba en un momento."
 msgstr "Sto ancora finendo l'operazione di prima. Riprova tra poco."
 
-msgid "Actualiza Luma"
-msgstr "Aggiorna Luma"
+msgid "Comprobando tu Luma..."
+msgstr "Controllo del tuo Luma..."
 
-msgid "Entendido"
-msgstr "Ho capito"
-
-msgid "Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."
-msgstr "Hai Luma %s. L'avvio automatico richiede la %s o una più recente, fino alla %s.\n\nAggiornalo e torna qui per attivarlo."
+msgid "No se pudo mirar: %s."
+msgstr "Controllo non riuscito: %s."
 
 msgid "Todavía no está disponible"
 msgstr "Non ancora disponibile"
 
-msgid "Tienes Luma %s y el arranque automático llega hasta la %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
-msgstr "Hai Luma %s e l'avvio automatico arriva fino alla %s.\n\nAvvisa @minepejpg su Twitter perché lo aggiorni. Intanto apri Resume e premi \uE003 per sincronizzare."
+msgid "Entendido"
+msgstr "Ho capito"
+
+msgid "El arranque automático no vale para Luma %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
+msgstr "L'avvio automatico non va con Luma %s.\n\nAvvisa @minepejpg su Twitter perché lo aggiorni. Intanto apri Resume e premi \uE003 per sincronizzare."
+
+msgid "No se pudo escribir en la SD."
+msgstr "Impossibile scrivere sulla scheda SD."
 
 msgid "Tu Luma sirve"
 msgstr "Il tuo Luma va bene"
+
+msgid "Activar"
+msgstr "Attiva"
+
+msgid "Luma %s no ha cambiado la parte que usa Resume desde la %s, así que el arranque automático vale igual."
+msgstr "Luma %s non ha cambiato la parte che usa Resume dalla %s, quindi l'avvio automatico va bene lo stesso."
+
+msgid "Actualiza Luma"
+msgstr "Aggiorna Luma"
+
+msgid "Tienes Luma %s. El arranque automático necesita la %s o una más nueva, hasta la %s.\n\nActualízala y vuelve aquí para activarlo."
+msgstr "Hai Luma %s. L'avvio automatico richiede la %s o una più recente, fino alla %s.\n\nAggiornalo e torna qui per attivarlo."
+
+msgid "Comprobar"
+msgstr "Controlla"
+
+msgid "Tienes Luma %s y el arranque automático llega hasta la %s.\n\nQuizá valga también para la tuya: Resume puede mirarlo en GitHub."
+msgstr "Hai Luma %s e l'avvio automatico arriva fino alla %s.\n\nForse va bene anche con il tuo: Resume può guardarlo su GitHub."
 
 msgid "Tienes Luma %s. El arranque automático llega hasta la %s: no pases a una más nueva hasta que Resume la admita.\n\nSi lo haces, se desactiva solo."
 msgstr "Hai Luma %s. L'avvio automatico arriva fino alla %s: non passare a una più recente finché Resume non la supporta.\n\nSe lo fai, si disattiva da solo."
@@ -181,17 +202,11 @@ msgstr "Lettura della cronologia..."
 msgid "Que funcione solo"
 msgstr "Lascia fare da solo"
 
-msgid "Activar"
-msgstr "Attiva"
-
 msgid "Con el arranque automático, las partidas se bajan al encender y se suben al cerrar cada juego, sin abrir esta app."
 msgstr "Con l'avvio automatico, i salvataggi si scaricano all'accensione e si caricano quando chiudi un gioco, senza aprire questa app."
 
 msgid "Se ha dejado a medias. No se pierde nada: se terminará en la próxima."
 msgstr "Interrotto a metà. Non si perde nulla: finirà la prossima volta."
-
-msgid "No se pudo escribir en la SD."
-msgstr "Impossibile scrivere sulla scheda SD."
 
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "La configurazione resta per la prossima volta che apri l'app."
@@ -234,9 +249,6 @@ msgstr "Alla fine l'app si riapre da sola."
 
 msgid "Al acabar, tendrás que abrir la app otra vez."
 msgstr "Alla fine dovrai riaprire l'app."
-
-msgid "No se pudo mirar: %s."
-msgstr "Controllo non riuscito: %s."
 
 msgid "Ya tienes la última versión."
 msgstr "Hai già l'ultima versione."

@@ -72,6 +72,7 @@ $(B)/luma-%/.ok: luma-pm/autostart.patch | $(B)/romfs
 	rm -rf $(@D)
 	git clone -q --depth 1 -b v$* https://github.com/LumaTeam/Luma3DS $(@D)
 	test "$$(git -C $(@D) rev-parse HEAD)" = "$(LUMA_COMMIT_$*)"
+	test $* != $(lastword $(LUMAS)) || grep -q "$$(git -C $(@D) rev-parse HEAD:sysmodules/pm)" common/luma_versions.h
 	git -C $(@D) apply $(CURDIR)/luma-pm/autostart.patch
 	sed -i 's/SAVESYNC-PM[0-9]*/SAVESYNC-PM$(subst .,0,$*)/' $(@D)/sysmodules/pm/pm.rsf
 	touch $@
