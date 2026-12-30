@@ -10,7 +10,8 @@ The HOME menu turns the whole model around the vertical axis, once every ten sec
 when the user blows into the microphone. So here:
   - What must stay still (the name, the platform and the consoles) is a "billboard": it always faces
     the camera. Its bone is on the axis, or it would go round in circles.
-  - What hangs from "Still" turns the other way at the same pace, which leaves it where it was.
+  - The arrows on the platform hang from it, so they turn on it whatever the menu does. (Turning the
+    other way at the same pace would also do, but blowing would take them off the platform.)
   - The cloud, which is on the axis, just lets itself be turned.
 Learnt from https://github.com/GabeSud0/pokeplatinum-3ds/pull/149, tested there on a console."""
 import json, math, struct, sys, tempfile
@@ -26,7 +27,7 @@ TAU = math.tau
 MATS = {
     "white": ((.95, .97, 1), 0, .35), "blue": ((.04, .46, .80), 0, .3), "deep": ((.03, .27, .52), 0, .35),
     "rim": ((.30, .70, .98), .12, .3), "gold": ((.86, .66, .22), 0, .2), "black": ((.13, .14, .18), 0, .2),
-    "screen": ((.16, .50, .78), .15, 1), "text": ((.02, .25, .52), 0, .9), "accent": ((.05, .60, .95), .1, .6),
+    "screen": ((.16, .50, .78), .15, 1), "text": ((.02, .25, .52), 0, .9), "accent": ((.05, .60, .95), .1, .6), "halo": ((1, 1, 1), .6, 1),
 }
 
 
@@ -182,12 +183,18 @@ def straight_arrow(x, up, s=9.4):
     return join(front, (front[0] * [1, 1, -1], front[1] * [1, 1, -1], front[2][:, ::-1]))
 
 
+BORDER = .24
+
+
 def title(size, depth, bevel=.045):
-    """The logo from logo.py in relief, centred; `size` is the height of the R."""
+    """The logo from logo.py in relief, centred, and a white border around it that can be told apart on a
+    dark theme; `size` is the height of the R."""
     k, out = size / 705, []
     main, extra = logo.shapes()
     for shape, d in ((main, depth), (extra, depth + .12)):
         out.append(join(*(extrude([np.array(r.coords[:-1]) * k for r in (p.exterior, *p.interiors)], 0, d, bevel) for p in logo.pieces(shape))))
+    border = main.union(extra).buffer(BORDER / k, quad_segs=3).simplify(4)
+    out.append(join(*(extrude([np.array(r.coords[:-1]) * k for r in (p.exterior, *p.interiors)], 0, depth * .55) for p in logo.pieces(border))))
     mid = (out[0][0][:, 0].min() + out[0][0][:, 0].max()) / 2
     return [move(m, by=(-mid, 0, 0)) for m in out]
 
@@ -202,7 +209,7 @@ def parts():
             ("white", lathe([(7.95, .22), (7.75, .1), (0, .1)])), ("gold", a[0]), ("black", b[0]), ("screen", join(a[1], b[1])))],
         "Turn": [("blue", (arrows[0] * .88, *arrows[1:]))],
         "Cloud": [(mat, (m[0] * .88, *m[1:])) for mat, m in (("white", cloud()), ("blue", straight_arrow(-.13, True)), ("deep", straight_arrow(.15, False)))],
-        "Title": [(mat, move(m, rot("x", -8), (0, -6.55, 6.5))) for mat, m in zip(("text", "accent"), title(3.1, .8))],
+        "Title": [(mat, move(m, rot("x", -8), (0, -6.35, 6.5))) for mat, m in zip(("text", "accent", "halo"), title(3.1, .8))],
     }
     return out
 
@@ -210,10 +217,10 @@ def parts():
 TILT = ((0, -.35, 0), -70)
 CLOUD_Y = 5.15
 # One bone per row: name, parent, position, rotation (axis, degrees).
-NODES = [("Base", None, (0, 0, 0), None), ("Still", None, (0, 0, 0), None), ("Tilt", "Still", TILT[0], ("x", TILT[1])),
+NODES = [("Base", None, (0, 0, 0), None), ("Tilt", "Base", TILT[0], ("x", TILT[1])),
          ("Turn", "Tilt", (0, 0, 0), None), ("Cloud", None, (0, CLOUD_Y, 0), None), ("Title", None, (0, 0, 0), None)]
 FACING = ("Base", "Title")  # billboards
-SPINS = {"Still": ("y", 1), "Turn": ("z", 1)}  # axis and turns per loop
+SPINS = {"Turn": ("z", 1)}  # axis and turns per loop
 
 
 def pose(t):
@@ -302,12 +309,12 @@ def convert(tool, src):
 
 
 def preview(out, times=(0, 1.2, 2.5, 4.2, 6, 8.4), k=2):
-    """The same thing the console will do, computed here: HOME menu camera, its turning and model light."""
+    """The same thing the console will do, computed here: HOME menu camera, its turning and model light. On a light theme and on a dark one."""
     from PIL import Image
     ps, sheet = parts(), Image.new("RGB", (400 * 3, 172 * 2))
     for f, t in enumerate(times):
         W, H = 400 * k, 240 * k
-        img = np.linspace([.93, .94, .96], [.80, .83, .88], H)[:, None, :].repeat(W, 1); zb = np.full((H, W), -1e9)
+        img = np.linspace(*(([.93, .94, .96], [.80, .83, .88]) if f < 3 else ([.13, .14, .17], [.05, .05, .07])), H)[:, None, :].repeat(W, 1); zb = np.full((H, W), -1e9)
         world = {}
         for name, parent, pos, turn in NODES:
             r = rot(*turn) if turn else np.eye(3); pos = np.array(pos, float)
