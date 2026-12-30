@@ -1396,11 +1396,17 @@ msgstr "%s: Der Spielstand aus der Cloud konnte nicht übernommen werden. Starte
 msgid "Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n"
 msgstr "Diese Konsole kann nicht mehr in der Cloud speichern. Öffne Resume, Optionen, Server und verbinde sie neu.\n\n"
 
+msgid "Ha salido Luma %s, pero el arranque automático de Resume todavía no vale para ella. Si actualizas Luma, se desactivará hasta que salga un Resume que la admita.\n\n"
+msgstr "Luma %s ist da, aber der Autostart von Resume läuft damit noch nicht. Wenn du Luma aktualisierst, bleibt er aus, bis ein neues Resume es unterstützt.\n\n"
+
 msgid "Y %lu más."
 msgstr "Und %lu weitere."
 
 msgid "Elige una partida"
 msgstr "Wähle einen Spielstand"
+
+msgid "No actualices Luma todavía"
+msgstr "Luma noch nicht aktualisieren"
 
 msgid "Resume te necesita"
 msgstr "Resume braucht dich"

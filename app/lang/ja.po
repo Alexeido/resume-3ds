@@ -1396,11 +1396,17 @@ msgstr "%s: クラウドのセーブデータを入れられませんでした�
 msgid "Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n"
 msgstr "この本体はクラウドに保存できなくなりました。Resumeの設定→サーバーで接続しなおしてください。\n\n"
 
+msgid "Ha salido Luma %s, pero el arranque automático de Resume todavía no vale para ella. Si actualizas Luma, se desactivará hasta que salga un Resume que la admita.\n\n"
+msgstr "Luma %sが公開されましたが、Resumeの自動起動はまだ対応していません。Lumaを更新すると、対応するResumeが出るまで自動起動はオフになります。\n\n"
+
 msgid "Y %lu más."
 msgstr "ほか%lu件。"
 
 msgid "Elige una partida"
 msgstr "データを選んでください"
+
+msgid "No actualices Luma todavía"
+msgstr "Lumaはまだ更新しないでください"
 
 msgid "Resume te necesita"
 msgstr "Resumeの確認が必要です"

@@ -5,6 +5,7 @@
 #include <string.h>
 #include "folder.h"
 #include "gate.h"
+#include "luma.h"
 #include "newslang.h"
 #include "pack.h"
 #include "savesync.h"
@@ -501,6 +502,7 @@ void newsPost(bool show)
         [PL_NEWS_CHOOSE] = N("%s: hay dos partidas distintas, la de esta consola y la de la nube. Entra en Resume y elige cuál te quedas.\n\n"),
         [PL_NEWS_OPEN] = N("%s: no se ha podido poner la partida de la nube. Abre el juego una vez, ciérralo y entra en Resume.\n\n"),
         [PL_NEWS_PAIR] = N("Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n"),
+        [PL_NEWS_LUMA] = N("Ha salido Luma %s, pero el arranque automático de Resume todavía no vale para ella. Si actualizas Luma, se desactivará hasta que salga un Resume que la admita.\n\n"),
     };
     static char text[1200], name[100];
     u32 count = s_newsCount;
@@ -509,11 +511,12 @@ void newsPost(bool show)
     if (!show || !count || !registered("news:s")) return;
     readLang();
     for (u32 i = 0; i < count && i < NEWS_MAX && n < (int)sizeof(text) - 260; i++) {
-        if (s_news[i].tid && (!plTitleName(s_news[i].tid, name, sizeof(name)) || !name[0])) ssFormatTid(s_news[i].tid, name);
+        if (s_news[i].kind == PL_NEWS_LUMA) lumaText((u32)s_news[i].tid, name);
+        else if (s_news[i].tid && (!plTitleName(s_news[i].tid, name, sizeof(name)) || !name[0])) ssFormatTid(s_news[i].tid, name);
         n += snprintf(text + n, sizeof(text) - n, T(what[s_news[i].kind]), name);
     }
     if (count > NEWS_MAX) snprintf(text + n, sizeof(text) - n, T("Y %lu más."), count - NEWS_MAX);
-    notify(s_news[0].kind == PL_NEWS_CHOOSE ? T("Elige una partida") : T("Resume te necesita"), text);
+    notify(s_news[0].kind == PL_NEWS_CHOOSE ? T("Elige una partida") : s_news[0].kind == PL_NEWS_LUMA ? T("No actualices Luma todavía") : T("Resume te necesita"), text);
 }
 
 // ---- Notification light ----

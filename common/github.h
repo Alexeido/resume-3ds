@@ -47,6 +47,7 @@ extern uint32_t g_ghDate; // UTC time of the last response
 typedef struct {
     const char *method, *path, *accept, *body;
     bool web; // github.com instead of api.github.com, and without a token
+    bool anon; // api.github.com without a token: things that anybody can see
     bool once; // can only be asked once: once connected, don't cut it off or repeat it
     uint32_t len, maxReply;
     SsResult (*send)(void *ctx); // instead of `body`: sends `len` bytes with netSend

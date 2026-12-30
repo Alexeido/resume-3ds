@@ -1396,11 +1396,17 @@ msgstr "%s : la sauvegarde du cloud n'a pas pu être mise en place. Lancez le je
 msgid "Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n"
 msgstr "Cette console ne peut plus enregistrer dans le cloud. Ouvrez Resume, Réglages, Serveur, et reconnectez-la.\n\n"
 
+msgid "Ha salido Luma %s, pero el arranque automático de Resume todavía no vale para ella. Si actualizas Luma, se desactivará hasta que salga un Resume que la admita.\n\n"
+msgstr "Luma %s est sorti, mais le démarrage auto de Resume ne marche pas encore avec. Si tu actualises Luma, il sera désactivé jusqu'à ce qu'un Resume l'accepte.\n\n"
+
 msgid "Y %lu más."
 msgstr "Et %lu de plus."
 
 msgid "Elige una partida"
 msgstr "Choisissez une sauvegarde"
+
+msgid "No actualices Luma todavía"
+msgstr "N'actualise pas encore Luma"
 
 msgid "Resume te necesita"
 msgstr "Resume a besoin de vous"

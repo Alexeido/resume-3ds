@@ -67,7 +67,7 @@ uint32_t plSaveTime(uint64_t tid);
 int plFolderFiles(uint64_t tid);                               // only for those in common/folder.h: how many files the save has; -1: unknown
 uint32_t plPlayed(uint64_t tid);                               // when the game was last seen open since turning the console on; 0: it wasn't
 // Things only the user can sort out: shown as a notification in the HOME menu.
-typedef enum { PL_NEWS_CHOOSE, PL_NEWS_OPEN, PL_NEWS_PAIR } PlNewsKind;
+typedef enum { PL_NEWS_CHOOSE, PL_NEWS_OPEN, PL_NEWS_PAIR, PL_NEWS_LUMA /* tid: which version */ } PlNewsKind;
 void plNews(uint64_t tid, PlNewsKind kind);
 void plLight(void);                                            // a save has been uploaded or downloaded: purple light
 bool plTitleName(uint64_t tid, char *out, uint32_t cap);       // UTF-8; false if not installed

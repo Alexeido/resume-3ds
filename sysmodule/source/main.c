@@ -20,6 +20,7 @@
 #include "engine.h"
 #include "folder.h"
 #include "gate.h"
+#include "luma.h"
 #include "net.h"
 #include "plat.h"
 
@@ -411,6 +412,11 @@ static void doSync(Op op, u64 only)
     static SsResult lastLogged = SS_OK;
     if (r != lastLogged) logLine("sincronizar: %s", ssResultText(r));
     lastLogged = r;
+    // Not with a game open, whose Wi-Fi it is, nor with the lid closing, when there is no time.
+    LightLock_Lock(&g_lock);
+    bool calm = op == OP_IDLE && r == SS_OK && g_hook && !g_run.active && g_sleep != SLEEP_ASKED;
+    LightLock_Unlock(&g_lock);
+    if (calm) lumaWatch();
     newsPost(op != OP_APP); // they are already seeing it in the app
     if (op == OP_IDLE && r == SS_OK && g_hook && g_paired) newsHello(); // set up, and starting on its own
     reloadList(); // the list may come changed from the server

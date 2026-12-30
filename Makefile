@@ -21,7 +21,7 @@ LUMAS := 13.4 13.5
 LUMA_COMMIT_13.4 := b3282131c4c091cfa9a57d59c1b6fc67f08a3a3f
 LUMA_COMMIT_13.5 := a50bf165f04f91c1bcf8a9384f773d4855cf50e1
 
-CORE  := common/savesync.c common/folder.c common/sha256.c common/pack.c common/proto.c common/http.c common/net.c common/github.c common/engine.c common/state.c
+CORE  := common/savesync.c common/folder.c common/sha256.c common/pack.c common/proto.c common/http.c common/net.c common/github.c common/luma.c common/engine.c common/state.c
 
 # TLS. Only what common/net.c uses gets linked.
 BEAR        := $(B)/bearssl-0.6
@@ -44,7 +44,7 @@ OGG_LD := -L/opt/devkitpro/portlibs/3ds/lib -lvorbisidec -logg
 UI_ART := dot cloud check warn up down star clock gear sync undo server link power game spin bell console pin calendar qr pen logo note puff buddy buddy2 buddy3 globe
 UI_PNG := $(UI_ART:%=app/art/ui/%.png)
 APP_SRC := $(wildcard app/source/*.c) app/source/luma_svc.s \
-           common/savesync.c common/folder.c common/state.c common/proto.c common/http.c common/net.c common/github.c common/github_app.c common/sha256.c common/rand_3ds.c common/savetime_3ds.c common/tz.c
+           common/savesync.c common/folder.c common/state.c common/proto.c common/http.c common/net.c common/github.c common/luma.c common/github_app.c common/sha256.c common/rand_3ds.c common/savetime_3ds.c common/tz.c
 
 include github.mk
 .PHONY: all clean test test-common test-gate test-sync test-github test-qr test-unused test-lang test-pm emu

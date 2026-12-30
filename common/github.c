@@ -192,8 +192,8 @@ static SsResult attempt(const GhCall *c, int *status, bool *answered)
     if (strcmp(c->method, "GET") != 0) snprintf(len, sizeof(len), "Content-Length: %lu\r\n", (unsigned long)c->len);
     int n = snprintf(req, sizeof(req), "%s %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: " SS_AGENT "\r\nAccept: %s\r\n%s%s%s%s\r\n",
                      c->method, c->path, c->web ? g_ghWeb : g_ghApi, c->accept, len,
-                     c->web ? "Content-Type: application/x-www-form-urlencoded\r\n" : "X-GitHub-Api-Version: 2022-11-28\r\nAuthorization: Bearer ",
-                     c->web ? "" : g_ghAccess, c->web ? "" : "\r\n");
+                     c->web ? "Content-Type: application/x-www-form-urlencoded\r\n" : c->anon ? "X-GitHub-Api-Version: 2022-11-28\r\n" : "X-GitHub-Api-Version: 2022-11-28\r\nAuthorization: Bearer ",
+                     c->web || c->anon ? "" : g_ghAccess, c->web || c->anon ? "" : "\r\n");
     if (n < 0 || n >= (int)sizeof(req)) return SS_ERR_PROTO;
     if (netIsOpen() && s_onWeb != c->web) netClose();
     SsResult r = netIsOpen() ? SS_OK : netOpen(c->web ? g_ghWeb : g_ghApi, g_ghPort, g_ghKind);
@@ -236,7 +236,7 @@ SsResult ghCall(const GhCall *c, int *status)
             r = attempt(c, status, &answered);
             if (r != SS_OK) netClose();
         }
-        if (r != SS_OK || *status != 401 || c->web || tries) break;
+        if (r != SS_OK || *status != 401 || c->web || c->anon || tries) break;
         r = renew();
         if (r != SS_OK) break;
     }

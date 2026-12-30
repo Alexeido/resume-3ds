@@ -276,5 +276,5 @@ uint32_t plNow(void) { return (uint32_t)time(NULL) + (uint32_t)env("SIM_CLOCK");
 // SIM_TIME: by that same clock. SIM_AGO: how long ago it was.
 uint32_t plSaveTime(uint64_t tid) { (void)tid; return getenv("SIM_AGO") ? plNow() - (uint32_t)env("SIM_AGO") : (uint32_t)env("SIM_TIME"); }
 uint32_t plPlayed(uint64_t tid) { (void)tid; return (uint32_t)env("SIM_PLAYED"); }
-void plNews(uint64_t tid, PlNewsKind kind) { (void)tid; if (getenv("SIM_TRACE")) printf("NEWS %d\n", kind); }
+void plNews(uint64_t tid, PlNewsKind kind) { if (getenv("SIM_TRACE")) printf(kind == PL_NEWS_LUMA ? "NEWS %d %08lX\n" : "NEWS %d\n", kind, (unsigned long)tid); }
 void plLight(void) { if (getenv("SIM_TRACE")) puts("LIGHT"); }

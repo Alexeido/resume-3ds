@@ -410,7 +410,7 @@ static void lumaChecked(const Job *j)
         askUser(T("Todavía no está disponible"), T("Entendido"), NULL,
                 T("El arranque automático no vale para Luma %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."),
                 j->name);
-    else if (!lumaApprove()) say(COL_BAD, T("No se pudo escribir en la SD."));
+    else if (!lumaAccept()) say(COL_BAD, T("No se pudo escribir en la SD."));
     else askUser(T("Tu Luma sirve"), T("Activar"), setAuto,
                  T("Luma %s no ha cambiado la parte que usa Resume desde la %s, así que el arranque automático vale igual."), j->name, LUMA_NEWEST_TEXT);
 }

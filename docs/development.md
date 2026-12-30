@@ -39,9 +39,10 @@ the last one's:
 - **It changes**: add it to `LUMAS` and `LUMA_COMMIT_` in the `Makefile`, to `LUMA_PMS` with its own number, and to
   `tests/check_cxi.py`. See that `luma-pm/autostart.patch` still applies.
 
-Until then, the app can find out by itself whether the first case applies: it compares git's hash of `sysmodules/pm` in
-the user's version with `LUMA_NEWEST_TREE` (`updateLuma` in `app/source/update.c`), and leaves the answer in
-`/3ds/SaveSync/luma.ok`, which `pm` reads when it boots in a version it doesn't know.
+Until then, Resume can find out by itself whether the first case applies: it compares git's hash of `sysmodules/pm` in
+the user's version with `LUMA_NEWEST_TREE` (`common/luma.c`), and leaves the answer in
+`/3ds/SaveSync/luma.ok`, which `pm` reads when it boots in a version it doesn't know. The module asks once a week, and the
+app when the user presses the button.
 
 In both cases, update `LUMA_NEWEST`, `LUMA_NEWEST_PM`, `LUMA_NEWEST_TREE` (the build checks it), the versions in `tests/test_pm.c`, and the README. The `pm` of 13.0, 13.1 and 13.4,
 compiled, are the same byte by byte, and its code didn't change from 13.1 to 13.3.3: that is why there is one for all of them.

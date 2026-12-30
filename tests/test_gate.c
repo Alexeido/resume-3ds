@@ -45,6 +45,8 @@ Result svcSetTimer(Handle h, s64 first, s64 every) { (void)h; assert(first > 0 &
 void newsPost(bool show) { (void)show; }
 static int s_hellos;
 void newsHello(void) { s_hellos++; }
+static int s_watches;
+void lumaWatch(void) { s_watches++; }
 const char *ssResultText(SsResult r) { (void)r; return ""; }
 bool ssConfigParse(SsConfig *c, const char *t, size_t n) { (void)c; (void)t; (void)n; return true; }
 Result srvInit(void) { return 0; } void srvExit(void) {} Result fsInit(void) { return 0; } void fsExit(void) {} void svcExitProcess(void) {}
@@ -230,6 +232,11 @@ int main(void)
     g_hook = false; doSync(OP_IDLE, 0); g_hook = true; g_paired = false; doSync(OP_IDLE, 0); g_paired = true;
     s_result = SS_ERR_NET; doSync(OP_IDLE, 0); s_result = SS_OK; doSync(OP_APP, 0); assert(s_hellos == 0);
     g_paired = true; doSync(OP_IDLE, 0); assert(s_hellos == 1);
+    // A new Luma is looked for only when nobody is waiting: not in a game, nor on closing the lid, nor from the app.
+    s_watches = 0;
+    doSync(OP_APP, 0); doSync(OP_PRE, A); g_run.active = true; doSync(OP_IDLE, 0); g_run.active = false;
+    g_sleep = SLEEP_ASKED; doSync(OP_IDLE, 0); g_sleep = SLEEP_NO; g_hook = false; doSync(OP_IDLE, 0); g_hook = true; assert(s_watches == 0);
+    doSync(OP_IDLE, 0); assert(s_watches == 1);
 
     // The save of the open game. First look after 30 s; then every minute, but it is only read if it has changed.
     g_quietUntil = 0; mockTick += 100 * SEC; s_during = whileOpen; g_paired = g_live = true; s_mark = 1;

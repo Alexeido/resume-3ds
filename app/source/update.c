@@ -6,7 +6,6 @@
 #include <unistd.h>
 #include "github.h"
 #include "http.h"
-#include "luma_versions.h"
 #include "net.h"
 #include "savesync.h"
 #include "sha256.h"
@@ -118,40 +117,6 @@ SsResult updateLook(int *status)
         }
         strcpy(url, to); // the repository has changed its name
     }
-    return SS_OK;
-}
-
-// ---- Would our pm work with a newer Luma? ----
-//
-// Git gives each folder a hash that only depends on what is in it. If the one of sysmodules/pm hasn't changed, Luma's
-// pm is still the one that ours is built from.
-
-typedef struct { bool pm; char hash[41]; } PmFolder;
-static void onFolder(GhJson *j, const char *key, const char *value)
-{
-    PmFolder *f = j->ctx;
-    if (strcmp(key, "name") == 0) f->pm = strcmp(value, "pm") == 0;
-    if (strcmp(key, "sha") == 0 && f->pm && !f->hash[0]) snprintf(f->hash, sizeof(f->hash), "%s", value);
-}
-
-static bool toJson(void *ctx, const void *d, u32 n) { return ghJson(ctx, d, n); }
-
-SsResult updateLuma(const char *version, u32 *same, int *status)
-{
-    static char to[HTTP_TO_MAX];
-    static GhJson j;
-    char url[120];
-    PmFolder f = {0};
-    *same = 0;
-    memset(&j, 0, sizeof(j));
-    j.on = onFolder;
-    j.ctx = &f;
-    snprintf(url, sizeof(url), "https://api.github.com/repos/LumaTeam/Luma3DS/contents/sysmodules?ref=v%s", version);
-    SsResult r = get(url, to, 65536, toJson, &j, status);
-    if (r != SS_OK || *status == 404) return r; // 404: that version isn't there
-    if (*status != 200) return SS_ERR_SERVER;   // too many questions from this network, most likely
-    if (!f.hash[0]) return SS_ERR_PROTO;
-    *same = strcmp(f.hash, LUMA_NEWEST_TREE) == 0;
     return SS_OK;
 }
 

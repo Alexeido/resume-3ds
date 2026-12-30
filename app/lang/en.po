@@ -1396,11 +1396,17 @@ msgstr "%s: the save from the cloud couldn't be put in place. Open the game once
 msgid "Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n"
 msgstr "This console can no longer save to the cloud. Open Resume, Settings, Server, and connect it again.\n\n"
 
+msgid "Ha salido Luma %s, pero el arranque automático de Resume todavía no vale para ella. Si actualizas Luma, se desactivará hasta que salga un Resume que la admita.\n\n"
+msgstr "Luma %s is out, but Resume's autostart doesn't work with it yet. If you update Luma, it will be off until there is a Resume that supports it.\n\n"
+
 msgid "Y %lu más."
 msgstr "And %lu more."
 
 msgid "Elige una partida"
 msgstr "Choose a save"
+
+msgid "No actualices Luma todavía"
+msgstr "Don't update Luma yet"
 
 msgid "Resume te necesita"
 msgstr "Resume needs you"

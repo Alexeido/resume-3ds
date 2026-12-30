@@ -6,7 +6,7 @@
 #include "../luma-pm/resume.c"
 
 static struct { bool pm, away, folder, readOnly, stuck, noKext, noFs; int notYet; } s_sd;
-static u32 s_running, s_also[2], s_alsoLen; // luma.ok
+static u32 s_running, s_also[4], s_alsoLen; // luma.ok
 static int s_reboots, s_open, s_fs, s_touched;
 
 Result svcGetSystemInfo(s64 *out, u32 type, s32 param)
@@ -61,7 +61,7 @@ Result FSUSER_OpenFile(Handle *f, FS_Archive a, FS_Path p, u32 flags, u32 attr)
 }
 Result FSFILE_Read(Handle f, u32 *got, u64 off, void *b, u32 len)
 {
-    assert(f == 4 && off == 0 && len == 8);
+    assert(f == 4 && off == 0 && len == LUMA_ALSO_MAX * 8);
     memcpy(b, s_also, *got = s_alsoLen);
     return 0;
 }
@@ -101,11 +101,14 @@ int main(void)
     SD(.folder = true, .stuck = true); boot(other); assert(!s_reboots && g_resumeAway);
     SD(.folder = true, .noFs = true); boot(other); assert(!s_reboots && g_resumeAway);
     SD(.folder = true, .noKext = true); boot(other); assert(!s_reboots && !g_resumeAway && s_sd.pm); // it can't know
-    // A newer one that the app has checked: only that one, with that pm, and only if the file is whole.
-    static const struct { u32 pm, v, len; bool good; } also[] = {{RESUME_PM, other, 8, true}, {RESUME_PM, LUMA_VERSION(13, 9, 0), 8, false},
-                                                               {RESUME_PM + 1, other, 8, false}, {RESUME_PM, other, 4, false}};
-    for (u32 i = 0; i < 4; i++) {
-        s_also[0] = also[i].pm; s_also[1] = also[i].v; s_alsoLen = also[i].len;
+    // A newer one that Resume has checked: only that one, with that pm, wherever it is in the list, and not if it is cut.
+    const u32 next = LUMA_VERSION(13, 9, 0);
+    const struct { u32 list[4], len; bool good; } also[] = {
+        {{RESUME_PM, other}, 8, true}, {{RESUME_PM, next}, 8, false}, {{RESUME_PM + 1, other}, 8, false}, {{RESUME_PM, other}, 4, false},
+        {{RESUME_PM, next, RESUME_PM, other}, 16, true}, {{RESUME_PM, other, RESUME_PM, next}, 16, true}, {{RESUME_PM, next, RESUME_PM, other}, 12, false},
+        {{RESUME_PM + 1, other, RESUME_PM, next}, 16, false}};
+    for (u32 i = 0; i < sizeof(also) / sizeof(*also); i++) {
+        memcpy(s_also, also[i].list, sizeof(s_also)); s_alsoLen = also[i].len;
         SD(.folder = true); boot(other);
         assert(s_reboots == !also[i].good && s_sd.pm == also[i].good && g_resumeAway == !also[i].good);
     }

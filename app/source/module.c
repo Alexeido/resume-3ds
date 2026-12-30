@@ -7,6 +7,7 @@
 #include "games.h"
 #include "tz.h"
 #include "lang.h"
+#include "luma.h"
 #include "luma_versions.h"
 
 #define PM_PRODUCT_PREFIX "SAVESYNC-PM"
@@ -85,43 +86,41 @@ static u32 lumaVersion(void)
     return (u32)raw & ~0xFFu;
 }
 
-// Checked by lumaApprove. pm reads the same file when booting.
-static bool lumaApproved(u32 v)
+// Looked at once and remembered: the settings ask on every frame, and the answer is on the SD card.
+static struct { bool known; u32 now, last; const char *pm; } s_luma;
+static void readLuma(void)
 {
-    size_t n;
-    u8 *b = readAll(SD(LUMA_ALSO_FILE), &n);
-    u32 is[2] = {0};
-    if (b && n == sizeof(is)) memcpy(is, b, n);
-    free(b);
-    return v > LUMA_NEWEST && is[0] == LUMA_NEWEST_PM && is[1] == v;
+    u32 v = s_luma.now = lumaVersion();
+    s_luma.known = true;
+    s_luma.last = lumaLast();
+    s_luma.pm = NULL;
+#define X(id, first, last, file) if ((v >= (first) && v <= (last)) || (id == LUMA_NEWEST_PM && lumaApproved(v))) s_luma.pm = file;
+    LUMA_PMS(X)
+#undef X
 }
 
 // The pm that matches the running Luma; NULL if there is none.
 static const char *pmForLuma(void)
 {
-    u32 v = lumaVersion();
-#define X(id, first, last, file) if (v >= (first) && v <= (last)) return file;
-#define P(id, first, last, file) if (id == LUMA_NEWEST_PM && lumaApproved(v)) return file;
-    LUMA_PMS(X)
-    LUMA_PMS(P)
-#undef P
-#undef X
-    return NULL;
+    if (!s_luma.known) readLuma();
+    return s_luma.pm;
 }
 
 LumaFit lumaFit(char text[16], char last[16])
 {
-    u32 v = lumaVersion();
-    snprintf(text, 16, (v >> 8) & 0xFF ? "%lu.%lu.%lu" : "%lu.%lu", v >> 24, (v >> 16) & 0xFF, (v >> 8) & 0xFF);
-    LumaFit fit = !v ? LUMA_NONE : pmForLuma() ? LUMA_FITS : v < LUMA_OLDEST ? LUMA_OLD : LUMA_NEW;
-    snprintf(last, 16, "%s", fit == LUMA_FITS && v > LUMA_NEWEST ? text : LUMA_NEWEST_TEXT);
-    return fit;
+    bool fits = pmForLuma() != NULL;
+    lumaText(s_luma.now, text);
+    lumaText(s_luma.last, last);
+    return !s_luma.now ? LUMA_NONE : fits ? LUMA_FITS : s_luma.now < LUMA_OLDEST ? LUMA_OLD : LUMA_NEW;
 }
 
-bool lumaApprove(void)
+SsResult lumaCheckThis(bool *same, int *status) { return lumaAsk(lumaVersion(), same, status); }
+
+bool lumaAccept(void)
 {
-    u32 is[2] = {LUMA_NEWEST_PM, lumaVersion()};
-    return is[1] > LUMA_NEWEST && writeAtomic(SD(LUMA_ALSO_FILE), is, sizeof(is));
+    bool ok = lumaApprove(lumaVersion());
+    readLuma();
+    return ok;
 }
 
 // 0 = none, 1 = ours, 2 = from another project
@@ -158,6 +157,7 @@ static int bringPmBack(void)
 void moduleRefresh(void)
 {
     g_running = moduleRunning();
+    readLuma(); // the module may have found a new one
     g_autoOn = installedPm() == 1;
 }
 

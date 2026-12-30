@@ -35,6 +35,7 @@ class GitHub(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", 0), Handler)
         self.repos = {r.name: r for r in repos}
         self.port, self.lock, self.requests = self.server_port, threading.RLock(), []
+        self.lumaLatest = "v13.5"
         self.luma = {}  # Luma version -> hash of its pm folder
         self.icons = {}  # of 3dsdb: (kind, Title ID) -> JPEG
         self.access, self.refresh, self.pending = set(), set(), {}
@@ -117,6 +118,9 @@ class Handler(BaseHTTPRequestHandler):
                                  f"https://release-assets.githubusercontent.com/asset/{m[4]}?jwt={'x' * 900}")
             if url.path.startswith("/asset/"):
                 return self.reply(200, gh.release[1][url.path[7:]], "application/octet-stream")
+            if url.path == "/repos/LumaTeam/Luma3DS/releases/latest":
+                assert "Authorization" not in self.headers
+                return self.reply(200, {"url": "x", "author": {"login": "y"}, "tag_name": gh.lumaLatest, "assets": [{"name": "z", "tag_name": "v99.0"}], "body": "w" * 5000})
             if url.path == "/repos/LumaTeam/Luma3DS/contents/sysmodules":  # without a token too
                 assert "Authorization" not in self.headers
                 pm = gh.luma.get(url.query.removeprefix("ref=v"))

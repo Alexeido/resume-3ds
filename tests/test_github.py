@@ -432,9 +432,47 @@ def many():
     gh.shutdown()
 
 
+def luma():
+    """The weekly look for a new Luma: it works, it doesn't, there is no way to know."""
+    gh, _, x, y = world()
+    TREE, DAY = "541c9d885262942652aa57da029421d836745927", 86400
+    seen = lambda c: struct.unpack("<%dI" % ((c.sd / "luma.ok").stat().st_size // 4), (c.sd / "luma.ok").read_bytes()) if (c.sd / "luma.ok").exists() else ()
+    def look(c, asked, last, news=None, **env):
+        n = len(gh.requests); eq(c.run("luma", **env), 0, c.out)
+        eq(len(gh.requests) - n, asked, c.out); assert f"LAST {last}" in c.out, c.out
+        eq(re.findall(r"NEWS 3 (\w+)", c.out), [news] if news else [], c.out)
+    look(x, 1, "0D050000"); eq(seen(x), ())                       # nothing new
+    look(x, 0, "0D050000", SIM_CLOCK=6 * DAY)                     # and not again until next week
+    gh.lumaLatest, gh.luma = "v13.6", {"13.6": TREE}
+    look(x, 2, "0D060000", SIM_CLOCK=8 * DAY); eq(seen(x), (1305, 0x0D060000))
+    look(x, 1, "0D060000", SIM_CLOCK=16 * DAY)                    # known already: only whether there is another one
+    gh.lumaLatest = "v13.6.1"; gh.luma["13.6.1"] = TREE
+    look(x, 2, "0D060100", SIM_CLOCK=24 * DAY); eq(seen(x), (1305, 0x0D060000, 1305, 0x0D060100), "the one it is running isn't lost")
+    gh.lumaLatest = "v14.0"; gh.luma["14.0"] = "3" * 40
+    look(x, 2, "0D060100", "0E000000", SIM_CLOCK=32 * DAY); eq(len(seen(x)), 4)
+    look(x, 1, "0D060100", SIM_CLOCK=40 * DAY)                    # said only once
+    look(x, 1, "0D060100")                                        # the clock has been put back
+    # When GitHub doesn't answer, or answers something else, nothing is decided, and it is asked again the next day.
+    gh.lumaLatest = "v13.6"
+    for bad in (403, 500):
+        gh.before = lambda what: bad
+        look(y, 1, "0D050000", SIM_CLOCK=(bad - 400) * DAY); look(y, 0, "0D050000", SIM_CLOCK=(bad - 400) * DAY + DAY // 2)
+    gh.before = lambda what: 403 if "contents" in what else None
+    look(y, 2, "0D050000", SIM_CLOCK=102 * DAY); eq(seen(y), ())
+    gh.before, gh.lumaLatest = None, "nightly"
+    look(y, 1, "0D050000", SIM_CLOCK=104 * DAY)
+    gh.lumaLatest = "v13.6"
+    look(y, 2, "0D060000", SIM_CLOCK=106 * DAY)
+    # Only the last sixteen are kept.
+    (y.sd / "luma.ok").write_bytes(struct.pack("<32I", *[w for i in range(16) for w in (1305, 0x0D060100 + (i << 8))]))
+    gh.lumaLatest = "v13.7"; gh.luma["13.7"] = TREE
+    look(y, 2, "0D070000", SIM_CLOCK=114 * DAY); eq((len(seen(y)), seen(y)[1], seen(y)[-1]), (32, 0x0D060200, 0x0D070000))
+    gh.shutdown()
+
+
 t0 = time.time()
 with ThreadPoolExecutor(8) as pool:
-    jobs = [pool.submit(f) for f in (basics, tokens, races, account, big, moving, automatic, comeback, many, public)]
+    jobs = [pool.submit(f) for f in (basics, tokens, races, account, big, moving, automatic, comeback, many, public, luma)]
     for j in jobs:
         if j.exception(): traceback.print_exception(j.exception())
     done = [j.result() for j in jobs]

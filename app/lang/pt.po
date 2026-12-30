@@ -1396,11 +1396,17 @@ msgstr "%s: não foi possível pôr os dados da nuvem. Abre o jogo uma vez, fech
 msgid "Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n"
 msgstr "Esta consola já não pode guardar na nuvem. Abre o Resume, Opções, Servidor, e liga-a outra vez.\n\n"
 
+msgid "Ha salido Luma %s, pero el arranque automático de Resume todavía no vale para ella. Si actualizas Luma, se desactivará hasta que salga un Resume que la admita.\n\n"
+msgstr "Saiu o Luma %s, mas o arranque automático do Resume ainda não funciona com ele. Se atualizares o Luma, fica desativado até sair um Resume que o aceite.\n\n"
+
 msgid "Y %lu más."
 msgstr "E mais %lu."
 
 msgid "Elige una partida"
 msgstr "Escolhe os dados"
+
+msgid "No actualices Luma todavía"
+msgstr "Não atualizes já o Luma"
 
 msgid "Resume te necesita"
 msgstr "O Resume precisa de ti"

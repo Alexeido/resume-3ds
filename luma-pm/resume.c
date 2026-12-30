@@ -24,15 +24,17 @@ static bool isForThisLuma(void)
     return false;
 }
 
-// The app found out that this newer Luma has the same pm as ours.
+// Resume found out that this newer Luma has the same pm as ours.
 static bool isApproved(FS_Archive sd)
 {
     Handle f;
-    u32 is[2] = {0}, got = 0;
+    u32 is[LUMA_ALSO_MAX][2], got = 0;
     if (R_FAILED(FSUSER_OpenFile(&f, sd, fsMakePath(PATH_ASCII, LUMA_ALSO_FILE), FS_OPEN_READ, 0))) return false;
     Result res = FSFILE_Read(f, &got, 0, is, sizeof(is));
     FSFILE_Close(f);
-    return R_SUCCEEDED(res) && got == sizeof(is) && is[0] == RESUME_PM && is[1] == s_luma;
+    if (R_FAILED(res)) return false;
+    for (u32 i = 0; i < got / sizeof(is[0]); i++) if (is[i][0] == RESUME_PM && is[i][1] == s_luma) return true;
+    return false;
 }
 
 // True only if the file was there and no longer is: rebooting without that would never end.

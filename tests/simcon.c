@@ -6,6 +6,7 @@
 #include <string.h>
 #include "../common/engine.h"
 #include "../common/github.h"
+#include "../common/luma.h"
 #include "../common/plat.h"
 #ifdef ICONDB
 #include "../app/source/icondb.h"
@@ -109,6 +110,12 @@ int main(int argc, char **argv)
         return r;
     }
 #endif
+    if (argc == 2 && !strcmp(argv[1], "luma")) { // the weekly look for a new Luma, twice: the second one must not ask
+        lumaWatch();
+        lumaWatch();
+        printf("LAST %08lX\n", (unsigned long)lumaLast());
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "recover")) return ssRecover();
     if (argc >= 3 && !strcmp(argv[1], "live")) { // with the game open: only reads the save
         uint64_t tid;
