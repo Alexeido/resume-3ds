@@ -1,0 +1,63 @@
+[package]
+name = "resume-pc"
+version = "0.1.3"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "resume"
+path = "src/main.rs"
+
+[features]
+# For pc/tests only: lets the environment point the program at the fake GitHub.
+test-hooks = []
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+getrandom = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+ruzstd = "0.8"
+serde_json = "1"
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-systemfonts", "software-renderer-path"] }
+webpki-roots = "1"
+zip = { version = "4", default-features = false, features = ["deflate"] }
+
+[target.'cfg(not(windows))'.dependencies]
+keyring = { version = "3", default-features = false, features = ["async-secret-service", "async-io", "crypto-rust"] }
+ksni = { version = "0.3", default-features = false, features = ["async-io", "blocking"] }
+libc = "0.2"
+notify-rust = { version = "4", default-features = false, features = ["z"] }
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+
+[target.'cfg(windows)'.dependencies]
+keyring = { version = "3", default-features = false, features = ["windows-native"] }
+rfd = { version = "0.15", default-features = false }
+windows = { version = "0.62", features = [
+    "Win32_Foundation", "Win32_Globalization", "Win32_Graphics_Gdi", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_System_Console",
+    "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_LibraryLoader", "Win32_System_Memory", "Win32_System_Power",
+    "Win32_System_Registry", "Win32_System_RemoteDesktop", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+cc = "1"
+serde_json = "1"
+slint-build = "1.19"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
+panic = "abort"
+
+# What is published: smaller, and four times slower to build.
+[profile.dist]
+inherits = "release"
+lto = true
+codegen-units = 1
+
+# Without this a development build takes up 10 GB.
+[profile.dev]
+debug = false
+incremental = false

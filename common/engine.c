@@ -611,3 +611,18 @@ SsResult ssLive(uint64_t tid, bool paused, SsLive *what)
     if (plExists(tmp)) plDelete(tmp);
     return r;
 }
+
+#ifdef SS_PC
+SsResult ssPut(uint64_t tid, const char *pack)
+{
+    SsGameState g;
+    PackInfo info;
+    if (!loadState(tid, &g)) return SS_ERR_IO;
+    if (!packCheck(tid, pack, &info) || !info.files) return SS_ERR_SAVE;
+    PlFormat f = info.format;
+    if (!f.files) f = (PlFormat){info.dirs * 2 + 16, info.files * 2 + 32, false};
+    PlStatus st = restore(tid, &g, pack, info.digest, plSaveUnused(tid) ? &f : NULL);
+    if (st == PL_OK) plLog("%08lX: importada", (unsigned long)(uint32_t)tid);
+    return st == PL_OK ? SS_OK : st == PL_BUSY ? SS_CANCELLED : SS_ERR_SAVE;
+}
+#endif

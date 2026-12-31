@@ -43,3 +43,8 @@ SsResult ssSync(uint64_t only, bool *pending);
 // paused: the game is stopped and can't be saving meanwhile.
 typedef enum { LIVE_SAME, LIVE_UPLOADED, LIVE_LATER, LIVE_MOVING, LIVE_UNREADABLE } SsLive;
 SsResult ssLive(uint64_t tid, bool paused, SsLive *what);
+
+#ifdef SS_PC
+// Puts a package in place of the save (or creates it), with its copy and its checks. pc/ only: importing.
+SsResult ssPut(uint64_t tid, const char *pack);
+#endif

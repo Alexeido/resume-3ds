@@ -1,0 +1,750 @@
+import { ScrollView } from "std-widgets.slint";
+import { Tr, Pal, Label, Glyph, Card, Badge, Btn, Toggle, Row, Field } from "parts.slint";
+import "fonts/Nunito-Regular.ttf";
+import "fonts/Nunito-Bold.ttf";
+import "fonts/Nunito-Black.ttf";
+
+export { Tr }
+
+export struct GameRow { id: string, name: string, icon: image, gray: bool, badge: int, open: bool, sub: string }
+export struct GameInfo {
+    id: string, name: string, icon: image, kind: string, badge: int, state: string, selected: bool, here: bool, playable: bool, save: bool,
+    conflict: bool, undo: bool, cloud: bool, local-when: string, cloud-when: string, cloud-by: string, cloud-art: image, open: bool,
+}
+export struct Dev { id: string, name: string, art: image, sub: string, me: bool }
+export struct Ver { n: int, title: string, sub: string, art: image, pinned: bool, current: bool }
+export struct Pic { name: string, art: image, tint: color, group: string }
+export struct News { id: string, name: string, icon: image, text: string, when: string, art: image }
+export struct Pick { id: string, name: string, icon: image, on: bool, sub: string }
+
+component Nav inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <color> tint;
+    in property <bool> on;
+    in property <bool> dot;
+    callback clicked;
+    height: 50px;
+    border-radius: 14px;
+    background: on ? Pal.main : (area.has-hover ? #FFFFFFB0 : transparent);
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: 14px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Glyph { source: root.icon; width: 24px; tint: root.on ? white : root.tint; } }
+        Label { text: root.text; font-size: 15px; font-weight: 700; color: root.on ? white : Pal.ink; }
+    }
+    if root.dot: Rectangle { x: parent.width - 24px; width: 10px; height: 10px; border-radius: 5px; background: #E0452F; }
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Tab inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback clicked;
+    height: 36px;
+    min-width: l.preferred-width + 32px;
+    border-radius: 12px;
+    background: on ? Pal.main : (a.has-hover ? #C9DAEA : #D3E0EC);
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    l := Label { text: root.text; font-weight: 700; color: root.on ? white : Pal.dim; horizontal-alignment: center; width: 100%; height: 100%; }
+    a := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component StateBadge inherits Badge {
+    in property <int> kind; // 1 up to date, 2 up, 3 down, 4 choose, 5 failed, 6 only in the cloud
+    visible: kind > 0;
+    icon: kind == 1 ? @image-url("icons/check.svg") : kind == 2 ? @image-url("icons/up.svg") : kind == 3 ? @image-url("icons/down.svg") : kind == 6 ? @image-url("icons/cloud.svg") : @image-url("icons/warn.svg");
+    tint: kind == 1 ? Pal.ok : kind == 4 ? #E07C12 : kind == 5 ? Pal.bad : kind == 6 ? #7C8DA3 : Pal.main;
+}
+
+component Tile inherits Rectangle {
+    in property <GameRow> game;
+    in property <bool> on;
+    callback clicked;
+    accessible-role: button;
+    accessible-label: game.name;
+    accessible-action-default => { root.clicked(); }
+    Rectangle { y: 3px; border-radius: 16px; background: on ? Pal.main.darker(20%) : Pal.shade; }
+    Rectangle {
+        border-radius: 16px;
+        background: white;
+        border-width: root.on ? 3px : 0px;
+        border-color: Pal.main;
+        if a.has-hover && !root.on: Rectangle { border-radius: 16px; background: #F3F9FE; }
+        Image { y: 12px; width: 76px; height: 76px; source: root.game.icon; image-fit: contain; opacity: root.game.gray ? 0.45 : 1; }
+        Label { y: 93px; x: 6px; width: parent.width - 12px; height: 35px; text: root.game.name; font-size: 12px; font-weight: 700; color: root.game.gray ? Pal.dim : Pal.ink; horizontal-alignment: center; wrap: word-wrap; overflow: elide; vertical-alignment: top; }
+        StateBadge { x: parent.width / 2 + 24px; y: 68px; kind: root.game.badge; }
+        if root.game.open: Rectangle { x: 6px; y: 6px; width: 24px; height: 24px; border-radius: 12px; background: #4CAF2A; Glyph { source: @image-url("icons/play.svg"); width: 15px; } }
+    }
+    a := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Side inherits Rectangle { // one of the two saves to choose from
+    in property <string> title;
+    in property <string> sub;
+    in property <image> art;
+    in property <string> button;
+    in property <bool> enabled;
+    callback chosen;
+    border-radius: 14px;
+    background: #FFF4E6;
+    VerticalLayout {
+        padding: 10px;
+        spacing: 6px;
+        Image { source: root.art; height: 48px; image-fit: contain; }
+        Label { text: root.title; font-weight: 700; horizontal-alignment: center; font-size: 13px; overflow: elide; }
+        Label { text: root.sub; color: Pal.dim; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
+        Btn { text: root.button; main: true; h: 32px; enabled: root.enabled; clicked => { root.chosen(); } }
+    }
+}
+
+component Swatch inherits Rectangle {
+    in property <brush> fill;
+    in property <bool> on;
+    in property <string> name;
+    in property <bool> none;
+    callback clicked;
+    width: 34px;
+    height: 34px;
+    border-radius: 17px;
+    background: on ? Pal.main : (a.has-hover ? #B9D4EA : transparent);
+    accessible-role: button;
+    accessible-label: name;
+    accessible-action-default => { root.clicked(); }
+    Rectangle { width: 28px; height: 28px; border-radius: 14px; background: white; Rectangle { width: 24px; height: 24px; border-radius: 12px; background: root.fill; border-width: 1px; border-color: #00000022; if root.none: Glyph { source: @image-url("icons/cross.svg"); tint: Pal.dim; width: 16px; } } }
+    a := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
+component Builder inherits Rectangle {
+    in property <image> art;
+    in property <[Pic]> forms;
+    in property <[Pic]> colors;
+    in property <[Pic]> lights;
+    in property <[Pic]> systems;
+    in property <int> form;
+    in property <int> case-color;
+    in property <int> light;
+    in property <int> os;
+    in property <bool> glass;
+    in property <bool> can-glass;
+    in-out property <string> name;
+    callback set(string, int);
+    HorizontalLayout {
+        spacing: 18px;
+        Card {
+            width: 250px;
+            VerticalLayout {
+                padding: 18px;
+                spacing: 12px;
+                alignment: center;
+                Rectangle { height: 206px; border-radius: 14px; background: @linear-gradient(180deg, #D6EBFA 0%, #F2F8FD 100%); Image { width: 184px; height: 184px; source: root.art; } }
+                Label { text: Tr.t("Nombre de este PC"); color: Pal.dim; font-size: 13px; }
+                Field { width: 214px; text <=> root.name; }
+            }
+        }
+        Card {
+            horizontal-stretch: 1;
+            ScrollView {
+                x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    alignment: start;
+                    Label { text: Tr.t("Forma"); font-weight: 700; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        for f[i] in root.forms: Rectangle {
+                            width: 84px; height: 92px; border-radius: 12px;
+                            background: i == root.form ? Pal.soft : (fa.has-hover ? #F1F7FC : transparent);
+                            border-width: i == root.form ? 2px : 0px;
+                            border-color: Pal.main;
+                            Image { y: 6px; width: 54px; height: 54px; source: f.art; }
+                            Label { y: 60px; x: 3px; width: parent.width - 6px; height: 28px; text: f.name; font-size: 11px; horizontal-alignment: center; wrap: word-wrap; }
+                            fa := TouchArea { mouse-cursor: pointer; clicked => { root.set("form", i); } }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 20px;
+                        alignment: start;
+                        VerticalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            Label { text: Tr.t("Color"); font-weight: 700; }
+                            HorizontalLayout { alignment: start; spacing: 4px; for c[i] in root.colors: Swatch { fill: c.tint; name: c.name; on: i == root.case-color; clicked => { root.set("color", i); } } }
+                        }
+                        if root.can-glass: VerticalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            Label { text: Tr.t("Ventana"); font-weight: 700; }
+                            HorizontalLayout { alignment: start; Toggle { on: root.glass; name: Tr.t("Ventana"); toggled(v) => { root.set("window", v ? 1 : 0); } } }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            alignment: start;
+                            Label { text: Tr.t("Luces"); font-weight: 700; }
+                            HorizontalLayout {
+                                alignment: start;
+                                spacing: 4px;
+                                for l[i] in root.lights: Swatch {
+                                    none: i == 0;
+                                    fill: i == root.lights.length - 1 ? @linear-gradient(135deg, #FF3B45 0%, #FFB81F 25%, #3DE06B 50%, #2F9DFF 75%, #B44DFF 100%) : l.tint;
+                                    name: l.name;
+                                    on: i == root.light;
+                                    clicked => { root.set("light", i); }
+                                }
+                            }
+                        }
+                    }
+                    Label { text: Tr.t("Sistema") + ": " + root.systems[root.os].name; font-weight: 700; }
+                    grid := Rectangle {
+                        property <int> cols: max(1, floor(self.width / 50px));
+                        height: ceil(root.systems.length / self.cols) * 50px;
+                        for s[i] in root.systems: Rectangle {
+                            x: mod(i, grid.cols) * 50px;
+                            y: floor(i / grid.cols) * 50px;
+                            width: 46px; height: 46px; border-radius: 12px;
+                            background: i == root.os ? Pal.main : (oa.has-hover ? #B9D4EA : transparent);
+                            Image { width: 40px; height: 40px; source: s.art; }
+                            accessible-role: button;
+                            accessible-label: s.name;
+                            oa := TouchArea { mouse-cursor: pointer; clicked => { root.set("os", i); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component Spinner inherits Rectangle {
+    in property <color> tint;
+    width: 18px;
+    height: self.width;
+    Glyph { width: parent.width; source: @image-url("icons/sync.svg"); tint: root.tint; transform-rotation: mod(animation-tick() / 1s, 1) * 360deg; }
+}
+
+export component App inherits Window {
+    icon: @image-url("icons/app.png");
+    title: "Resume";
+    preferred-width: 1120px;
+    preferred-height: 740px;
+    min-width: 960px;
+    min-height: 620px;
+    default-font-family: "Nunito";
+    default-font-size: 14px;
+    background: #E9F4FC;
+
+    // 0 none, 1 install, 2 connect, 3 GitHub's code, 4 own server, 5 is it one of these, 6 picture, 7 emulator, 8 games
+    in-out property <int> step;
+    in-out property <int> page;
+    in-out property <int> tab;
+    in-out property <string> search;
+    in property <string> account;
+    in property <string> version;
+    in property <[Dev]> devices;
+    in property <image> my-art;
+    in property <string> my-name;
+    in property <[GameRow]> games;
+    in property <[int]> counts;
+    in-out property <string> current;
+    in property <GameInfo> info;
+    in property <[Dev]> on-devices;
+    in property <[Ver]> history;
+    in property <bool> history-open;
+    in property <[News]> news;
+    in property <bool> has-news;
+    in property <string> busy;
+    in property <string> status;
+    in property <int> tone;
+    in property <string> last;
+    in property <string> playing;
+    in property <bool> emulator-open;
+    in property <string> code;
+    in property <[string]> gh-accounts;
+    in property <[Dev]> matches;
+    in property <string> emu-name;
+    in property <string> emu-path;
+    in property <[string]> emu-others;
+    in property <[Pick]> picks;
+    in property <bool> background-on;
+    in property <bool> autostart;
+    in property <bool> installed;
+    in property <string> language;
+    in property <bool> failed;
+    in property <bool> can-report;
+    in property <string> program;
+    in-out property <string> address;
+    in-out property <string> pair-code;
+    // the picture being built
+    in property <image> art;
+    in property <[Pic]> forms;
+    in property <[Pic]> colors;
+    in property <[Pic]> lights;
+    in property <[Pic]> systems;
+    in property <int> b-form;
+    in property <int> b-color;
+    in property <int> b-light;
+    in property <int> b-os;
+    in property <bool> b-glass;
+    in property <bool> b-can-glass;
+    in-out property <string> b-name;
+    // a question
+    in-out property <string> ask-id;
+    in property <string> ask-title;
+    in property <string> ask-text;
+    in property <string> ask-ok;
+    in property <bool> ask-danger;
+
+    callback act(string, string);  // what, about what
+    callback build(string, int);
+    callback refresh;              // page, tab or search changed
+    callback toggle-pick(int);
+    changed search => { root.refresh(); }
+    callback pin(int, bool);
+
+    Rectangle { background: @linear-gradient(180deg, #BDE1F8 0%, #E9F4FC 70%, #F3F9FD 100%); }
+    Image { width: 100%; height: 100%; source: @image-url("icons/sky.svg"); image-fit: cover; }
+
+    VerticalLayout {
+        // ---- Header ----
+        Rectangle {
+            height: 74px;
+            background: @linear-gradient(180deg, #2397E8 0%, #0B70C2 100%);
+            HorizontalLayout {
+                padding-left: 22px;
+                padding-right: 18px;
+                spacing: 12px;
+                VerticalLayout { alignment: center; Glyph { source: @image-url("icons/cloud.svg"); width: 46px; } }
+                VerticalLayout { alignment: center; Image { source: @image-url("icons/logo.svg"); height: 38px; width: 194px; image-fit: contain; } }
+                Rectangle { horizontal-stretch: 1; }
+                if root.account != "" && (root.step == 0 || root.page == 3): VerticalLayout {
+                    alignment: center;
+                    Label { text: root.my-name; color: white; font-size: 16px; font-weight: 700; horizontal-alignment: right; }
+                    Label { text: root.account; color: #D3EBFC; font-size: 13px; horizontal-alignment: right; }
+                }
+                if root.account != "" && (root.step == 0 || root.page == 3): VerticalLayout {
+                    alignment: center;
+                    Rectangle { width: 56px; height: 56px; border-radius: 16px; background: #FFFFFFE8; Image { width: 50px; height: 50px; source: root.my-art; } TouchArea { mouse-cursor: pointer; clicked => { root.act("edit-me", ""); } } }
+                }
+            }
+        }
+        Rectangle { height: 5px; background: #7DC242; }
+
+        // ---- Body ----
+        if root.step == 0: HorizontalLayout {
+            padding: 16px;
+            spacing: 16px;
+            VerticalLayout {
+                width: 196px;
+                spacing: 6px;
+                Nav { icon: @image-url("icons/pad.svg"); text: Tr.t("Juegos"); tint: Pal.main; on: root.page == 0; clicked => { root.page = 0; root.refresh(); } }
+                Nav { icon: @image-url("icons/bell.svg"); text: Tr.t("Novedades"); tint: #B85A00; on: root.page == 1; dot: root.has-news; clicked => { root.page = 1; root.act("seen", ""); } }
+                Nav { icon: @image-url("icons/devices.svg"); text: Tr.t("Equipos"); tint: Pal.leaf; on: root.page == 2; clicked => { root.page = 2; root.refresh(); } }
+                Nav { icon: @image-url("icons/gear.svg"); text: Tr.t("Ajustes"); tint: #7A5EC6; on: root.page == 3; clicked => { root.page = 3; root.refresh(); } }
+                Rectangle { vertical-stretch: 1; }
+                Image { source: @image-url("icons/buddy.svg"); height: 84px; image-fit: contain; }
+                if root.emulator-open: Rectangle {
+                    height: 48px;
+                    border-radius: 14px;
+                    background: #FFFFFFB0;
+                    HorizontalLayout {
+                        padding: 8px;
+                        padding-left: 12px;
+                        spacing: 9px;
+                        VerticalLayout { alignment: center; Rectangle { width: 11px; height: 11px; border-radius: 6px; background: #4CAF2A; } }
+                        Label { text: root.playing; font-size: 12px; wrap: word-wrap; overflow: elide; horizontal-stretch: 1; }
+                    }
+                }
+                Btn { text: Tr.t("Sincronizar"); icon: @image-url("icons/sync.svg"); main: true; h: 44px; enabled: root.busy == ""; clicked => { root.act("sync", ""); } }
+            }
+
+            VerticalLayout {
+                spacing: 12px;
+                horizontal-stretch: 1;
+                // Games
+                if root.page == 0: HorizontalLayout {
+                    vertical-stretch: 1;
+                    spacing: 16px;
+                    VerticalLayout {
+                        spacing: 12px;
+                        horizontal-stretch: 1;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Tab { text: Tr.t("Sincronizados") + "  " + root.counts[0]; on: root.tab == 0; clicked => { root.tab = 0; root.refresh(); } }
+                            Tab { text: Tr.t("En tu cuenta") + "  " + root.counts[1]; on: root.tab == 1; clicked => { root.tab = 1; root.refresh(); } }
+                            Tab { text: Tr.t("Solo en este PC") + "  " + root.counts[2]; on: root.tab == 2; clicked => { root.tab = 2; root.refresh(); } }
+                            Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                            if root.current == "": Field { width: 210px; text <=> root.search; hint: Tr.t("Buscar"); }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            if root.games.length == 0: VerticalLayout {
+                                alignment: center;
+                                spacing: 10px;
+                                Label { horizontal-alignment: center; color: Pal.dim; font-size: 15px; wrap: word-wrap;
+                                    text: root.tab == 0 ? Tr.t("Todavía no hay ningún juego elegido. Revisa las otras dos pestañas.") : root.tab == 1 ? Tr.t("Aquí aparecen los juegos de tus consolas que todavía no se sincronizan.") : Tr.t("Aquí aparecen los juegos de Azahar que no están en tu cuenta."); }
+                            }
+                            area := ScrollView {
+                                content-width: self.visible-width;
+                                content-height: ceil(root.games.length / board.cols) * 148px + 6px;
+                                board := Rectangle {
+                                    property <int> cols: max(1, floor((area.visible-width + 10px) / 130px));
+                                    property <length> step: (area.visible-width - 6px) / self.cols;
+                                    for g[i] in root.games: Tile {
+                                        x: mod(i, board.cols) * board.step;
+                                        y: floor(i / board.cols) * 148px;
+                                        width: board.step - 12px;
+                                        height: 136px;
+                                        game: g;
+                                        on: g.id == root.current;
+                                        clicked => { root.current = root.current == g.id ? "" : g.id; root.act("open", g.id); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // The game in detail
+                    if root.current != "": Card {
+                        width: 330px;
+                        ScrollView {
+                            x: 4px; y: 6px; width: parent.width - 8px; height: parent.height - 12px;
+                            VerticalLayout {
+                                padding: 14px;
+                                spacing: 11px;
+                                alignment: start;
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    VerticalLayout { alignment: start; Rectangle { width: 84px; height: 84px; border-radius: 14px; background: Pal.soft; Image { width: 66px; height: 66px; source: root.info.icon; image-fit: contain; } } }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        horizontal-stretch: 1;
+                                        spacing: 3px;
+                                        Label { text: root.info.name; font-size: 17px; font-weight: 700; wrap: word-wrap; }
+                                        Label { text: root.info.kind; color: Pal.dim; font-size: 12px; }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 9px;
+                                    if root.info.badge > 0: VerticalLayout { alignment: center; StateBadge { kind: root.info.badge; } }
+                                    Label { horizontal-stretch: 1; text: root.info.state; wrap: word-wrap; color: root.info.badge == 1 ? Pal.ok : root.info.badge == 4 ? Pal.warn : root.info.badge == 5 ? Pal.bad : Pal.dim; }
+                                }
+                                if root.info.conflict: HorizontalLayout {
+                                    spacing: 8px;
+                                    Side { title: Tr.t("Este PC"); sub: root.info.local-when; art: root.my-art; button: Tr.t("Esta"); enabled: root.busy == "" && !root.info.open; chosen => { root.act("local", root.info.id); } }
+                                    Side { title: root.info.cloud-by; sub: root.info.cloud-when; art: root.info.cloud-art; button: Tr.t("Esta"); enabled: root.busy == "" && !root.info.open; chosen => { root.act("cloud", root.info.id); } }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Label { text: Tr.t("Sincronizar este juego"); font-weight: 700; horizontal-stretch: 1; }
+                                    Toggle { on: root.info.selected; name: Tr.t("Sincronizar este juego"); enabled: root.busy == ""; toggled(v) => { root.act(v ? "select" : "ask-unselect", root.info.id); } }
+                                }
+                                if root.info.playable: Btn { text: Tr.t("Jugar"); icon: @image-url("icons/play.svg"); main: true; h: 42px; enabled: !root.emulator-open && root.busy == ""; clicked => { root.act("play", root.info.id); } }
+                                if root.info.undo && root.info.save: Btn { text: Tr.t("Volver a la partida anterior"); icon: @image-url("icons/undo.svg"); enabled: root.busy == "" && !root.info.open; clicked => { root.act("ask-undo", root.info.id); } }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Btn { text: Tr.t("Exportar"); h: 34px; horizontal-stretch: 1; enabled: root.info.save && root.busy == ""; clicked => { root.act("export", root.info.id); } }
+                                    Btn { text: Tr.t("Importar"); h: 34px; horizontal-stretch: 1; enabled: root.info.here && !root.info.open && root.busy == ""; clicked => { root.act("ask-import", root.info.id); } }
+                                }
+                                if root.on-devices.length > 0: Label { text: Tr.t("Lo tienen"); font-weight: 700; }
+                                if root.on-devices.length > 0: devs := Rectangle {
+                                    property <int> cols: max(1, floor(self.width / 68px));
+                                    height: ceil(root.on-devices.length / self.cols) * 72px;
+                                    for d[i] in root.on-devices: Rectangle {
+                                        x: mod(i, devs.cols) * 68px;
+                                        y: floor(i / devs.cols) * 72px;
+                                        width: 64px; height: 68px;
+                                        Image { y: 0px; width: 48px; height: 48px; source: d.art; }
+                                        Label { y: 48px; width: 100%; height: 18px; text: d.name; font-size: 11px; horizontal-alignment: center; overflow: elide; color: Pal.dim; }
+                                    }
+                                }
+                                if root.info.cloud && !root.history-open: Btn { text: Tr.t("Ver el historial"); icon: @image-url("icons/cloud.svg"); enabled: root.busy == ""; clicked => { root.act("history", root.info.id); } }
+                                if root.history-open: Label { text: Tr.t("Historial"); font-weight: 700; }
+                                if root.history-open: VerticalLayout {
+                                    spacing: 6px;
+                                    for v in root.history: Rectangle {
+                                        border-radius: 12px;
+                                        background: v.current ? #E4F4E9 : #F1F6FB;
+                                        HorizontalLayout {
+                                            padding: 8px;
+                                            spacing: 8px;
+                                            VerticalLayout { alignment: center; Image { width: 36px; height: 36px; source: v.art; } }
+                                            VerticalLayout { alignment: center; horizontal-stretch: 1; Label { text: v.title; font-size: 13px; font-weight: 700; overflow: elide; } Label { text: v.sub; font-size: 11px; color: Pal.dim; overflow: elide; } }
+                                            VerticalLayout { alignment: center; Rectangle { width: 28px; height: 28px; border-radius: 14px; background: pa.has-hover ? #D5E4F1 : transparent; accessible-role: button; accessible-label: Tr.t("Fijar"); Glyph { source: v.pinned ? @image-url("icons/pinned.svg") : @image-url("icons/pin.svg"); tint: v.pinned ? #E07C12 : #90A0B2; } pa := TouchArea { mouse-cursor: pointer; enabled: root.busy == ""; clicked => { root.pin(v.n, !v.pinned); } } } }
+                                            if !v.current: VerticalLayout { alignment: center; Rectangle { width: 28px; height: 28px; border-radius: 14px; background: ra.has-hover ? #D5E4F1 : transparent; accessible-role: button; accessible-label: Tr.t("Recuperar"); Glyph { source: @image-url("icons/undo.svg"); tint: Pal.main; } ra := TouchArea { mouse-cursor: pointer; enabled: root.busy == ""; clicked => { root.act("ask-restore", "" + v.n); } } } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // News
+                if root.page == 1: Card {
+                    vertical-stretch: 1;
+                    if root.news.length == 0: Label { text: Tr.t("Cuando se guarde una partida en cualquiera de tus equipos, aparecerá aquí."); color: Pal.dim; horizontal-alignment: center; width: 100%; height: 100%; }
+                    ScrollView {
+                        x: 6px; y: 6px; width: parent.width - 12px; height: parent.height - 12px;
+                        VerticalLayout {
+                            padding: 10px;
+                            alignment: start;
+                            for n[i] in root.news: Rectangle {
+                                height: 66px;
+                                border-radius: 12px;
+                                background: na.has-hover ? #F1F7FC : transparent;
+                                na := TouchArea { mouse-cursor: pointer; clicked => { root.act("go", n.id); } }
+                                HorizontalLayout {
+                                    padding: 8px;
+                                    spacing: 14px;
+                                    VerticalLayout { alignment: center; Image { width: 48px; height: 48px; source: n.icon; } }
+                                    VerticalLayout { alignment: center; horizontal-stretch: 1; Label { text: n.name; font-weight: 700; font-size: 15px; overflow: elide; } Label { text: n.text; color: Pal.dim; font-size: 13px; overflow: elide; } }
+                                    Label { text: n.when; color: Pal.dim; font-size: 13px; }
+                                    VerticalLayout { alignment: center; Image { width: 48px; height: 48px; source: n.art; } }
+                                }
+                                if i > 0: Rectangle { y: 0px; height: 1px; background: #EAF0F6; }
+                            }
+                        }
+                    }
+                }
+                // Devices
+                if root.page == 2: Rectangle {
+                    vertical-stretch: 1;
+                    ScrollView {
+                        content-width: self.visible-width;
+                        content-height: ceil(root.devices.length / wall.cols) * 214px + 6px;
+                        wall := Rectangle {
+                            property <int> cols: max(1, floor(parent.visible-width / 200px));
+                            property <length> step: (parent.visible-width - 6px) / self.cols;
+                            for d[i] in root.devices: Card {
+                                x: mod(i, wall.cols) * wall.step;
+                                y: floor(i / wall.cols) * 214px;
+                                width: wall.step - 12px;
+                                height: 200px;
+                                if d.me: Rectangle { border-radius: 16px; border-width: 3px; border-color: #7DC242; }
+                                Image { y: 16px; width: 104px; height: 104px; source: d.art; }
+                                Label { x: 8px; y: 126px; width: parent.width - 16px; height: 24px; text: d.name; font-size: 16px; font-weight: 700; horizontal-alignment: center; overflow: elide; }
+                                Label { x: 8px; y: 150px; width: parent.width - 16px; height: 34px; text: d.sub; color: Pal.dim; font-size: 12px; horizontal-alignment: center; vertical-alignment: top; wrap: word-wrap; }
+                                if d.me: Rectangle { x: parent.width - 44px; y: 10px; width: 34px; height: 34px; border-radius: 17px; background: ea.has-hover ? Pal.soft : transparent; accessible-role: button; accessible-label: Tr.t("Cambiar"); Glyph { source: @image-url("icons/pen.svg"); tint: Pal.main; } ea := TouchArea { mouse-cursor: pointer; clicked => { root.act("edit-me", ""); } } }
+                            }
+                        }
+                    }
+                }
+                // Settings
+                if root.page == 3: ScrollView {
+                    vertical-stretch: 1;
+                    content-width: self.visible-width;
+                    VerticalLayout {
+                        alignment: start;
+                        spacing: 14px;
+                        padding-right: 8px;
+                        padding-bottom: 8px;
+                        Card { VerticalLayout {
+                            Row { icon: @image-url("icons/cloud.svg"); title: root.account == "" ? Tr.t("Sin cuenta") : root.account; sub: Tr.t("Donde se guardan tus partidas"); Btn { width: 128px; text: Tr.t("Desconectar"); h: 34px; danger: true; enabled: root.busy == ""; clicked => { root.act("ask-disconnect", ""); } } }
+                            Row { icon: @image-url("icons/devices.svg"); tint: Pal.leaf; title: root.my-name; sub: Tr.t("Nombre e imagen de este PC"); Btn { width: 128px; text: Tr.t("Cambiar"); h: 34px; clicked => { root.act("edit-me", ""); } } }
+                        } }
+                        Card { VerticalLayout {
+                            Row { icon: @image-url("icons/folder.svg"); tint: #B85A00; title: root.emu-name == "" ? Tr.t("No se ha encontrado Azahar") : root.emu-name; sub: root.emu-path; Btn { width: 128px; text: Tr.t("Cambiar"); h: 34px; clicked => { root.act("emu-step", ""); } } }
+                            Row { icon: @image-url("icons/play.svg"); tint: #4CAF2A; title: Tr.t("Programa del emulador"); sub: root.program == "" ? Tr.t("Abre Azahar una vez con Resume abierto y lo recordará. Es necesario para el botón Jugar.") : root.program; Btn { width: 128px; text: Tr.t("Elegir"); h: 34px; clicked => { root.act("pick-program", ""); } } }
+                        } }
+                        Card { VerticalLayout {
+                            Row { icon: @image-url("icons/sync.svg"); title: Tr.t("Seguir en segundo plano"); sub: Tr.t("Al cerrar la ventana, Resume sigue sincronizando. Su icono queda junto al reloj."); Toggle { on: root.background-on; name: Tr.t("Seguir en segundo plano"); toggled(v) => { root.act("background", v ? "1" : ""); } } }
+                            Row { icon: @image-url("icons/power.svg"); title: Tr.t("Abrirse al encender el PC"); sub: Tr.t("Sin ventana, en segundo plano."); Toggle { on: root.autostart; name: Tr.t("Abrirse al encender el PC"); toggled(v) => { root.act("autostart", v ? "1" : ""); } } }
+                            Row { icon: @image-url("icons/down.svg"); title: root.installed ? Tr.t("Instalado en este PC") : Tr.t("Instalar en este PC"); sub: root.installed ? Tr.t("Está en el menú de aplicaciones. Quitarlo no borra tus partidas.") : Tr.t("Lo añade al menú de aplicaciones. No es necesario para usarlo."); Btn { width: 128px; text: root.installed ? Tr.t("Quitar") : Tr.t("Instalar"); h: 34px; danger: root.installed; clicked => { root.act(root.installed ? "uninstall" : "install", ""); } } }
+                        } }
+                        Card { VerticalLayout {
+                            Row { icon: @image-url("icons/pen.svg"); tint: #7A5EC6; title: Tr.t("Idioma"); sub: root.language == "es" ? "Español" : "English"; Btn { width: 128px; text: root.language == "es" ? "English" : "Español"; h: 34px; clicked => { root.act("lang", root.language == "es" ? "en" : "es"); } } }
+                            Row { icon: @image-url("icons/warn.svg"); tint: Pal.bad; title: Tr.t("Informar de un error"); sub: Tr.t("Envía el registro a la página de Resume en GitHub. Cualquiera puede verlo."); Btn { width: 128px; text: Tr.t("Informar"); h: 34px; enabled: root.can-report && root.busy == ""; clicked => { root.act("ask-report", ""); } } }
+                            Row { icon: @image-url("icons/folder.svg"); tint: Pal.dim; title: "Resume " + root.version; sub: Tr.t("Copias de seguridad y registro"); Btn { width: 128px; text: Tr.t("Abrir carpeta"); h: 34px; clicked => { root.act("data-folder", ""); } } }
+                        } }
+                    }
+                }
+
+                // What is going on
+                Rectangle {
+                    height: 38px;
+                    border-radius: 12px;
+                    background: #FFFFFFC8;
+                    HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 6px;
+                        spacing: 10px;
+                        if root.busy != "": VerticalLayout { alignment: center; Spinner { tint: Pal.main; width: 19px; } }
+                        if root.busy == "" && root.status != "": VerticalLayout { alignment: center; Rectangle { width: 10px; height: 10px; border-radius: 5px; background: root.tone == 1 ? Pal.ok : root.tone == 2 ? #E07C12 : root.tone == 3 ? Pal.bad : #90A0B2; } }
+                        Label { horizontal-stretch: 1; overflow: elide; font-size: 13px; text: root.busy != "" ? root.busy : root.status; color: root.busy != "" ? Pal.main : root.tone == 3 ? Pal.bad : root.tone == 2 ? Pal.warn : Pal.ink; }
+                        if root.failed && root.can-report && root.busy == "": VerticalLayout { alignment: center; Btn { text: Tr.t("Informar"); h: 26px; clicked => { root.act("ask-report", ""); } } }
+                        if root.last != "": Label { text: root.last; color: Pal.dim; font-size: 12px; }
+                    }
+                }
+            }
+        }
+
+        // ---- The first time, and changing things ----
+        if root.step > 0: Rectangle {
+            VerticalLayout {
+                x: 0px;
+                width: parent.width;
+                height: parent.height;
+                padding: 22px;
+                alignment: center;
+                HorizontalLayout {
+                    alignment: center;
+                    Card {
+                        round: 22px;
+                        width: root.step == 6 || root.step == 8 ? min(980px, root.width - 48px) : 600px;
+                        face: root.step == 6 ? #F3F9FD : white;
+                        VerticalLayout {
+                            padding: 26px;
+                            spacing: 14px;
+                            if root.step != 6 && root.step != 8: Image { source: @image-url("icons/buddy.svg"); height: 92px; image-fit: contain; }
+                            Label {
+                                horizontal-alignment: center;
+                                font-size: 23px;
+                                font-weight: 900;
+                                wrap: word-wrap;
+                                text: root.step == 1 ? Tr.t("¿Quieres instalar Resume?") : root.step == 2 ? Tr.t("Tus partidas, en la consola y en el PC") : root.step == 3 ? Tr.t("Escribe este código en GitHub")
+                                    : root.step == 4 ? Tr.t("Tu propio servidor") : root.step == 5 ? Tr.t("¿Es alguno de estos?") : root.step == 6 ? Tr.t("Así se verá este PC") : root.step == 7 ? Tr.t("¿Es este tu emulador?") : Tr.t("¿Qué juegos sincronizamos?");
+                            }
+                            Label {
+                                horizontal-alignment: center;
+                                color: Pal.dim;
+                                wrap: word-wrap;
+                                text: root.step == 1 ? Tr.t("Se queda en tu menú de aplicaciones. Si no, puedes seguir usándolo desde aquí.")
+                                    : root.step == 2 ? Tr.t("Entra con la misma cuenta que en tu 3DS. Las partidas se guardan en un repositorio privado tuyo.")
+                                    : root.step == 3 ? "github.com/login/device"
+                                    : root.step == 4 ? Tr.t("En la página de tu servidor, pide un código para añadir una consola.")
+                                    : root.step == 5 ? Tr.t("Si ya usabas Resume en este PC, recupera su sitio. Si es nuevo, continúa.")
+                                    : root.step == 6 ? Tr.t("Tus consolas lo verán con este nombre y esta imagen.")
+                                    : root.step == 7 ? (root.emu-name == "" ? Tr.t("No se ha encontrado Azahar. Ábrelo una vez, o elige su carpeta.") : Tr.t("Resume guardará y leerá las partidas aquí."))
+                                    : Tr.t("Los de tu cuenta ya están marcados. Puedes cambiarlo cuando quieras.");
+                            }
+                            // 1 install
+                            if root.step == 1: VerticalLayout {
+                                spacing: 8px;
+                                Btn { text: Tr.t("Sí, instalar"); main: true; h: 44px; clicked => { root.act("install-yes", ""); } }
+                                Btn { text: Tr.t("Ahora no"); clicked => { root.act("install-later", ""); } }
+                                Btn { text: Tr.t("Nunca"); clicked => { root.act("install-never", ""); } }
+                            }
+                            // 2 connect
+                            if root.step == 2: VerticalLayout {
+                                spacing: 8px;
+                                for a in root.gh-accounts: Btn { text: Tr.t("Usar la cuenta de GitHub de este PC") + ": " + a; main: true; h: 44px; enabled: root.busy == ""; clicked => { root.act("use-gh", a); } }
+                                Btn { text: root.gh-accounts.length > 0 ? Tr.t("Otra cuenta de GitHub") : Tr.t("Entrar con GitHub"); main: root.gh-accounts.length == 0; h: 44px; enabled: root.busy == ""; clicked => { root.act("login", ""); } }
+                                Btn { text: Tr.t("Tengo mi propio servidor"); enabled: root.busy == ""; clicked => { root.step = 4; } }
+                            }
+                            // 3 code
+                            if root.step == 3: VerticalLayout {
+                                spacing: 12px;
+                                Rectangle { height: 74px; border-radius: 16px; background: Pal.soft; Label { text: root.code == "" ? "…" : root.code; font-size: 38px; font-weight: 900; color: Pal.main; letter-spacing: 3px; horizontal-alignment: center; } }
+                                HorizontalLayout { spacing: 8px; Btn { text: Tr.t("Copiar y abrir GitHub"); main: true; h: 44px; horizontal-stretch: 1; enabled: root.code != ""; clicked => { root.act("open-login", root.code); } } Btn { text: Tr.t("Cancelar"); h: 44px; clicked => { root.act("cancel", ""); } } }
+                            }
+                            // 4 server
+                            if root.step == 4: VerticalLayout {
+                                spacing: 8px;
+                                Label { text: Tr.t("Dirección"); color: Pal.dim; }
+                                Field { text <=> root.address; hint: "saves.example.com"; }
+                                Label { text: Tr.t("Código"); color: Pal.dim; }
+                                Field { text <=> root.pair-code; hint: "XXXX-XXXX-XXXX"; accepted => { root.act("pair", ""); } }
+                                HorizontalLayout { spacing: 8px; Btn { text: Tr.t("Conectar"); main: true; h: 44px; horizontal-stretch: 1; enabled: root.busy == "" && root.address != "" && root.pair-code != ""; clicked => { root.act("pair", ""); } } Btn { text: Tr.t("Volver"); h: 44px; clicked => { root.step = 2; } } }
+                            }
+                            // 5 which one
+                            if root.step == 5: VerticalLayout {
+                                spacing: 8px;
+                                for d in root.matches: Rectangle {
+                                    height: 70px;
+                                    border-radius: 14px;
+                                    background: ma.has-hover ? Pal.soft : #F1F6FB;
+                                    HorizontalLayout { padding: 8px; padding-left: 14px; spacing: 14px; VerticalLayout { alignment: center; Image { width: 54px; height: 54px; source: d.art; } } VerticalLayout { alignment: center; horizontal-stretch: 1; Label { text: d.name; font-weight: 700; font-size: 16px; } Label { text: d.sub; color: Pal.dim; font-size: 12px; } } }
+                                    ma := TouchArea { mouse-cursor: pointer; enabled: root.busy == ""; clicked => { root.act("adopt", d.id); } }
+                                }
+                                Btn { text: Tr.t("No, es un PC nuevo"); main: true; h: 44px; enabled: root.busy == ""; clicked => { root.act("new-pc", ""); } }
+                            }
+                            // 6 picture
+                            if root.step == 6: Builder {
+                                height: min(440px, root.height - 330px);
+                                art: root.art; forms: root.forms; colors: root.colors; lights: root.lights; systems: root.systems;
+                                form: root.b-form; case-color: root.b-color; light: root.b-light; os: root.b-os; glass: root.b-glass; can-glass: root.b-can-glass;
+                                name <=> root.b-name;
+                                set(what, v) => { root.build(what, v); }
+                            }
+                            if root.step == 6: HorizontalLayout { alignment: center; spacing: 8px; Btn { text: Tr.t("Guardar"); main: true; h: 44px; enabled: root.busy == "" && root.b-name != ""; clicked => { root.act("save-me", ""); } } }
+                            // 7 emulator
+                            if root.step == 7: VerticalLayout {
+                                spacing: 8px;
+                                if root.emu-name != "": Rectangle { height: 66px; border-radius: 14px; background: #F1F6FB; VerticalLayout { padding: 10px; alignment: center; Label { text: root.emu-name; font-weight: 700; font-size: 16px; horizontal-alignment: center; } Label { text: root.emu-path; color: Pal.dim; font-size: 12px; horizontal-alignment: center; overflow: elide; } } }
+                                if root.emu-name != "": Btn { text: Tr.t("Sí, es este"); main: true; h: 44px; clicked => { root.act("emu-ok", ""); } }
+                                for o in root.emu-others: Btn { text: o; clicked => { root.act("emu-other", o); } }
+                                Btn { text: Tr.t("Elegir la carpeta manualmente"); icon: @image-url("icons/folder.svg"); clicked => { root.act("emu-pick", ""); } }
+                                if root.emu-name == "": Btn { text: Tr.t("Buscar otra vez"); clicked => { root.act("emu-again", ""); } }
+                                if root.emu-name == "": Btn { text: Tr.t("Continuar sin emulador"); clicked => { root.act("emu-ok", ""); } }
+                            }
+                            // 8 games
+                            if root.step == 8: Rectangle {
+                                height: min(420px, root.height - 330px);
+                                if root.picks.length == 0: Label { width: 100%; height: 100%; horizontal-alignment: center; color: Pal.dim; wrap: word-wrap; text: Tr.t("Todavía no hay juegos ni aquí ni en tu cuenta. Irán apareciendo solos."); }
+                                plist := ScrollView {
+                                    content-width: self.visible-width;
+                                    content-height: ceil(root.picks.length / 2) * 62px;
+                                    Rectangle {
+                                        for g[i] in root.picks: Rectangle {
+                                            x: mod(i, 2) * (plist.visible-width / 2);
+                                            y: floor(i / 2) * 62px;
+                                            width: plist.visible-width / 2 - 8px;
+                                            height: 56px;
+                                            border-radius: 12px;
+                                            background: g.on ? #E4F1FB : #F4F7FA;
+                                            HorizontalLayout {
+                                                padding: 6px; padding-left: 10px; padding-right: 12px; spacing: 10px;
+                                                VerticalLayout { alignment: center; Image { width: 42px; height: 42px; source: g.icon; opacity: g.on ? 1 : 0.6; } }
+                                                VerticalLayout { alignment: center; horizontal-stretch: 1; Label { text: g.name; font-weight: 700; overflow: elide; font-size: 13px; } Label { text: g.sub; color: Pal.dim; font-size: 11px; overflow: elide; } }
+                                                VerticalLayout { alignment: center; Rectangle { width: 26px; height: 26px; border-radius: 8px; background: g.on ? Pal.main : white; border-width: 2px; border-color: g.on ? Pal.main : #B7C4D2; if g.on: Glyph { source: @image-url("icons/check.svg"); width: 20px; } } }
+                                            }
+                                            TouchArea { mouse-cursor: pointer; clicked => { root.toggle-pick(i); } }
+                                        }
+                                    }
+                                }
+                            }
+                            if root.step == 8: HorizontalLayout { alignment: center; Btn { text: Tr.t("Empezar"); main: true; h: 44px; clicked => { root.act("start", ""); } } }
+
+                            if root.busy != "": HorizontalLayout { alignment: center; spacing: 9px; VerticalLayout { alignment: center; Spinner { tint: Pal.main; width: 18px; } } Label { text: root.busy; color: Pal.main; } }
+                            if root.busy == "" && root.tone == 3 && root.status != "": Label { text: root.status; color: Pal.bad; wrap: word-wrap; horizontal-alignment: center; }
+                            if root.account != "" && root.page == 3 && (root.step == 6 || root.step == 7): HorizontalLayout { alignment: center; Btn { text: Tr.t("Volver"); h: 34px; clicked => { root.step = 0; } } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ---- A question ----
+    if root.ask-id != "": Rectangle {
+        background: #0B2A4A80;
+        TouchArea { scroll-event(e) => { accept } }
+        FocusScope { init => { self.focus(); } key-pressed(e) => { if (e.text == Key.Escape) { root.ask-id = ""; return accept; } reject } }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                Card {
+                    width: 460px;
+                    round: 20px;
+                    VerticalLayout {
+                        padding: 24px;
+                        spacing: 14px;
+                        Label { text: root.ask-title; font-size: 20px; font-weight: 900; wrap: word-wrap; horizontal-alignment: center; }
+                        Label { text: root.ask-text; color: Pal.dim; wrap: word-wrap; horizontal-alignment: center; }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Btn { text: Tr.t("Cancelar"); horizontal-stretch: 1; h: 42px; clicked => { root.ask-id = ""; } }
+                            Btn { text: root.ask-ok; main: true; danger: root.ask-danger; horizontal-stretch: 1; h: 42px; clicked => { root.act("yes", root.ask-id); root.ask-id = ""; } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

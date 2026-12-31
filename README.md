@@ -81,6 +81,19 @@ history, the clock, and what happens in each case.
 
 **Resume is free.** If you paid for it, you were ripped off: get it here for nothing.
 
+## What's next
+
+1. **Azahar on Windows and Linux.** The same saves on your consoles and in the [Azahar](https://azahar-emu.org) emulator.
+   I'm already testing it: [the code is here](docs/pc.md), but there is no download yet.
+2. **Azahar on Android.**
+3. **Several playthroughs of the same game**, each with its own timeline. Want to start Pokémon X again without giving up
+   your old save? Choose which one you are playing, and all your consoles switch to it.
+
+Just ideas for now, which may never happen:
+
+- DS games played with TWiLight Menu++.
+- Resume for the Switch.
+
 ---
 
 ## For the technically minded
@@ -103,6 +116,7 @@ in an emulator.
 ### Documentation
 
 - [On the console](docs/console.md): what it does in each case, waiting times and troubleshooting.
+- [On the PC](docs/pc.md): the same saves in the Azahar emulator, on Linux and Windows. Not released yet.
 - [Your own server](docs/server.md): Docker, Cloudflare tunnel and your domain.
 - [Saving to GitHub](docs/github.md): the two ways, what access they give and how to register the app.
 - [Development](docs/development.md): building, tests, releases and connection security.
@@ -118,6 +132,7 @@ With Docker and an internet connection, `./build.sh` leaves `Resume.cia` and `Re
 | `clock/` | Another process: sets the console's clock at boot and exits |
 | `luma-pm/` | Patch for Luma3DS's `pm`: starts both and waits until the save is ready |
 | `common/` | Engine, protocol and formats, shared and portable |
+| `pc/` | Resume for PC, not released yet: the same account, with the saves of Azahar |
 | `server/` | Server with a web panel. Python, no dependencies |
 | `tests/` | The engine against the real server and a simulated GitHub, with power cuts |
 
@@ -146,6 +161,8 @@ Full texts in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 - The `pm:app` call is based on ideas from tcp3ds (MIT), and secure value handling on DaeMoon (MIT).
 - The HOME menu model is converted with pycgfx, by skyfloogle: MIT.
 - The typeface is Nunito: OFL (`app/art/Nunito-OFL.txt`).
+- Resume for PC: the window is made with [Slint](https://slint.dev) (GPL-3.0). The logos of the systems come from
+  [Simple Icons](https://simpleicons.org) and [Bazzite](https://bazzite.gg), and belong to their owners.
 
 The icons of official games on your other consoles come from [3dsdb](https://github.com/ghost-land/3dsdb).
 

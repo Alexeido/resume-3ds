@@ -1,5 +1,6 @@
 build/
 build-*/
+pc/target/
 server/data/
 __pycache__/
 .env

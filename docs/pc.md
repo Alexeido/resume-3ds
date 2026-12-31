@@ -1,0 +1,84 @@
+# Resume for PC
+
+Your computer as one more console: the saves you make on your 3DS show up in the
+[Azahar](https://azahar-emu.org) emulator, and the other way round. It uses the same account as the consoles,
+be it GitHub or your own server.
+
+It is for **Linux** (x86-64: any distribution from 2020 on, and the Steam Deck) and **Windows** 10 and 11 (64 bits), in
+Spanish and English.
+
+> [!NOTE]
+> It isn't released yet: there is no download, and the Windows version hasn't been tried on a real Windows. To try it,
+> [build it](#for-the-technically-minded).
+
+## Using it
+
+1. Uncompress the file and open `resume` (`Resume.exe` on Windows). It offers to install itself in your application
+   menu; it works just as well without it, and never asks for an administrator's password.
+2. Sign in with GitHub. If the `gh` tool is on the computer, it offers the account you have there. It isn't needed.
+3. Give the computer a name and build its picture: shape, colour, window, lights and system.
+4. Check that the emulator's folder is the right one, and choose the games.
+
+The game has to be on the computer: Resume moves saves, not games. It doesn't decrypt anything, nor does it have or
+ask for keys.
+
+**In the background.** By default Resume only works while its window is open. In *Settings* you can have it stay
+next to the clock when you close it, and open with the computer. In that mode it loads no window at all, and takes up
+3 or 4 MB of memory. GNOME needs the *AppIndicator* extension to show the icon; without it, open Resume again from the
+menu.
+
+**On Windows**, the first time, it may say that it *protected your PC*: the program isn't signed, because the
+certificate costs money every year. *More info*, *Run anyway*. If you start Azahar as administrator, Resume can't see
+which game is open, and leaves every save alone until you close it.
+
+## When it syncs
+
+- On opening Resume, every 15 minutes, and when you press the button.
+- When you open the emulator, and when you open or close a game.
+- A few seconds after you copy a new game to a folder that the emulator already lists, or to one inside it.
+- While you play: what you save goes up by itself once the game has been quiet for 20 seconds, 15 minutes apart at least.
+
+The saves of all the games you sync are kept here, even those of games that aren't on this computer, so that they are
+ready when you add the game. If together they are over 100 MB, only those of the games that are here.
+
+With a game open, its save is never touched. If there is something newer, a notification tells you to close the game,
+and then it is downloaded. If there are two different saves, it asks which one to keep, as on the console.
+
+*Play* downloads the newest save first and then opens the game in the emulator.
+
+## Your saves are safe
+
+- Before replacing a save, the one that was there is kept, and *Go back to the previous save* puts it back.
+- *Export* takes a save out as a `.zip` with its files; *Import* brings in one of those, or one from the console
+  (`.sspk`).
+- Where: `~/.local/share/resume-3ds`, or `%LOCALAPPDATA%\resume-3ds` on Windows, with the backups and the log. The
+  permission for your account is kept in the system's keyring (the *Credential Manager* on Windows), or, if there is
+  none, in a file that only you can read.
+
+## How it knows what is open
+
+Azahar keeps the game's file open while it runs. Resume looks at which files the emulator's process has open and reads
+the game's number in their header. If it finds something it can't recognise, it doesn't write anything until it is closed.
+
+## For the technically minded
+
+`pc/` is in Rust, with the window in [Slint](https://slint.dev), and the sync engine is the consoles' own: the C
+code in `common/`, compiled inside.
+
+    pc/build.sh     # both packages, in build/ (Docker and internet). Only one: pc/build.sh linux, or windows
+    cd pc && cargo build --release --features test-hooks
+    python3 pc/tests/test_pc.py pc/target/release/resume build/simcon_gh   # with a simulated console and GitHub
+    python3 pc/tests/test_pc.py resume.exe build/simcon_gh                 # the Windows one, in Wine
+    python3 pc/tests/texts.py                                              # every text has its translation
+
+| File | What it is |
+|---|---|
+| `csrc/shim.c` | What the engine shows to Rust |
+| `src/plat.rs`, `src/net.rs` | What the engine asks of the machine: files, saves and network |
+| `src/azahar.rs`, `src/ncch.rs` | The emulator's folders, games, and which one is open |
+| `src/worker.rs` | The only thread that uses the engine |
+| `src/os/linux.rs`, `src/os/windows.rs` | What each system does in its own way: open files, icon, notifications, installing |
+| `src/tray.rs` | The background mode, without a window |
+| `src/pcart.rs`, `art/os.json` | The pictures of computers |
+
+`RESUME_DATA` changes the data folder.

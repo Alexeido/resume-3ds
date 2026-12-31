@@ -25,3 +25,28 @@ jobs:
             build/Resume.cia
             build/Resume.3dsx
           if-no-files-found: error
+  pc:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libfontconfig-dev
+      - run: python3 pc/tests/texts.py
+      - run: cd pc && cargo test --locked && cargo build --release --locked --features test-hooks
+      - run: make test-github && python3 pc/tests/test_pc.py pc/target/release/resume build/simcon_gh
+  # On a real Windows: that it builds, starts, tells what is open and installs itself. The whole trip is tested on
+  # Linux, which is where the simulated console runs.
+  pc-windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: pc
+    env:
+      CARGO_BUILD_TARGET: x86_64-pc-windows-gnu
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-pc-windows-gnu && gcc --version && windres --version
+      - run: cargo test --locked && cargo build --release --locked --features test-hooks
+      - run: python tests/test_windows.py target/x86_64-pc-windows-gnu/release/resume.exe

@@ -132,7 +132,17 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ==============================================================================
-Nunito typeface (used to draw the logo)
+Logos of operating systems (Resume for PC: pc/art/os.json)
+==============================================================================
+
+From Simple Icons (https://simpleicons.org), CC0 1.0. As it says there, some have their own licence:
+Debian, CC BY-SA 3.0, (c) Software in the Public Interest, Inc.; NixOS, CC BY 4.0, Tim Cuthbertson;
+Garuda Linux, GPL-3.0. The Bazzite one is from https://github.com/ublue-os/bazzite, Apache License 2.0.
+They are only simplified and coloured. All of them are trademarks of their owners, who have nothing to do
+with Resume, and are only used so that people can say which system their computer has.
+
+==============================================================================
+Nunito typeface (used to draw the logo, and in Resume for PC)
 ==============================================================================
 
 Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)
