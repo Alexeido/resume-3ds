@@ -3,6 +3,7 @@
 #include <malloc.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <sys/stat.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -66,9 +67,17 @@ bool plRename(const char *from, const char *to)
     remove(b); // on the SD card, rename does not replace
     return rename(a, b) == 0;
 }
+#define NET_LOG     SD(SS_DIR "/red.txt")
+#define NET_LOG_MAX (64 * 1024) // then it starts again; the module's has its own limit
+static FILE *netLog(void)
+{
+    struct stat st;
+    return fopen(NET_LOG, stat(NET_LOG, &st) == 0 && st.st_size > NET_LOG_MAX ? "w" : "a");
+}
+
 void plLog(const char *fmt, ...)
 {
-    FILE *f = sdOpen(SS_DIR "/red.txt", "a");
+    FILE *f = netLog();
     if (!f) return;
     va_list ap;
     va_start(ap, fmt);
@@ -538,7 +547,7 @@ static void explain(Job *j)
         else if (code) snprintf(j->why, sizeof(j->why), T("esta wifi no deja salir a internet: seguramente pide entrar por una página web"));
         else snprintf(j->why, sizeof(j->why), T("hay wifi pero no hay internet (%s)"), web[0] ? web : step);
     }
-    FILE *f = fopen(SD(SS_DIR "/red.txt"), "a");
+    FILE *f = netLog();
     if (!f) return;
     fprintf(f, "hora %lu trabajo %d resultado %d | ac: estado %lu wifi %lu error %lu res %08lX | ip %08lX | servidor %s:%u tls %d: %s | web: %d %s\n",
             localNow(), j->kind, j->result, s_status, s_wifi, s_acError, (u32)s_acResult, (u32)gethostid(), j->cfg.host, j->cfg.port, j->cfg.tls,

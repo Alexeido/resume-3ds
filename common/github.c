@@ -26,6 +26,7 @@ static char s_repo[141];  // who owns the index held in memory...
 static char s_head[41];   // ...and from which commit; empty: not valid
 static uint32_t s_seq;    // the highest number seen in the index header
 static bool s_unsaved;    // the new token could not be saved to the SD card
+static char s_said[161]; // what GitHub answered to a request it didn't accept, for the log
 static bool s_onWeb;      // which of the two the connection is open to
 
 void ghForget(void) { s_head[0] = '\0'; }
@@ -182,6 +183,17 @@ static SsResult renew(void)
 
 // ---- Requests ----
 
+// The beginning of an error message, on a single line.
+static void remember(const char *d, uint32_t len)
+{
+    size_t n = strlen(s_said);
+    for (; len && n + 1 < sizeof(s_said); d++, len--) {
+        bool blank = (unsigned char)*d <= ' ';
+        if (!blank || (n && s_said[n - 1] != ' ')) s_said[n++] = blank ? ' ' : *d;
+    }
+    s_said[n] = '\0';
+}
+
 static SsResult attempt(const GhCall *c, int *status, bool *answered)
 {
     static char req[2048];
@@ -189,6 +201,7 @@ static SsResult attempt(const GhCall *c, int *status, bool *answered)
     Head h;
     const void *data;
     uint32_t total = 0, got;
+    s_said[0] = '\0';
     if (strcmp(c->method, "GET") != 0) snprintf(len, sizeof(len), "Content-Length: %lu\r\n", (unsigned long)c->len);
     int n = snprintf(req, sizeof(req), "%s %s HTTP/1.1\r\nHost: %s\r\nUser-Agent: " SS_AGENT "\r\nAccept: %s\r\n%s%s%s%s\r\n",
                      c->method, c->path, c->web ? g_ghWeb : g_ghApi, c->accept, len,
@@ -213,6 +226,7 @@ static SsResult attempt(const GhCall *c, int *status, bool *answered)
         if (got == 0) break;
         if (got > (good ? c->maxReply : 65536) - total) return SS_ERR_PROTO;
         total += got;
+        if (!good) remember(data, got);
         if (good && c->sink && !c->sink(c->ctx, data, got)) return SS_ERR_IO;
     }
     if (h.close) netClose();
@@ -630,15 +644,16 @@ static SsResult commit(const GhPlan *p, bool *stale)
     GhCall c = {.method = "POST", .path = "/graphql", .accept = "application/json", .len = o.len, .send = sendCommit, .sendCtx = &o,
                 .maxReply = 65536, .sink = ghJson, .ctx = &j};
     o.measure = false;
+    uint32_t since = plNow();
     SsResult r = ghCall(&c, &status);
+    if (r != SS_OK || status != 200) // how big it was and how long it took: a slow console may be why
+        plLog("GitHub no lo ha guardado: %d, %lu KB en %lu s: %s", status, (unsigned long)(c.len / 1024), (unsigned long)(plNow() - since),
+              r != SS_OK ? ssResultText(r) : s_said);
     if (r != SS_OK) return r;
-    if (status != 200) {
-        plLog("GitHub no lo ha guardado: %d (%lu KB)", status, (unsigned long)(o.len / 1024));
-        return ghFailed(status);
-    }
+    if (status != 200) return ghFailed(status);
     if (reply.oid[0]) { strcpy(s_head, reply.oid); return SS_OK; }
     if (strcmp(reply.type, "STALE_DATA") == 0) { *stale = true; return SS_OK; }
-    plLog("GitHub no lo ha guardado: %s %s", reply.type, reply.text);
+    plLog("GitHub no lo ha guardado: %lu KB en %lu s: %s %s", (unsigned long)(c.len / 1024), (unsigned long)(plNow() - since), reply.type, reply.text);
     if (strcmp(reply.type, "NOT_FOUND") == 0 || strcmp(reply.type, "FORBIDDEN") == 0) return SS_ERR_AUTH;
     return SS_ERR_SERVER;
 }

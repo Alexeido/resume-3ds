@@ -191,6 +191,10 @@ def races():
     def always(code): return lambda path: code
     for code, want in ((502, NET), (503, NET), (403, SRV), (429, SRV), (404, AUTH)):
         gh.before = always(code); eq(x.sync() % 100, want, code)
+    # It doesn't accept a save: the log keeps what it answered, how big it was and how long it took.
+    v = x.state(A)[1]; x.write(A, bytes(300000)); gh.before = lambda what: 408 if "graphql" in what else None; eq(x.sync() % 100, SRV)
+    assert re.search(r'GitHub no lo ha guardado: 408, 78\d KB en \d+ s: \{"message": "no"\}\n', x.out), x.out
+    gh.before = None; x.ok(); eq(x.state(A), ("O", v + 1, v + 1)); assert re.search(r"subida la version \d+ \(58\d KB en \d+ s\)", x.out), x.out; x.write(A, b"fin"); x.ok()
     gh.before = None; repo.granted = False; eq(x.sync() % 100, AUTH); assert "NEWS 2" in x.out; repo.granted = True; x.ok()
     # Power cuts halfway through the download, one per write to the SD card.
     y.ok(); y.write(A, b"larga" * 9000); y.ok(); eq(y.state(A)[0], "O"); count = x.root / "count"; keep = x.root.with_suffix(".bak"); shutil.copytree(x.root, keep)

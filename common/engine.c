@@ -314,6 +314,7 @@ static SsResult sendPack(uint64_t tid, SsGameState *g, uint32_t parent, const ch
     if (!plOpenRead(tmp, &f, &size)) return SS_ERR_IO;
     SsReq q = {.method = "POST", .path = path, .file = f, .len = size, .maxReply = 64};
     memcpy(q.sha, info->sha, 32);
+    uint32_t since = plNow();
     SsResult r = ssRequest(&s_ses, &q, &status);
     plClose(f);
     plDelete(tmp);
@@ -325,7 +326,7 @@ static SsResult sendPack(uint64_t tid, SsGameState *g, uint32_t parent, const ch
     memcpy(g->digest, info->digest, 32);
     g->status = ST_OK;
     plLight();
-    plLog("%s: subida la version %lu (%lu KB)", t, (unsigned long)g->base, (unsigned long)(size / 1024));
+    plLog("%s: subida la version %lu (%lu KB en %lu s)", t, (unsigned long)g->base, (unsigned long)(size / 1024), (unsigned long)(plNow() - since));
     return SS_OK;
 }
 
