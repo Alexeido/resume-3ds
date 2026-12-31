@@ -1,7 +1,7 @@
 # Runs inside the container (see build.sh).
 .DEFAULT_GOAL := all
 # Shown in the app's settings and stored in the .cia. Release tags are v$(VERSION).
-VERSION := 0.5.3
+VERSION := 0.5.4
 # Where the app looks for new versions.
 REPO    := Alexeido/resume-3ds
 # Certificates are never checked against a date before this one (common/net.c): 2026-12-30. It is fixed, and
@@ -91,6 +91,9 @@ $(B)/romfs/ui.t3x: $(UI_PNG) | $(B)/romfs
 DESIGNS := $(shell sed -n 's/^    {[0-9], "\([^"]*\)".*/\1/p' app/source/designs.h)
 $(B)/romfs/consoles.t3x: $(DESIGNS:%=app/art/consoles/mini/%.png) | $(B)/romfs
 	$(TOOLS)/tex3ds --atlas --border transparent -f rgba8 -z auto -o $@ $(DESIGNS:%=app/art/consoles/mini/%.png)
+PCS := $(sort $(wildcard app/art/pcs/*.png))
+$(B)/romfs/pcs.t3x: $(PCS) | $(B)/romfs
+	$(TOOLS)/tex3ds --atlas --border transparent -f rgba8 -z auto -o $@ $(PCS)
 $(B)/romfs/c/.ok: $(DESIGNS:%=app/art/consoles/big/%.png)
 	mkdir -p $(@D)
 	for d in $(DESIGNS); do $(TOOLS)/tex3ds -f rgba8 -z auto -o $(@D)/$$d.t3x app/art/consoles/big/$$d.png || exit 1; done
@@ -135,7 +138,7 @@ $(B)/app.smdh: app/art/icon.png | $(B)/romfs
 $(B)/app.bnr: app/art/banner.cgfx app/art/banner.wav | $(B)/romfs
 	$(TOOLS)/bannertool makebanner -ci app/art/banner.cgfx -a app/art/banner.wav -o $@
 
-ROMFS := $(B)/romfs/savesync.cxi $(B)/romfs/clock.cxi $(LUMAS:%=$(B)/romfs/pm-%.cxi) $(B)/romfs/ui.t3x $(B)/romfs/consoles.t3x $(B)/romfs/c/.ok $(B)/romfs/m/1.ogg $(B)/romfs/m/2.ogg $(B)/romfs/s/.ok $(B)/romfs/lang/.ok $(B)/romfs/icondb.bin
+ROMFS := $(B)/romfs/savesync.cxi $(B)/romfs/clock.cxi $(LUMAS:%=$(B)/romfs/pm-%.cxi) $(B)/romfs/ui.t3x $(B)/romfs/consoles.t3x $(B)/romfs/pcs.t3x $(B)/romfs/c/.ok $(B)/romfs/m/1.ogg $(B)/romfs/m/2.ogg $(B)/romfs/s/.ok $(B)/romfs/lang/.ok $(B)/romfs/icondb.bin
 
 $(B)/Resume.3dsx: $(B)/app.elf $(ROMFS) $(B)/app.smdh tests/check_cxi.py
 	python3 tests/check_cxi.py $(B)/romfs

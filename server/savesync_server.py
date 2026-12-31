@@ -840,10 +840,10 @@ class Handler(BaseHTTPRequestHandler):
             addr = public_address(self.headers.get("Host", ""))
             pic = f'<div class="qr">{qr.svg(pair_text(addr, code))}</div>' if addr else ""
             how = f"<p>{t('En la 3DS, abre Resume y elige')} <strong>{t('Escanear el código QR')}</strong></p><p>{t('O escríbelo a mano:')}</p>" if addr else \
-                f"<p>{t('Escribe este código en la app. Para tener también un QR, abre esta página con la dirección que vaya a usar la consola, no con localhost.')}</p>"
+                f"<p>{t('Escribe este código en la app. Para ver también un QR, abre esta página con la dirección que usará la consola, no con localhost.')}</p>"
             where = f"<p>{t('Dirección')} <strong>{e(addr)}</strong></p>" if addr else ""
             out.append(f'<section class="pair">{pic}<div><h2>{t("Emparejar una consola")}</h2>{how}{where}'
-                       f'<p class="code">{code[:4]}-{code[4:8]}-{code[8:]}</p><small>{t("Vale 15 minutos y una sola consola.")}</small></div></section>')
+                       f'<p class="code">{code[:4]}-{code[4:8]}-{code[8:]}</p><small>{t("Válido durante 15 minutos y para una sola consola.")}</small></div></section>')
         rows = [f"<tr><td class=pic>{drawing(d['design'])}<td><strong>{e(d['name'])}</strong>"
                 f"<small>{e(t(DESIGNS.get(d['design'], {}).get('name', '')))}</small><td>{self.when(d['seen'])}<td>" + self.button(s, "/revocar", t("Quitar"), id=d["id"])
                 for d in self.store.all("SELECT * FROM devices WHERE user_id=? ORDER BY name", s["user"])]
@@ -870,9 +870,9 @@ class Handler(BaseHTTPRequestHandler):
         rows = []
         for i, v in enumerate(self.store.history(s["user"], tid)):
             act = f"<strong>{t('Actual')}</strong>" if i == 0 else self.button(s, "/volver", t("Volver a esta"), tid=tid, v=v["version"])
-            pin = self.button(s, "/fijar", t("Soltar") if v["pinned"] else t("Fijar"), tid=tid, v=v["version"], on=0 if v["pinned"] else 1)
+            pin = self.button(s, "/fijar", t("Dejar de fijar") if v["pinned"] else t("Fijar"), tid=tid, v=v["version"], on=0 if v["pinned"] else 1)
             rows.append(f"<tr{' class=pinned' if v['pinned'] else ''}><td class=pic>{drawing(v['design'])}<td>{self.when(v['created'])}<small>v{v['version']} · {e(v['device'])} · "
-                        f'{v["size"] // 1024} KB</small><td>{act}<td>{pin}<td><a href="/bajar/{tid}/{v["version"]}">{t("Bajar")}</a>')
+                        f'{v["size"] // 1024} KB</small><td>{act}<td>{pin}<td><a href="/bajar/{tid}/{v["version"]}">{t("Descargar")}</a>')
         self.page(g["name"] or tid, f'<header><h1>{e(g["name"] or tid)}</h1><a href="/">{t("Volver")}</a></header><section>'
                   f"<p>{t('Se guardan las %d últimas partidas. Las que fijes no caducan.') % KEEP_VERSIONS}</p>" +
                   table(f"<th><th>{t('Partida')}<th><th><th>", rows, t("Sin partidas.")) + "</section>")

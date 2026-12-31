@@ -1,58 +1,58 @@
 msgid ""
 msgstr "Language: ja\nContent-Type: text/plain; charset=UTF-8\n"
 
-msgid "la consola no se conecta a la wifi (estado %lu, error %lu). Prueba la conexión en Configuración de la consola"
+msgid "la consola no se conecta a la red wifi (estado %lu, error %lu). Prueba la conexión en Configuración de la consola"
 msgstr "本体がWi-Fiにつながりません(状態%lu、エラー%lu)。本体設定で接続テストをしてください"
 
-msgid "no se puede comprobar que esto es GitHub: su certificado no vale para la fecha de hoy. Mira si hay una versión nueva de Resume"
+msgid "no se puede comprobar que sea GitHub: su certificado no es válido para la fecha de hoy. Comprueba si hay una versión nueva de Resume"
 msgstr "GitHubかどうか確認できません。証明書が今日の日付では無効です。Resumeの新しいバージョンがないか確認してください"
 
 msgid "hay internet, pero GitHub no responde (%s)"
 msgstr "インターネットは使えますが、GitHubが応答しません(%s)"
 
-msgid "se ha cortado"
+msgid "se ha interrumpido"
 msgstr "切断されました"
 
-msgid "hay internet, pero tu servidor no responde (%s). Mira si la dirección ha cambiado"
+msgid "hay internet, pero tu servidor no responde (%s). Comprueba si la dirección ha cambiado"
 msgstr "インターネットは使えますが、サーバーが応答しません(%s)。アドレスが変わっていないか確認してください"
 
 msgid "hay internet, pero la conexión con tu servidor se ha cortado"
 msgstr "インターネットは使えますが、サーバーとの接続が切れました"
 
-msgid "esta wifi no deja salir a internet: seguramente pide entrar por una página web"
+msgid "esta red wifi no da acceso a internet: seguramente pide iniciar sesión en una página web"
 msgstr "このWi-Fiからはインターネットに出られません。Webページでのログインが必要なようです"
 
-msgid "hay wifi pero no hay internet (%s)"
+msgid "hay wifi, pero no hay internet (%s)"
 msgstr "Wi-Fiはつながっていますが、インターネットが使えません(%s)"
 
 msgid "No se pudo leer la lista de juegos de la SD."
 msgstr "SDカードのゲームリストを読みこめませんでした。"
 
-msgid "Ya hay 256 juegos marcados: es el máximo."
+msgid "Ya hay 256 juegos marcados, que es el máximo."
 msgstr "すでに256本選ばれています。これが上限です。"
 
 msgid "No se pudo guardar la lista en la SD."
 msgstr "リストをSDカードに保存できませんでした。"
 
-msgid "No hay memoria para conectar."
+msgid "No hay memoria suficiente para conectar."
 msgstr "メモリが足りず、接続できません。"
 
 msgid "Enviando el informe..."
 msgstr "レポートを送信中..."
 
-msgid "Informar de un fallo"
+msgid "Informar de un error"
 msgstr "問題を報告"
 
 msgid "Entendido"
 msgstr "わかった"
 
-msgid "Desde el móvil o el PC, abre una issue en github.com/%s y adjunta el archivo /3ds/SaveSync/log.txt de la SD. Solo ese: en los demás está el acceso a tu cuenta."
+msgid "Desde el teléfono o el PC, abre un informe (issue) en github.com/%s y adjunta el archivo /3ds/SaveSync/log.txt de la SD. Solo ese: los demás contienen el acceso a tu cuenta."
 msgstr "スマホかPCで github.com/%s にIssueを作成し、SDカードの /3ds/SaveSync/log.txt を添付してください。添付するのはこのファイルだけです。ほかのファイルにはアカウントへのアクセス情報が入っています。"
 
 msgid "Enviar"
 msgstr "送信"
 
-msgid "Se publica en la página de Resume en GitHub, con tu usuario. Lo puede ver cualquiera: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No lleva tus partidas ni el acceso a tu cuenta."
+msgid "Se publica en GitHub, con tu usuario, y cualquiera puede verlo: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No incluye partidas ni el acceso a tu cuenta."
 msgstr "GitHubのResumeのページに、あなたのユーザー名で公開されます。エラー、機種、本体の名前、同期しているゲームはだれでも見られます。セーブデータとアカウントへのアクセス情報は含まれません。"
 
 msgid "No se pudo enviar: %s."
@@ -61,10 +61,10 @@ msgstr "送信できませんでした: %s。"
 msgid "Enviado"
 msgstr "送信しました"
 
-msgid "Gracias. Es la issue %lu de github.com/%s. Si quieres contar qué pasó, escríbelo ahí."
+msgid "Gracias. Es el informe %lu de github.com/%s. Si quieres explicar qué pasó, escríbelo ahí."
 msgstr "ありがとうございます。Issue %lu (github.com/%s) です。くわしい状況はそこに書いてください。"
 
-msgid "Mirando tu cuenta..."
+msgid "Consultando tu cuenta..."
 msgstr "アカウントを確認中..."
 
 msgid "No se pudo guardar en la SD."
@@ -73,7 +73,7 @@ msgstr "SDカードに保存できませんでした。"
 msgid "Servidor guardado."
 msgstr "サーバーを保存しました。"
 
-msgid "Código que da la web del servidor"
+msgid "Código que muestra la web del servidor"
 msgstr "サーバーのWebページに出るコード"
 
 msgid "Esa dirección no es válida."
@@ -85,22 +85,22 @@ msgstr "サーバーをテスト中..."
 msgid "Dirección, p. ej. saves.midominio.com"
 msgstr "アドレス(例: saves.mydomain.com)"
 
-msgid "Un momento, que acabe lo anterior."
+msgid "Espera un momento a que termine lo anterior."
 msgstr "前の処理が終わるまでお待ちください。"
 
 msgid "Preparando el repositorio..."
 msgstr "リポジトリを準備中..."
 
-msgid "Ese repositorio es público y cualquiera vería tus partidas. Hazlo privado en GitHub o usa otro."
+msgid "Ese repositorio es público y cualquiera podría ver tus partidas. Hazlo privado en GitHub o usa otro."
 msgstr "そのリポジトリは公開されていて、だれでもセーブデータを見られます。GitHubで非公開にするか、別のものを使ってください。"
 
-msgid "No se pudo entrar en GitHub: %s."
+msgid "No se pudo iniciar sesión en GitHub: %s."
 msgstr "GitHubにログインできませんでした: %s。"
 
-msgid "Le has cambiado el nombre al repositorio. Ponle otra vez el de antes."
+msgid "El repositorio ha cambiado de nombre. Vuelve a ponerle el anterior."
 msgstr "リポジトリの名前が変わっています。元の名前にもどしてください。"
 
-msgid "Has dicho que no en GitHub. Prueba otra vez si ha sido sin querer."
+msgid "Has rechazado el acceso en GitHub. Si ha sido sin querer, inténtalo de nuevo."
 msgstr "GitHubで拒否されました。まちがいなら、もう一度ためしてください。"
 
 msgid "El código ha caducado sin usarse. Pide otro."
@@ -109,13 +109,13 @@ msgstr "コードが使われないまま期限切れになりました。新し
 msgid "Todavía no hay ningún repositorio privado con permiso."
 msgstr "許可された非公開リポジトリがまだありません。"
 
-msgid "No hay memoria para la cámara. Escribe la dirección."
+msgid "No hay memoria suficiente para la cámara. Escribe la dirección."
 msgstr "メモリが足りず、カメラを使えません。アドレスを入力してください。"
 
-msgid "La cámara no arranca (0x%08lX). Escribe la dirección."
+msgid "La cámara no funciona (0x%08lX). Escribe la dirección."
 msgstr "カメラが起動しません(0x%08lX)。アドレスを入力してください。"
 
-msgid "Ese código no es de Resume. Usa el que sale en la web de tu servidor."
+msgid "Ese código no es de Resume. Usa el que aparece en la web de tu servidor."
 msgstr "それはResumeのコードではありません。サーバーのWebページのコードを使ってください。"
 
 msgid "Guardando..."
@@ -136,7 +136,7 @@ msgstr "はい、これです"
 msgid "Esta consola pasa a ser \"%s\", con sus partidas. Si \"%s\" es otra que sigues usando, dejará de sincronizar."
 msgstr "この本体は「%s」になり、そのセーブデータを引きつぎます。「%s」を別の本体としてまだ使っている場合、そちらは同期されなくなります。"
 
-msgid "Tu servidor es de una versión anterior y no sabe hacer esto. Actualízalo y prueba otra vez."
+msgid "Tu servidor tiene una versión anterior que no permite hacer esto. Actualízalo e inténtalo de nuevo."
 msgstr "サーバーのバージョンが古く、対応していません。更新してからもう一度ためしてください。"
 
 msgid "Esa consola ya no está en tu cuenta."
@@ -148,31 +148,31 @@ msgstr "セーブデータをさがしています..."
 msgid "Primero elige dónde guardar las partidas, en Ajustes."
 msgstr "まず設定で、セーブデータの保存先を選んでください。"
 
-msgid "Todavía está con lo anterior. Prueba en un momento."
+msgid "Todavía no ha terminado lo anterior. Inténtalo en un momento."
 msgstr "まだ前の処理の途中です。少し待ってからためしてください。"
 
 msgid "Comprobando tu Luma..."
 msgstr "Lumaを確認しています..."
 
-msgid "No se pudo mirar: %s."
+msgid "No se pudo comprobar: %s."
 msgstr "確認できませんでした: %s。"
 
 msgid "Todavía no está disponible"
 msgstr "まだ対応していません"
 
-msgid "El arranque automático no vale para Luma %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
+msgid "El arranque automático no es compatible con Luma %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
 msgstr "Luma %sでは自動起動を使えません。\n\nTwitterで@minepejpgに知らせてください。それまでは、Resumeを開いて\uE003を押すと同期できます。"
 
 msgid "No se pudo escribir en la SD."
 msgstr "SDカードに書きこめませんでした。"
 
-msgid "Tu Luma sirve"
+msgid "Tu Luma es compatible"
 msgstr "このLumaで使えます"
 
 msgid "Activar"
 msgstr "オンにする"
 
-msgid "Luma %s no ha cambiado la parte que usa Resume desde la %s, así que el arranque automático vale igual."
+msgid "Luma %s no ha cambiado la parte que usa Resume desde la %s, así que el arranque automático funciona igual."
 msgstr "Luma %sでは、Resumeが使う部分は%sから変わっていないので、自動起動をそのまま使えます。"
 
 msgid "Actualiza Luma"
@@ -187,10 +187,10 @@ msgstr "Lumaの確認"
 msgid "Comprobar"
 msgstr "確認する"
 
-msgid "Tienes Luma %s, más nueva que la última que conoce Resume, la %s.\n\nPuede mirar en GitHub si el arranque automático vale también para la tuya."
+msgid "Tienes Luma %s, más nueva que la última que conoce Resume, la %s.\n\nPuede comprobar en GitHub si el arranque automático también funciona con la tuya."
 msgstr "お使いのLumaは%sで、Resumeが対応を確認した%sより新しいものです。\n\n自動起動を使えるかどうか、GitHubで確認できます。"
 
-msgid "Tienes Luma %s. El arranque automático llega hasta la %s: no pases a una más nueva hasta que Resume la admita.\n\nSi lo haces, se desactiva solo."
+msgid "Tienes Luma %s. El arranque automático funciona hasta la %s: no instales una más nueva hasta que Resume sea compatible.\n\nSi lo haces, se desactivará solo."
 msgstr "お使いのLumaは%sです。自動起動が使えるのは%sまでなので、Resumeが対応するまで新しいものに更新しないでください。\n\n更新すると自動でオフになります。"
 
 msgid "No se detecta Luma3DS."
@@ -199,7 +199,7 @@ msgstr "Luma3DSが見つかりません。"
 msgid "Has cambiado de Luma"
 msgstr "Lumaが変わりました"
 
-msgid "Ahora tienes la %s y el arranque automático se ha desactivado.\n\nResume puede mirar en GitHub si vale también para la tuya."
+msgid "Ahora tienes la %s y el arranque automático se ha desactivado.\n\nResume puede comprobar en GitHub si también funciona con la tuya."
 msgstr "現在のLumaは%sです。自動起動はオフになりました。\n\n引き続き使えるかどうか、ResumeがGitHubで確認できます。"
 
 msgid "No terminó"
@@ -208,7 +208,7 @@ msgstr "完了しませんでした"
 msgid "Informar"
 msgstr "報告"
 
-msgid "Ha fallado: %s.\n\nSi se repite, puedes enviar un informe para que se arregle."
+msgid "Se ha producido un error: %s.\n\nSi se repite, puedes enviar un informe para que se corrija."
 msgstr "失敗しました: %s。\n\nくり返し起きる場合は、修正のためにレポートを送信できます。"
 
 msgid "No terminó: %s."
@@ -223,13 +223,13 @@ msgstr "ゲームが選ばれていません。Xで選んでください。"
 msgid "En %lu juego(s) no se ha podido crear la partida. Ábrelos una vez y vuelve a sincronizar."
 msgstr "%lu本のゲームでセーブデータを作れませんでした。一度起動してから、もう一度同期してください。"
 
-msgid "Partidas recuperadas: %lu. Otras %lu son de juegos sin instalar: se bajarán cuando los instales."
+msgid "Partidas recuperadas: %lu. Otras %lu son de juegos sin instalar: se descargarán cuando los instales."
 msgstr "復元したセーブデータ: %lu。ほかの%lu件は未インストールのゲームのもので、インストールするとダウンロードされます。"
 
-msgid "Partidas recuperadas: %lu. Sigue por donde ibas."
+msgid "Partidas recuperadas: %lu. Continúa donde lo dejaste."
 msgstr "復元したセーブデータ: %lu。続きから遊べます。"
 
-msgid "Hecho. %lu juego(s) aún no tienen partida: se subirá cuando la haya."
+msgid "Listo. %lu juego(s) aún no tienen partida: se subirá cuando la haya."
 msgstr "完了。%lu本のゲームにはまだセーブデータがありません。できたらアップロードされます。"
 
 msgid "Todo guardado en la nube."
@@ -241,37 +241,37 @@ msgstr "すべて同期しました。"
 msgid "Leyendo el historial..."
 msgstr "履歴を読みこみ中..."
 
-msgid "Que funcione solo"
+msgid "Sincronización automática"
 msgstr "自動で動かす"
 
-msgid "Con el arranque automático, las partidas se bajan al encender y se suben al cerrar cada juego, sin abrir esta app."
+msgid "Con el arranque automático, las partidas se descargan al encender la consola y se suben al cerrar cada juego, sin abrir esta app."
 msgstr "自動起動をオンにすると、電源を入れたときにダウンロードし、ゲームを終えるたびにアップロードします。このアプリを開く必要はありません。"
 
-msgid "Se ha dejado a medias. No se pierde nada: se terminará en la próxima."
+msgid "No ha terminado. No se pierde nada: se completará la próxima vez."
 msgstr "途中で止まりました。データは失われません。次回に完了します。"
 
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "設定の続きは、次にアプリを開いたときに行います。"
 
-msgid "GitHub ya no deja entrar a esta consola, o falta el repositorio. Ve a Ajustes, Servidor, GitHub."
+msgid "GitHub ya no permite el acceso a esta consola, o falta el repositorio. Ve a Ajustes, Servidor, GitHub."
 msgstr "GitHubがこの本体を受けつけないか、リポジトリがありません。設定→サーバー→GitHubを開いてください。"
 
 msgid "Tu servidor ya no reconoce esta consola. Ve a Ajustes, Servidor."
 msgstr "サーバーがこの本体を認識しません。設定→サーバーを開いてください。"
 
-msgid "No se pudo leer tu cuenta: %s. Prueba otra vez con \"Seguir como está\"."
+msgid "No se pudo leer tu cuenta: %s. Inténtalo de nuevo con \"Seguir como está\"."
 msgstr "アカウントを読みこめませんでした: %s。「このままにする」でもう一度ためしてください。"
 
 msgid "No se pudo leer tu cuenta: %s."
 msgstr "アカウントを読みこめませんでした: %s。"
 
-msgid "La nube ha contestado algo que no se entiende."
+msgid "La respuesta de la nube no es válida."
 msgstr "クラウドの応答を理解できませんでした。"
 
 msgid "Buscando una versión nueva..."
 msgstr "新しいバージョンを確認中..."
 
-msgid "No se sabe dónde está el archivo de la app. Descarga la nueva desde GitHub."
+msgid "No se encuentra el archivo de la app. Descarga la versión nueva desde GitHub."
 msgstr "アプリのファイルの場所がわかりません。GitHubから新しいものをダウンロードしてください。"
 
 msgid "Instalando la %s..."
@@ -283,13 +283,13 @@ msgstr "新しいバージョンがあります"
 msgid "Actualizar"
 msgstr "更新する"
 
-msgid "Resume %s. Tienes la %s.\n\nSe descarga de GitHub. %s Tus partidas y ajustes se quedan como están."
+msgid "Resume %s. Tienes la %s.\n\nSe descarga de GitHub. %s Tus partidas y ajustes no cambian."
 msgstr "Resume %s(今は%s)。\n\nGitHubからダウンロードします。%sセーブデータと設定はそのままです。"
 
-msgid "Al acabar, la app se abre otra vez sola."
+msgid "Al terminar, la app se volverá a abrir sola."
 msgstr "終わると、アプリが自動で開きなおします。"
 
-msgid "Al acabar, tendrás que abrir la app otra vez."
+msgid "Al terminar, tendrás que volver a abrir la app."
 msgstr "終わったら、アプリを開きなおしてください。"
 
 msgid "Ya tienes la última versión."
@@ -301,10 +301,10 @@ msgstr "GitHubに公開されたバージョンがありません。"
 msgid "No se ha podido reiniciar. Apaga la consola y enciéndela otra vez."
 msgstr "再起動できませんでした。電源を切って、入れなおしてください。"
 
-msgid "No se pudo actualizar: %s. Sigues con la de antes."
+msgid "No se pudo actualizar: %s. Sigues con la versión anterior."
 msgstr "更新できませんでした: %s。前のバージョンのままです。"
 
-msgid "La consola no ha dejado instalarla. Sigues con la de antes."
+msgid "La consola no ha permitido instalarla. Sigues con la versión anterior."
 msgstr "本体がインストールを許可しませんでした。前のバージョンのままです。"
 
 msgid "Esa versión ya no está en GitHub."
@@ -316,7 +316,7 @@ msgstr "更新しました"
 msgid "Salir"
 msgstr "終了"
 
-msgid "La versión %s se pone al salir. Vuelve a abrir la app desde el Homebrew Launcher."
+msgid "La versión %s se instalará al salir. Vuelve a abrir la app desde el Homebrew Launcher."
 msgstr "バージョン%sは終了すると有効になります。Homebrew Launcherからもう一度開いてください。"
 
 msgid "Conectada otra vez con GitHub."
@@ -325,7 +325,7 @@ msgstr "GitHubにもう一度接続しました。"
 msgid "No se pudo usar ese repositorio: %s."
 msgstr "そのリポジトリは使えませんでした: %s。"
 
-msgid "El código ha caducado o ya se ha usado. Pulsa otra vez \"Emparejar una consola\" en la web."
+msgid "El código ha caducado o ya se ha usado. Pulsa de nuevo \"Emparejar una consola\" en la web."
 msgstr "コードが期限切れか、使用ずみです。Webページで「本体をペアリング」をもう一度押してください。"
 
 msgid "No se pudo emparejar: %s."
@@ -343,25 +343,25 @@ msgstr "%s: %s。\n\nそれでもこのアドレスを保存しますか?"
 msgid "No se pudo: %s."
 msgstr "できませんでした: %s。"
 
-msgid "No se ha aceptado ese nombre."
+msgid "Ese nombre no es válido."
 msgstr "その名前は使えませんでした。"
 
 msgid "Buscando tus juegos..."
 msgstr "ゲームをさがしています..."
 
-msgid "Poniendo en hora..."
+msgid "Ajustando la hora..."
 msgstr "時刻を合わせています..."
 
 msgid "Conexión correcta. Usuario: %s."
 msgstr "接続は正常です。ユーザー: %s。"
 
-msgid "La nube ha cambiado mientras tanto. Mira la lista otra vez."
+msgid "La nube ha cambiado mientras tanto. Revisa la lista de nuevo."
 msgstr "その間にクラウドが変わりました。リストをもう一度確認してください。"
 
 msgid "Ya hay demasiadas partidas fijadas en este juego."
 msgstr "このゲームは固定したセーブデータが多すぎます。"
 
-msgid "La nube no conoce este juego."
+msgid "La nube no reconoce este juego."
 msgstr "このゲームはクラウドにありません。"
 
 msgid "Usar la de la nube"
@@ -376,7 +376,7 @@ msgstr "このゲームを同期する"
 msgid "Su partida se guarda en la nube"
 msgstr "セーブデータをクラウドに保存します"
 
-msgid "En todas tus consolas"
+msgid "En todos tus equipos"
 msgstr "すべての本体で"
 
 msgid "Historial de partidas"
@@ -412,7 +412,7 @@ msgstr "クラウド"
 msgid "Ya está"
 msgstr "完了"
 
-msgid "Por bajar"
+msgid "Pendiente"
 msgstr "受信待ち"
 
 msgid "Se queda la de %s"
@@ -433,13 +433,13 @@ msgstr "このままにする"
 msgid "GitHub, un repositorio"
 msgstr "GitHub(リポジトリ1つ)"
 
-msgid "Lo creas tú, y solo se entra en ese"
+msgid "Lo creas tú y solo se accede a ese"
 msgstr "自分で作り、そこだけを許可します"
 
 msgid "GitHub automático"
 msgstr "GitHub(自動)"
 
-msgid "Entras con el móvil y se hace solo"
+msgid "Entras con el teléfono y se crea solo"
 msgstr "スマホでログインするだけです"
 
 msgid "Mi servidor, con el código QR"
@@ -448,7 +448,7 @@ msgstr "自分のサーバー(QRコード)"
 msgid "Escanear el código QR"
 msgstr "QRコードを読みとる"
 
-msgid "El que sale en su web, con la cámara"
+msgid "El que aparece en su web, con la cámara"
 msgstr "Webページのコードをカメラで"
 
 msgid "Mi servidor, escribiéndolo"
@@ -469,7 +469,7 @@ msgstr "Webページでこの本体を外したとき"
 msgid "Guardar aquí las partidas"
 msgstr "ここにセーブデータを保存"
 
-msgid "No sirve: lo puede ver cualquiera"
+msgid "No sirve: cualquiera puede verlo"
 msgstr "使えません: だれでも見られます"
 
 msgid "Privado"
@@ -484,7 +484,7 @@ msgstr "別のリポジトリを作る"
 msgid "1. Crea un repositorio"
 msgstr "1. リポジトリを作る"
 
-msgid "Escanea el QR de arriba con el móvil"
+msgid "Escanea el QR de arriba con el teléfono"
 msgstr "上のQRコードをスマホで読みとります"
 
 msgid "Dar permiso a otro"
@@ -496,10 +496,10 @@ msgstr "2. Resumeを許可する"
 msgid "Solo a ese repositorio, con el otro QR"
 msgstr "そのリポジトリだけ。もう1つのQRで"
 
-msgid "Ya está: buscar otra vez"
+msgid "Listo: buscar de nuevo"
 msgstr "できました: もう一度さがす"
 
-msgid "3. Ya está"
+msgid "3. Listo"
 msgstr "3. できました"
 
 msgid "Sí, todos"
@@ -550,7 +550,7 @@ msgstr "QRコードか入力で"
 msgid "Esta consola"
 msgstr "この本体"
 
-msgid "Nombre y dibujo"
+msgid "Nombre e imagen"
 msgstr "名前と絵"
 
 msgid "Arranque automático"
@@ -565,7 +565,7 @@ msgstr "%sです。更新してください"
 msgid "Tienes la %s. Pulsa para comprobarla"
 msgstr "%sです。押すと確認します"
 
-msgid "Tienes la %s. Resume llega hasta la %s"
+msgid "Tienes la %s. Compatible hasta la %s"
 msgstr "%sです。Resumeは%sまで対応"
 
 msgid "Todos los juegos oficiales"
@@ -580,7 +580,7 @@ msgstr "本体を閉じたときも"
 msgid "Reloj"
 msgstr "時計"
 
-msgid "Desactivado: la hora la pones tú"
+msgid "Desactivado: la hora se ajusta a mano"
 msgstr "オフ: 時刻は自分で合わせます"
 
 msgid "Música"
@@ -637,16 +637,16 @@ msgstr "本体と同じ"
 msgid "Elegido"
 msgstr "選択中"
 
-msgid "Poner en hora al encender"
+msgid "Ajustar la hora al encender"
 msgstr "起動時に時刻を合わせる"
 
-msgid "Apágalo si prefieres otra hora"
+msgid "Desactívalo si prefieres otra hora"
 msgstr "別の時刻にしたいときはオフに"
 
-msgid "Apagado: la hora la pones tú"
+msgid "Desactivado: ajústala a mano"
 msgstr "オフ: 時刻は自分で合わせます"
 
-msgid "Poner en hora ahora"
+msgid "Ajustar la hora ahora"
 msgstr "今すぐ時刻を合わせる"
 
 msgid "Elegida"
@@ -655,7 +655,7 @@ msgstr "選択中"
 msgid "Recuperando la partida..."
 msgstr "セーブデータを復元中..."
 
-msgid "Los que ya están marcados siguen igual. Los nuevos, los marcas tú."
+msgid "Los que ya están marcados no cambian. Los nuevos tendrás que marcarlos tú."
 msgstr "選択ずみのゲームはそのままです。新しいゲームは自分で選んでください。"
 
 msgid "Juegos añadidos: %d. Los que instales se añaden al abrir Resume. Si no quieres alguno, quítalo de la lista."
@@ -664,7 +664,7 @@ msgstr "追加したゲーム: %d。インストールしたゲームは、Resum
 msgid "Ya estaban todos. Los que instales se añaden al abrir Resume."
 msgstr "すべて追加ずみです。インストールしたゲームは、Resumeを開くと追加されます。"
 
-msgid "Falta el programa de sonido. Pulsa L + abajo + SELECT y, en Miscellaneous options, Dump DSP firmware. Luego abre Resume otra vez."
+msgid "Falta el archivo de sonido (dspfirm). Pulsa L + abajo + SELECT y, en Miscellaneous options, Dump DSP firmware. Luego vuelve a abrir Resume."
 msgstr "音のプログラムがありません。L+下+SELECTを押し、Miscellaneous optionsのDump DSP firmwareを選んでから、Resumeを開きなおしてください。"
 
 msgid "Se subirá mientras juegas y al cerrar la tapa."
@@ -691,7 +691,7 @@ msgstr "この本体のデータがメインになり、クラウドのデータ
 msgid "Deshacer"
 msgstr "取り消す"
 
-msgid "Vuelve la partida que había en esta consola antes de la última descarga."
+msgid "Se recupera la partida que había en esta consola antes de la última descarga."
 msgstr "最後のダウンロードの前にこの本体にあったセーブデータにもどします。"
 
 msgid "Esa es la partida actual."
@@ -706,13 +706,13 @@ msgstr "もどす"
 msgid "Esta consola volverá a la partida de %s, %s. La de ahora queda en el historial."
 msgstr "この本体を次のデータにもどします: %s、%s。今のデータは履歴に残ります。"
 
-msgid "Todas tus consolas pasarán a la partida de %s, %s. La de ahora queda en el historial."
+msgid "Todos tus equipos pasarán a la partida de %s, %s. La de ahora queda en el historial."
 msgstr "すべての本体を次のデータにします: %s、%s。今のデータは履歴に残ります。"
 
-msgid "Se hace en el móvil o en el PC. Cuando acabes, baja a la siguiente opción."
+msgid "Se hace en el teléfono o en el PC. Cuando termines, pasa a la siguiente opción."
 msgstr "スマホかPCで行います。終わったら、次の項目に進んでください。"
 
-msgid "Mirando en GitHub..."
+msgid "Consultando GitHub..."
 msgstr "GitHubを確認中..."
 
 msgid "Probando la conexión..."
@@ -724,28 +724,28 @@ msgstr "接続中..."
 msgid "Arrancando el módulo..."
 msgstr "モジュールを起動中..."
 
-msgid "El módulo del reloj no ve la wifi."
+msgid "El módulo del reloj no detecta la red wifi."
 msgstr "時計モジュールがWi-Fiを見つけられません。"
 
-msgid "Hay wifi, pero ningún servidor de hora ha contestado."
+msgid "Hay wifi, pero no ha respondido ningún servidor de hora."
 msgstr "Wi-Fiはつながっていますが、時刻サーバーが応答しません。"
 
-msgid "La consola no ha dejado cambiar la hora."
+msgid "La consola no ha permitido cambiar la hora."
 msgstr "本体が時刻の変更を許可しませんでした。"
 
-msgid "Ya estaba en hora."
+msgid "La hora ya era correcta."
 msgstr "時刻は合っていました。"
 
-msgid "En hora. Iba %ld segundos adelantada."
+msgid "Hora ajustada. Iba %ld segundos adelantada."
 msgstr "時刻を合わせました。%ld秒進んでいました。"
 
-msgid "En hora. Iba %ld segundos atrasada."
+msgid "Hora ajustada. Iba %ld segundos atrasada."
 msgstr "時刻を合わせました。%ld秒おくれていました。"
 
-msgid "El módulo del reloj no ha contestado."
+msgid "El módulo del reloj no ha respondido."
 msgstr "時計モジュールが応答しませんでした。"
 
-msgid "Ya se sincroniza en tu cuenta. Para quitarlo, hazlo luego desde la lista de juegos."
+msgid "Ya se sincroniza en tu cuenta. Para quitarlo, hazlo después desde la lista de juegos."
 msgstr "すでにアカウントで同期中です。外すときは、あとでゲームリストから行ってください。"
 
 msgid "Nombre de esta consola"
@@ -760,7 +760,7 @@ msgstr "再起動が必要です"
 msgid "Reiniciar"
 msgstr "再起動"
 
-msgid "Se ha actualizado la parte de Resume que funciona sola, por detrás.\n\nHasta que reinicies la consola sigue en marcha la anterior."
+msgid "Se ha actualizado la parte de Resume que funciona en segundo plano.\n\nHasta que reinicies la consola, seguirá en marcha la anterior."
 msgstr "バックグラウンドで動くResumeの部分を更新しました。\n\n本体を再起動するまでは、前のものが動きます。"
 
 msgid "No se pudo leer la lista de juegos: revisa la SD."
@@ -778,7 +778,7 @@ msgstr "LumaがNANDから起動したため、SDカードの/lumaフォルダー
 msgid "Activa \"Enable loading external FIRMs and modules\" en Luma (mantén SELECT al encender)."
 msgstr "Lumaで「Enable loading external FIRMs and modules」をオンにしてください(SELECTを押しながら電源オン)。"
 
-msgid "La consola ya no cambia la hora: la que pongas se queda. Las fechas de tus partidas salen bien igual."
+msgid "La consola ya no cambia la hora: se queda la que pongas. Las fechas de tus partidas serán correctas igual."
 msgstr "本体の時刻はもう変更されません。設定した時刻のままです。セーブデータの日付は正しく残ります。"
 
 msgid "No se pudo borrar de la SD."
@@ -787,10 +787,10 @@ msgstr "SDカードから削除できませんでした。"
 msgid "No se pudo copiar a la SD."
 msgstr "SDカードにコピーできませんでした。"
 
-msgid "Hora de %s. Se pondrá en hora al encender."
+msgid "Hora de %s. Se ajustará al encender la consola."
 msgstr "%sの時刻です。電源を入れたときに合わせます。"
 
-msgid "Hora de %s. Para que se ponga sola al encender, activa el arranque automático."
+msgid "Hora de %s. Para que se ajuste al encender, activa el arranque automático."
 msgstr "%sの時刻です。電源を入れたときに合わせるには、自動起動をオンにしてください。"
 
 msgid "No arrancó: error 0x%08lX"
@@ -808,7 +808,7 @@ msgstr "すでに動作中です。"
 msgid "Módulo arrancado."
 msgstr "モジュールを起動しました。"
 
-msgid "mirar si funciona"
+msgid "comprobar si funciona"
 msgstr "動作確認"
 
 msgid "arrancar"
@@ -817,7 +817,7 @@ msgstr "起動"
 msgid "conectar"
 msgstr "接続"
 
-msgid "El módulo arranca pero se cierra. Mira /3ds/SaveSync/log.txt."
+msgid "El módulo arranca, pero se cierra. Revisa /3ds/SaveSync/log.txt."
 msgstr "モジュールが起動後に終了します。/3ds/SaveSync/log.txtを見てください。"
 
 msgid "preguntar"
@@ -829,7 +829,7 @@ msgstr "同期の依頼"
 msgid "sincronizar"
 msgstr "同期"
 
-msgid "El módulo se ha cerrado. Mira /3ds/SaveSync/log.txt."
+msgid "El módulo se ha cerrado. Revisa /3ds/SaveSync/log.txt."
 msgstr "モジュールが終了しました。/3ds/SaveSync/log.txtを見てください。"
 
 msgid "hecho"
@@ -838,13 +838,13 @@ msgstr "完了"
 msgid "se ha cerrado"
 msgstr "終了した"
 
-msgid "El módulo no contesta (al %s). Reinicia la consola y mira /3ds/SaveSync/log.txt."
+msgid "El módulo no responde (al %s). Reinicia la consola y revisa /3ds/SaveSync/log.txt."
 msgstr "モジュールが応答しません(段階: %s)。本体を再起動し、/3ds/SaveSync/log.txtを見てください。"
 
 msgid "empezar"
 msgstr "開始"
 
-msgid "Ya hay un pm.cxi de otro proyecto en /luma/sysmodules. No lo toco."
+msgid "Ya hay un pm.cxi de otro proyecto en /luma/sysmodules. No se ha modificado."
 msgstr "/luma/sysmodulesに別のプロジェクトのpm.cxiがあります。変更しません。"
 
 msgid "Arranque automático desactivado."
@@ -853,7 +853,7 @@ msgstr "自動起動をオフにしました。"
 msgid "No se pudo borrar pm.cxi."
 msgstr "pm.cxiを削除できませんでした。"
 
-msgid "Activado: funcionará al reiniciar. Antes de actualizar Luma, mira en Ajustes hasta qué versión sirve."
+msgid "Activado: funcionará al reiniciar. Antes de actualizar Luma, consulta en Ajustes con qué versiones es compatible."
 msgstr "オンにしました。再起動後に動きます。Lumaを更新する前に、対応バージョンを設定で確認してください。"
 
 msgid "ene"
@@ -907,10 +907,10 @@ msgstr "%ld日前、%s"
 msgid "No se sincroniza."
 msgstr "同期しません。"
 
-msgid "Su partida te espera en la nube."
+msgid "Su partida está en la nube."
 msgstr "セーブデータがクラウドにあります。"
 
-msgid "Se sincroniza en tus otras consolas."
+msgid "Se sincroniza en tus otros equipos."
 msgstr "ほかの本体で同期しています。"
 
 msgid "Al día. Última partida: %s."
@@ -925,10 +925,10 @@ msgstr "新しいデータあり: %s。"
 msgid "Dos partidas distintas: elige una."
 msgstr "ちがうデータが2つ: 選んでください。"
 
-msgid "Sin bajar: abre el juego una vez."
+msgid "Sin descargar: abre el juego una vez."
 msgstr "未受信: ゲームを一度起動してください。"
 
-msgid "Falló. Mira /3ds/SaveSync/log.txt."
+msgid "Error. Revisa /3ds/SaveSync/log.txt."
 msgstr "失敗。/3ds/SaveSync/log.txtを参照。"
 
 msgid "Marcado. Todavía no tiene partida."
@@ -964,7 +964,7 @@ msgstr "同期します"
 msgid "No se sincroniza"
 msgstr "同期しません"
 
-msgid "Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no la ve."
+msgid "Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no puede verla."
 msgstr "本体にセーブデータがありません。SDカードのフォルダーに保存するゲームは、Resumeからは見えません。"
 
 msgid "No instalado"
@@ -988,22 +988,22 @@ msgstr "この本体のデータをアップロードし、クラウドのデー
 msgid "Se reemplaza la partida de ESTA consola. Antes se guarda una copia en la SD."
 msgstr "「この本体」のセーブデータを置きかえます。その前にコピーをSDカードに残します。"
 
-msgid "Elige qué partida se queda."
+msgid "Elige qué partida quieres conservar."
 msgstr "残すセーブデータを選んでください。"
 
-msgid "La de aquí es más nueva, pero puede ser de empezar de cero en esta SD. La que no elijas no se pierde."
+msgid "La de aquí es más nueva, pero quizá sea de haber empezado de cero en esta SD. La que no elijas no se pierde."
 msgstr "本体のほうが新しいですが、このSDカードで最初から始めたデータかもしれません。選ばなかったほうも失われません。"
 
 msgid " No se sabe cuál es más nueva."
 msgstr " どちらが新しいかわかりません。"
 
-msgid "¿Cuál es esta consola? Con \uE003 le pones otro nombre."
+msgid "¿Cuál es esta consola? Con \uE003 puedes cambiarle el nombre."
 msgstr "どの本体ですか? \uE003で名前を変えられます。"
 
-msgid "Dibujo y nombre de esta consola"
+msgid "Imagen y nombre de esta consola"
 msgstr "この本体の絵と名前"
 
-msgid "Última puesta en hora: %s"
+msgid "Último ajuste de la hora: %s"
 msgstr "最後に合わせた時刻: %s"
 
 msgid "Falló: %s"
@@ -1021,13 +1021,13 @@ msgstr "この本体はすでにアカウントにあり、セーブデータが
 msgid "¿Ya tenías esta consola?"
 msgstr "前から持っている本体ですか?"
 
-msgid "En tu cuenta ya hay partidas. Si has cambiado o formateado la SD, o esta consola sustituye a otra, di cuál era y lo recuperas todo."
+msgid "En tu cuenta ya hay partidas. Si has cambiado o formateado la SD, o si esta consola sustituye a otra, indica cuál era y lo recuperarás todo."
 msgstr "アカウントにセーブデータがあります。SDカードを交換・初期化した場合や、別の本体から買いかえた場合は、元の本体を選ぶとすべて復元できます。"
 
 msgid "¿Es %s?"
 msgstr "%sですか?"
 
-msgid "Esta consola se queda con su nombre, su dibujo y sus partidas. Elígela solo si es la misma, o si la sustituye."
+msgid "Esta consola conservará su nombre, su imagen y sus partidas. Elígela solo si es la misma o si la sustituye."
 msgstr "この本体が、その名前・絵・セーブデータを引きつぎます。同じ本体か、買いかえた場合だけ選んでください。"
 
 msgid "En el PC, abre la web de tu servidor"
@@ -1036,10 +1036,10 @@ msgstr "PCでサーバーのWebページを開く"
 msgid "Pulsa \"Emparejar una consola\""
 msgstr "「本体をペアリング」を押す"
 
-msgid "Escanea aquí el código QR que sale"
+msgid "Escanea aquí el código QR que aparece"
 msgstr "表示されたQRコードをここで読みとる"
 
-msgid "Escribes un código en el móvil y la app crea un repositorio privado. A cambio, el permiso vale para todos tus repositorios y se guarda en la SD."
+msgid "Escribes un código en el teléfono y la app crea un repositorio privado. A cambio, el permiso incluye todos tus repositorios y se guarda en la SD."
 msgstr "スマホでコードを入力すると、アプリが非公開リポジトリを作ります。そのかわり、許可はすべてのリポジトリにおよび、SDカードに保存されます。"
 
 msgid "¿Dónde guardas las partidas?"
@@ -1054,13 +1054,13 @@ msgstr "サーバーはどれですか?"
 msgid "Crea un repositorio"
 msgstr "リポジトリを作る"
 
-msgid "Ábrelo con el móvil. Ya viene privado y con nombre: baja y pulsa \"Create repository\"."
+msgid "Ábrelo con el teléfono. Ya viene privado y con nombre: ve hasta el final y pulsa \"Create repository\"."
 msgstr "スマホで開いてください。非公開と名前は設定ずみです。下に進んで「Create repository」を押します。"
 
 msgid "Dale permiso"
 msgstr "許可する"
 
-msgid "Elige \"Only select repositories\", marca el repositorio que has creado y pulsa \"Install\". Los demás no se podrán ver."
+msgid "Elige \"Only select repositories\", marca el repositorio que has creado y pulsa \"Install\". Resume no podrá ver los demás."
 msgstr "「Only select repositories」を選び、作ったリポジトリに印をつけて「Install」を押します。ほかのリポジトリは見えません。"
 
 msgid "Elige el repositorio"
@@ -1075,7 +1075,7 @@ msgstr "あと少しです"
 msgid "Cuando tengas el repositorio y le hayas dado permiso, pulsa \uE000 para seguir."
 msgstr "リポジトリを作って許可したら、\uE000を押して進んでください。"
 
-msgid "Aquí verás lo que cambie en tus consolas desde la última vez que abriste la app."
+msgid "Aquí verás lo que cambie en tus equipos desde la última vez que abriste la app."
 msgstr "前にアプリを開いてから、本体で変わったことをここに表示します。"
 
 msgid "Lo que ha pasado desde la última vez (%s)."
@@ -1093,7 +1093,7 @@ msgstr "\uE000 開く   \uE002 選択   \uE003 同期   SELECT その他"
 msgid "\uE000 Elegir   \uE001 Volver   \uE003 Sincronizar"
 msgstr "\uE000 選ぶ   \uE001 もどる   \uE003 同期"
 
-msgid "\uE000 Volver a esta   \uE002 Fijar o soltar   \uE001 Atrás"
+msgid "\uE000 Volver a esta   \uE002 Fijar o quitar   \uE001 Atrás"
 msgstr "\uE000 これにもどす   \uE002 固定/解除   \uE001 もどる"
 
 msgid "\uE000 Elegir   \uE001 Volver"
@@ -1102,19 +1102,19 @@ msgstr "\uE000 選ぶ   \uE001 もどる"
 msgid "\uE000 Abrir   \uE001 Volver   \uE003 Sincronizar"
 msgstr "\uE000 開く   \uE001 もどる   \uE003 同期"
 
-msgid "\uE000 Es esta   \uE003 Nombre   \uE002 Más modelos   \uE001 Dejarlo"
+msgid "\uE000 Es esta   \uE003 Nombre   \uE002 Más modelos   \uE001 Cancelar"
 msgstr "\uE000 これです   \uE003 名前   \uE002 ほかの機種   \uE001 やめる"
 
-msgid "\uE000 Marcar   \uE002 Todos   \uE001 Dejarlo   START Continuar"
+msgid "\uE000 Marcar   \uE002 Todos   \uE001 Cancelar   START Continuar"
 msgstr "\uE000 選択   \uE002 すべて   \uE001 やめる   START 進む"
 
 msgid "\uE000 Cambiar   \uE001 Atrás   START Empezar"
 msgstr "\uE000 変更   \uE001 もどる   START はじめる"
 
-msgid "\uE000 Elegir   \uE001 Dejarlo"
+msgid "\uE000 Elegir   \uE001 Cancelar"
 msgstr "\uE000 選ぶ   \uE001 やめる"
 
-msgid "\uE001 Dejarlo"
+msgid "\uE001 Cancelar"
 msgstr "\uE001 やめる"
 
 msgid "\uE000 Elegir   \uE001 Atrás"
@@ -1135,16 +1135,16 @@ msgstr "まずサーバーを設定してください。あとは自動です。
 msgid "Entra en GitHub"
 msgstr "GitHubにログイン"
 
-msgid "Escanea esto con el móvil, o abre la dirección de abajo, y escribe el código que sale en la otra pantalla."
+msgid "Escanea esto con el teléfono, o abre la dirección de abajo, y escribe el código que aparece en la otra pantalla."
 msgstr "スマホでこれを読みとるか、下のアドレスを開いて、もう一方の画面のコードを入力してください。"
 
-msgid "Aquí tienes %lu. Luego puedes quitar los que no quieras. El homebrew no entra: muchos guardan en la SD y Resume no lo ve, pero puedes marcarlo tú."
+msgid "Aquí tienes %lu. Después puedes quitar los que no quieras. El homebrew no se incluye: muchos guardan en la SD y Resume no puede verlos, pero puedes marcarlos a mano."
 msgstr "%lu本あります。不要なものはあとで外せます。自作ソフトは入りません。SDカードに保存するものが多く、Resumeから見えないためです。自分で選ぶことはできます。"
 
 msgid "¿Todos tus juegos oficiales?"
 msgstr "公式ゲームをすべて同期?"
 
-msgid "También para los avisos del menú HOME. ¿Una traducción mejorable? Se corrige en GitHub."
+msgid "También para los avisos del menú HOME. Si ves algo que mejorar, se corrige en GitHub."
 msgstr "HOMEメニューのお知らせにも使います。訳の改善はGitHubでお願いします。"
 
 msgid "No hay nada en esta sección"
@@ -1153,22 +1153,22 @@ msgstr "ここには何もありません"
 msgid "No hay juegos instalados en la SD"
 msgstr "SDカードにゲームがありません"
 
-msgid "Se guardan las 30 últimas partidas. Las que fijes con una estrella no se borran nunca."
+msgid "Se guardan las últimas 30 partidas. Las que fijes con una estrella no se borran nunca."
 msgstr "最新の30件を保存します。星で固定したものは消えません。"
 
-msgid "Estos son los que guardabas. Al seguir se bajan sus partidas; las de juegos sin instalar, cuando los instales."
+msgid "Estos son los que guardabas. Al continuar se descargan sus partidas; las de juegos sin instalar, cuando los instales."
 msgstr "前に保存していたゲームです。進むとセーブデータをダウンロードします。未インストールのゲームは、インストールしたときに受信します。"
 
 msgid "¿Qué juegos quieres guardar en la nube? Con \uE002 se marcan todos los de la sección que tienen partida."
 msgstr "どのゲームをクラウドに保存しますか? \uE002で、セーブデータのあるものをすべて選びます。"
 
-msgid "¿Qué juegos quieres sincronizar? Salen los de esta consola y los que tienen las demás."
+msgid "¿Qué juegos quieres sincronizar? Aparecen los de esta consola y los de tus otros equipos."
 msgstr "どのゲームを同期しますか? この本体とほかの本体のゲームが出ています。"
 
-msgid "Al encender, la consola coge la hora de internet, con el cambio de verano. Nunca con un juego abierto."
+msgid "Al encender la consola, la hora se ajusta por internet, con el cambio de verano. Nunca con un juego abierto."
 msgstr "電源を入れたときに、インターネットで時刻を合わせます(夏時間対応)。ゲーム中には行いません。"
 
-msgid "Pon la hora que quieras en Configuración de la consola: aquí no se toca. Las fechas de las partidas se corrigen solas."
+msgid "Pon la hora que quieras en Configuración de la consola: Resume no la cambiará. Las fechas de las partidas se corrigen solas."
 msgstr "時刻は本体設定で自由に変えてください。ここでは変更しません。セーブデータの日付は自動で直します。"
 
 msgid "1 juego se sincroniza"
@@ -1195,8 +1195,8 @@ msgstr "あなたの本体"
 msgid "Tus consolas"
 msgstr "あなたの本体"
 
-msgid "\uE000 Elegir   \uE001 Cancelar"
-msgstr "\uE000 選ぶ   \uE001 キャンセル"
+msgid "Tus equipos"
+msgstr "あなたの機器"
 
 msgid "\uE000 Entendido"
 msgstr "\uE000 わかった"
@@ -1219,13 +1219,13 @@ msgstr "何もありません"
 msgid "Juego"
 msgstr "ゲーム"
 
-msgid "¿Qué partida se queda?"
+msgid "¿Qué partida conservas?"
 msgstr "どちらのデータを残しますか?"
 
 msgid "Elige cómo"
 msgstr "方法を選ぶ"
 
-msgid "¿Los sincronizo?"
+msgid "¿Los sincronizamos?"
 msgstr "同期しますか?"
 
 msgid "Repositorio"
@@ -1243,7 +1243,7 @@ msgstr "キャンセル"
 msgid "Sincronizando..."
 msgstr "同期中..."
 
-msgid "Está tardando mucho.  \uE001 Dejarlo"
+msgid "Está tardando mucho.  \uE001 Cancelar"
 msgstr "時間がかかっています。  \uE001 やめる"
 
 msgid "No apagues la consola"
@@ -1267,19 +1267,16 @@ msgstr "はじめる"
 msgid "Tu código"
 msgstr "コード"
 
-msgid "Vale 15 minutos. Al confirmarlo en GitHub, esta pantalla sigue sola: no cierres la app."
+msgid "Válido durante 15 minutos. Al confirmarlo en GitHub, esta pantalla avanza sola: no cierres la app."
 msgstr "15分間有効です。GitHubで確認すると、この画面は自動で進みます。アプリを閉じないでください。"
 
 msgid "Pidiéndolo a GitHub..."
 msgstr "GitHubに問い合わせ中..."
 
-msgid "Dejarlo"
-msgstr "やめる"
-
 msgid "Apunta al código QR del PC"
 msgstr "PCのQRコードに向けてください"
 
-msgid "Con la cámara de fuera, a dos palmos. Se lee solo cuando cabe entero y se ve nítido."
+msgid "Usa la cámara exterior, a unos 40 cm. Se lee solo cuando cabe entero y se ve nítido."
 msgstr "外側カメラで、40cmほどはなしてください。全体がはっきり映ると、自動で読みとります。"
 
 msgid "Leyendo tus juegos..."
@@ -1315,7 +1312,7 @@ msgstr "中断しました。あとでやりなおします"
 msgid "no se pudo leer o escribir una partida"
 msgstr "セーブデータを読み書きできませんでした"
 
-msgid "esa dirección redirige a otra (prueba con https:// delante; si usas Cloudflare Access, quítalo)"
+msgid "esa dirección redirige a otra (prueba con https:// delante; si usas Cloudflare Access, desactívalo)"
 msgstr "そのアドレスは別の場所に転送されます(先頭にhttps://をつけてください。Cloudflare Accessを使っている場合は外してください)"
 
 msgid "?"
@@ -1435,19 +1432,19 @@ msgstr "ハイリアの盾"
 msgid "Resume está activado"
 msgstr "Resumeが有効になりました"
 
-msgid "Tus partidas ya se sincronizan solas, sin abrir la app.\n\nSi un juego tiene dos partidas distintas, te llegará un aviso como este para que elijas cuál te quedas. Si no llega ninguno, es que todo va bien.\n\nAhora no tienes que hacer nada."
+msgid "Tus partidas ya se sincronizan solas, sin abrir la app.\n\nSi un juego tiene dos partidas distintas, recibirás un aviso como este para que elijas cuál conservar. Si no recibes ninguno, todo va bien.\n\nAhora no tienes que hacer nada."
 msgstr "セーブデータは、アプリを開かなくても自動で同期されます。\n\nゲームにちがうセーブデータが2つあるときは、このようなお知らせが届くので、残すほうを選んでください。お知らせが来なければ、すべて順調です。\n\n今は何もする必要はありません。"
 
-msgid "%s: hay dos partidas distintas, la de esta consola y la de la nube. Entra en Resume y elige cuál te quedas.\n\n"
+msgid "%s: hay dos partidas distintas, la de esta consola y la de la nube. Abre Resume y elige cuál conservar.\n\n"
 msgstr "%s: この本体とクラウドのセーブデータがちがいます。Resumeを開いて、残すほうを選んでください。\n\n"
 
-msgid "%s: no se ha podido poner la partida de la nube. Abre el juego una vez, ciérralo y entra en Resume.\n\n"
+msgid "%s: no se ha podido poner la partida de la nube. Abre el juego una vez, ciérralo y abre Resume.\n\n"
 msgstr "%s: クラウドのセーブデータを入れられませんでした。ゲームを一度起動して終了し、Resumeを開いてください。\n\n"
 
-msgid "Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n"
+msgid "Esta consola ya no puede guardar en la nube. Abre Resume, ve a Ajustes, Servidor, y conéctala otra vez.\n\n"
 msgstr "この本体はクラウドに保存できなくなりました。Resumeの設定→サーバーで接続しなおしてください。\n\n"
 
-msgid "Ha salido Luma %s, pero el arranque automático de Resume todavía no vale para ella. Si actualizas Luma, se desactivará hasta que salga un Resume que la admita.\n\n"
+msgid "Ya está disponible Luma %s, pero el arranque automático de Resume aún no es compatible. Si actualizas Luma, se desactivará hasta que haya un Resume compatible.\n\n"
 msgstr "Luma %sが公開されましたが、Resumeの自動起動はまだ対応していません。Lumaを更新すると、対応するResumeが出るまで自動起動はオフになります。\n\n"
 
 msgid "Y %lu más."

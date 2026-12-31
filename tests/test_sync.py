@@ -662,7 +662,7 @@ def web(srv, y):
     st, blob, _ = go("GET", f"/bajar/{A}/1", cookie=ck); eq((st, blob[:4]), (200, b"SSPK"))
     eq(go("POST", "/fijar", {"csrf": csrf, "tid": A, "v": 1, "on": 1}, ck)[0], 303)
     eq(go("GET", f"/icono/{A}", cookie=ck)[0], 404); eq(go("GET", f"/icono/{A}")[0], 303)
-    assert b"Soltar" in go("GET", f"/juego/{A}", cookie=ck)[1]
+    assert "Dejar de fijar".encode() in go("GET", f"/juego/{A}", cookie=ck)[1]
     # Revoke.
     dev = (y.sd / "server.txt").read_text().split()[4]
     eq(go("POST", "/revocar", {"csrf": csrf, "id": dev}, ck)[0], 303); eq(y.sync(SIM_TRACE=1) % 100, AUTH); eq(y.out.count("NEWS 2"), 1)

@@ -12,6 +12,9 @@ server's files and the repository's), so that updating never loses anything.
     python3 app/art/banner3d.py PYCGFX_FOLDER preview.png   # 3D model for the HOME menu
     python3 app/art/icondb.py   # list of the games with a public icon: see inside
     python3 app/art/consoles.py   # console pictures, for the app and the web
+    python3 app/art/pcs.py        # the PCs' ones, in layers, for the app: see inside
+
+The program for PC has [its own page](pc.md).
 
 ## Releasing
 

@@ -39,7 +39,7 @@ static bool stateLook(const Title *t, Icon *icon, u32 *color, char *out, size_t 
     *icon = I_CLOUD;
     *color = COL_DIM;
     if (!gamesChosen(t)) { snprintf(out, cap, T("No se sincroniza.")); return false; }
-    if (!t->installed) { snprintf(out, cap, onlyOne() ? T("Su partida te espera en la nube.") : T("Se sincroniza en tus otras consolas.")); return true; }
+    if (!t->installed) { snprintf(out, cap, onlyOne() ? T("Su partida está en la nube.") : T("Se sincroniza en tus otros equipos.")); return true; }
     *color = COL_MAIN;
     switch (t->st.status) {
     case ST_OK: *icon = I_CHECK; *color = COL_OK; snprintf(out, cap, T("Al día. Última partida: %s."), dev); break;
@@ -47,8 +47,8 @@ static bool stateLook(const Title *t, Icon *icon, u32 *color, char *out, size_t 
     case ST_DOWNLOAD: *icon = I_DOWN; snprintf(out, cap, T("Hay una partida más nueva, de %s."), dev); break;
     case ST_FRESH:
     case ST_CONFLICT: *icon = I_WARN; *color = COL_WARN; snprintf(out, cap, T("Dos partidas distintas: elige una.")); break;
-    case ST_NOSAVE: *icon = I_DOWN; *color = COL_WARN; snprintf(out, cap, T("Sin bajar: abre el juego una vez.")); break;
-    case ST_ERROR: *icon = I_WARN; *color = COL_BAD; snprintf(out, cap, T("Falló. Mira /3ds/SaveSync/log.txt.")); break;
+    case ST_NOSAVE: *icon = I_DOWN; *color = COL_WARN; snprintf(out, cap, T("Sin descargar: abre el juego una vez.")); break;
+    case ST_ERROR: *icon = I_WARN; *color = COL_BAD; snprintf(out, cap, T("Error. Revisa /3ds/SaveSync/log.txt.")); break;
     default: snprintf(out, cap, t->save == SAVE_NO ? T("Marcado. Todavía no tiene partida.") : T("Marcado. Aún sin sincronizar."));
     }
     return true;
@@ -122,7 +122,7 @@ static void cardGame(const Title *t)
     uiIcon(icon, 111, 123, 14, COL_WHITE);
     uiText(134, 122, 0.47f, color, LEFT, 244, s);
     if (!official && t->installed && t->save == SAVE_NO && !ssFolder(t->id)) { // many ports and emulators do this
-        uiWrap(108, 88, 0.43f, COL_DIM, 270, T("Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no la ve."));
+        uiWrap(108, 88, 0.43f, COL_DIM, 270, T("Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no puede verla."));
         return;
     }
     if (g_app.screen != S_PICK && t->installed) return;
@@ -168,8 +168,8 @@ static void cardChoice(const Title *t, u8 keep)
     side(204, keep == KEEP_CLOUD, best == KEEP_CLOUD, t->cloud.design, t->cloud.device[0] ? t->cloud.device : T("La nube"), b);
     if (keep == KEEP_LOCAL) snprintf(s, sizeof(s), T("Se sube la de esta consola y reemplaza a la de la nube. La otra queda en el historial."));
     else if (keep == KEEP_CLOUD) snprintf(s, sizeof(s), T("Se reemplaza la partida de ESTA consola. Antes se guarda una copia en la SD."));
-    else snprintf(s, sizeof(s), T("Elige qué partida se queda."));
-    if (fresh) snprintf(s, sizeof(s), T("La de aquí es más nueva, pero puede ser de empezar de cero en esta SD. La que no elijas no se pierde."));
+    else snprintf(s, sizeof(s), T("Elige qué partida quieres conservar."));
+    if (fresh) snprintf(s, sizeof(s), T("La de aquí es más nueva, pero quizá sea de haber empezado de cero en esta SD. La que no elijas no se pierde."));
     if (best == KEEP_NONE && keep) strcat(s, T(" No se sabe cuál es más nueva."));
     if (!g_app.status[0]) uiWrap(16, 162, 0.48f, keep == KEEP_CLOUD ? COL_WARN : COL_DIM, 370, s);
 }
@@ -184,7 +184,7 @@ static void cardDesign(void)
     snprintf(s, sizeof(s), "%s · %s", s_models[d->model], T(d->name));
     uiText(20, 170, 0.5f, COL_INK, LEFT, 200, s);
     uiText(380, 170, 0.5f, COL_MAIN, RIGHT, 165, g_app.name);
-    uiText(20, 190, 0.45f, COL_DIM, LEFT, 370, g_app.setup ? T("¿Cuál es esta consola? Con \uE003 le pones otro nombre.") : T("Dibujo y nombre de esta consola"));
+    uiText(20, 190, 0.45f, COL_DIM, LEFT, 370, g_app.setup ? T("¿Cuál es esta consola? Con \uE003 puedes cambiarle el nombre.") : T("Imagen y nombre de esta consola"));
 }
 
 static void cardClock(void)
@@ -204,7 +204,7 @@ static void cardClock(void)
     uiText(106, 92, 0.5f, COL_DIM, LEFT, 0, s);
     if (clockLast(&when, &off, &ok) && when) {
         whenText(when, w, sizeof(w));
-        snprintf(s, sizeof(s), ok ? T("Última puesta en hora: %s") : T("Falló: %s"), w);
+        snprintf(s, sizeof(s), ok ? T("Último ajuste de la hora: %s") : T("Falló: %s"), w);
         uiText(106, 116, 0.45f, ok ? COL_DIM : COL_BAD, LEFT, 270, s);
     }
 }
@@ -233,20 +233,19 @@ static void cardWho(const Row *r)
         return;
     }
     if (!r || r->act != A_WHO) {
-        cardText(T("¿Ya tenías esta consola?"), T("En tu cuenta ya hay partidas. Si has cambiado o formateado la SD, o esta consola sustituye a otra, di cuál era y lo recuperas todo."));
+        cardText(T("¿Ya tenías esta consola?"), T("En tu cuenta ya hay partidas. Si has cambiado o formateado la SD, o si esta consola sustituye a otra, indica cuál era y lo recuperarás todo."));
         return;
     }
     snprintf(t, sizeof(t), T("¿Es %s?"), r->title);
-    cardText(t, T("Esta consola se queda con su nombre, su dibujo y sus partidas. Elígela solo si es la misma, o si la sustituye."));
+    cardText(t, T("Esta consola conservará su nombre, su imagen y sus partidas. Elígela solo si es la misma o si la sustituye."));
 }
 
 static void cardServer(void)
 {
-    static const char *const how[] = {N("En el PC, abre la web de tu servidor"), N("Pulsa \"Emparejar una consola\""), N("Escanea aquí el código QR que sale")};
+    static const char *const how[] = {N("En el PC, abre la web de tu servidor"), N("Pulsa \"Emparejar una consola\""), N("Escanea aquí el código QR que aparece")};
     int act = g_app.rowCount ? (int)g_rowsView[g_app.row].act : -1;
     if (act == A_GHALL) {
-        cardText(T("GitHub automático"), T("Escribes un código en el móvil y la app crea un repositorio privado. A cambio, el permiso vale para "
-                 "todos tus repositorios y se guarda en la SD."));
+        cardText(T("GitHub automático"), T("Escribes un código en el teléfono y la app crea un repositorio privado. A cambio, el permiso incluye todos tus repositorios y se guarda en la SD."));
         return;
     }
     if (GH_ANY && act != A_SCAN && act != A_TYPE) {
@@ -290,9 +289,9 @@ static void cardQr(const GhQr *q, const char *title, const char *text, const cha
 static void cardRepo(const Row *r)
 {
     if (r && r->act == A_GHNEW)
-        cardQr(&ghQrNew, T("Crea un repositorio"), T("Ábrelo con el móvil. Ya viene privado y con nombre: baja y pulsa \"Create repository\"."), "github.com/new");
+        cardQr(&ghQrNew, T("Crea un repositorio"), T("Ábrelo con el teléfono. Ya viene privado y con nombre: ve hasta el final y pulsa \"Create repository\"."), "github.com/new");
     else if (r && r->act == A_GHGIVE)
-        cardQr(&ghQrGive, T("Dale permiso"), T("Elige \"Only select repositories\", marca el repositorio que has creado y pulsa \"Install\". Los demás no se podrán ver."),
+        cardQr(&ghQrGive, T("Dale permiso"), T("Elige \"Only select repositories\", marca el repositorio que has creado y pulsa \"Install\". Resume no podrá ver los demás."),
                "github.com/apps/" GH_SLUG);
     else if (g_ghRepoCount) cardText(T("Elige el repositorio"), T("Ahí se guardarán las partidas de todas tus consolas. Usa el mismo en todas."));
     else cardText(T("Ya casi está"), T("Cuando tengas el repositorio y le hayas dado permiso, pulsa \uE000 para seguir."));
@@ -313,7 +312,7 @@ static void cardNews(void)
 {
     char s[256], w[64];
     whenText(g_newsSince, w, sizeof(w));
-    if (!g_newsSince) snprintf(s, sizeof(s), T("Aquí verás lo que cambie en tus consolas desde la última vez que abriste la app."));
+    if (!g_newsSince) snprintf(s, sizeof(s), T("Aquí verás lo que cambie en tus equipos desde la última vez que abriste la app."));
     else snprintf(s, sizeof(s), g_newsCount ? T("Lo que ha pasado desde la última vez (%s).") : T("Nada nuevo desde la última vez (%s)."), w);
     uiCard(12, 44, 376, 76, 10);
     uiText(28, 52, 0.65f, COL_RUST, LEFT, 344, T("Novedades"));
@@ -332,17 +331,17 @@ static void drawTop(void)
     static const char *const hints[] = {
         N("\uE000 Abrir   \uE002 Marcar   \uE003 Sincronizar   SELECT Más"),
         N("\uE000 Elegir   \uE001 Volver   \uE003 Sincronizar"),
-        N("\uE000 Volver a esta   \uE002 Fijar o soltar   \uE001 Atrás"),
+        N("\uE000 Volver a esta   \uE002 Fijar o quitar   \uE001 Atrás"),
         N("\uE000 Elegir   \uE001 Volver"),
         N("\uE000 Abrir   \uE001 Volver   \uE003 Sincronizar"),
-        N("\uE000 Es esta   \uE003 Nombre   \uE002 Más modelos   \uE001 Dejarlo"),
+        N("\uE000 Es esta   \uE003 Nombre   \uE002 Más modelos   \uE001 Cancelar"),
         N("\uE000 Elegir   \uE001 Volver"),
-        N("\uE000 Marcar   \uE002 Todos   \uE001 Dejarlo   START Continuar"),
+        N("\uE000 Marcar   \uE002 Todos   \uE001 Cancelar   START Continuar"),
         N("\uE000 Cambiar   \uE001 Atrás   START Empezar"),
         N("\uE000 Elegir   \uE001 Volver"),
-        N("\uE000 Elegir   \uE001 Dejarlo"),
+        N("\uE000 Elegir   \uE001 Cancelar"),
         "",
-        N("\uE001 Dejarlo"),
+        N("\uE001 Cancelar"),
         N("\uE000 Elegir   \uE001 Atrás"),
         N("\uE000 Elegir   \uE001 Atrás"),
         N("\uE000 Elegir   \uE001 Volver"),
@@ -359,19 +358,19 @@ static void drawTop(void)
     }
     else if (s == S_SERVER) cardServer();
     else if (s == S_GHCODE)
-        cardQr(&ghQrLogin, T("Entra en GitHub"), T("Escanea esto con el móvil, o abre la dirección de abajo, y escribe el código que sale en la otra pantalla."),
+        cardQr(&ghQrLogin, T("Entra en GitHub"), T("Escanea esto con el teléfono, o abre la dirección de abajo, y escribe el código que aparece en la otra pantalla."),
                "github.com/login/device");
     else if (s == S_GHREPO) cardRepo(r);
     else if (s == S_WHO) cardWho(r);
     else if (s == S_ALL) {
         char text[500];
         u32 n = gamesOfficialHere();
-        snprintf(text, sizeof(text), T("Aquí tienes %lu. Luego puedes quitar los que no quieras. El homebrew no entra: muchos guardan en la SD y Resume no lo ve, pero puedes marcarlo tú."), n);
+        snprintf(text, sizeof(text), T("Aquí tienes %lu. Después puedes quitar los que no quieras. El homebrew no se incluye: muchos guardan en la SD y Resume no puede verlos, pero puedes marcarlos a mano."), n);
         cardText(T("¿Todos tus juegos oficiales?"), text);
     }
     else if (s == S_DESIGN) cardDesign();
     else if (s == S_CLOCK) cardClock();
-    else if (s == S_LANG) cardText(T("Idioma"), T("También para los avisos del menú HOME. ¿Una traducción mejorable? Se corrige en GitHub."));
+    else if (s == S_LANG) cardText(T("Idioma"), T("También para los avisos del menú HOME. Si ves algo que mejorar, se corrige en GitHub."));
     else if (s == S_NEWS) cardNews();
     else if (s == S_MERGE && r && r->game) { cardChoice(r->game, r->game->keep); }
     else if (s == S_GAME && t && gamesChosen(t) && ssIsConflict(t->st.status)) {
@@ -390,14 +389,14 @@ static void drawTop(void)
         uiWrap(32, 180 - 7.2f * (lines > 3 ? 3 : lines), 0.48f, g_app.statusColor, room ? 274 : 348, g_app.status);
         if (room) uiBuddy(312, 156, g_app.statusColor == COL_BAD || g_app.statusColor == COL_WARN);
     } else if (s == S_HISTORY)
-        uiWrap(20, 156, 0.48f, COL_DIM, 360, T("Se guardan las 30 últimas partidas. Las que fijes con una estrella no se borran nunca."));
+        uiWrap(20, 156, 0.48f, COL_DIM, 360, T("Se guardan las últimas 30 partidas. Las que fijes con una estrella no se borran nunca."));
     else if (s == S_PICK)
-        uiWrap(20, 156, 0.48f, COL_DIM, 360, g_app.recovering ? T("Estos son los que guardabas. Al seguir se bajan sus partidas; las de juegos sin instalar, cuando los instales.") :
+        uiWrap(20, 156, 0.48f, COL_DIM, 360, g_app.recovering ? T("Estos son los que guardabas. Al continuar se descargan sus partidas; las de juegos sin instalar, cuando los instales.") :
                onlyOne() ? T("¿Qué juegos quieres guardar en la nube? Con \uE002 se marcan todos los de la sección que tienen partida.") :
-               T("¿Qué juegos quieres sincronizar? Salen los de esta consola y los que tienen las demás."));
+               T("¿Qué juegos quieres sincronizar? Aparecen los de esta consola y los de tus otros equipos."));
     else if (s == S_CLOCK)
-        uiWrap(20, 156, 0.48f, COL_DIM, 360, g_app.city >= 0 ? T("Al encender, la consola coge la hora de internet, con el cambio de verano. Nunca con un juego abierto.") :
-               T("Pon la hora que quieras en Configuración de la consola: aquí no se toca. Las fechas de las partidas se corrigen solas."));
+        uiWrap(20, 156, 0.48f, COL_DIM, 360, g_app.city >= 0 ? T("Al encender la consola, la hora se ajusta por internet, con el cambio de verano. Nunca con un juego abierto.") :
+               T("Pon la hora que quieras en Configuración de la consola: Resume no la cambiará. Las fechas de las partidas se corrigen solas."));
     else if (s == S_HOME && g_count) {
         char line[128];
         snprintf(line, sizeof(line), g_sel.count == 1 ? T("1 juego se sincroniza") : T("%lu juegos se sincronizan"), g_sel.count);
@@ -413,7 +412,9 @@ static void drawTop(void)
         uiBuddy(312, 157, !g_running);
     }
     else if (s == S_NEWS) {
-        uiText(20, 130, 0.48f, COL_INK, LEFT, 280, g_deviceCount == 1 ? T("Tu consola") : g_deviceCount ? T("Tus consolas") : "");
+        bool pc = false;
+        for (u32 i = 0; i < g_deviceCount; i++) pc |= uiIsPc(g_devices[i].design);
+        uiText(20, 130, 0.48f, COL_INK, LEFT, 280, pc ? T("Tus equipos") : g_deviceCount == 1 ? T("Tu consola") : g_deviceCount ? T("Tus consolas") : "");
         for (u32 i = 0; i < g_deviceCount && i < 5; i++) {
             uiConsole(g_devices[i].design, 20 + 58 * i, 150, 40);
             uiText(40 + 58 * i, 192, 0.4f, (int)i == g_me ? COL_RUST : COL_DIM, CENTER, 56, g_devices[i].name);
@@ -528,7 +529,7 @@ static void gridDesigns(void)
 
 static void drawRows(void)
 {
-    static const char *const titles[] = {"", N("Juego"), N("Historial de partidas"), "", "", "", N("Reloj"), "", N("¿Qué partida se queda?"), N("Elige cómo"), N("¿Los sincronizo?"), "", "", N("Repositorio"), N("¿Qué consola es esta?"), N("Idioma")};
+    static const char *const titles[] = {"", N("Juego"), N("Historial de partidas"), "", "", "", N("Reloj"), "", N("¿Qué partida conservas?"), N("Elige cómo"), N("¿Los sincronizamos?"), "", "", N("Repositorio"), N("¿Qué consola es esta?"), N("Idioma")};
     float y0 = rowsY();
     u32 vis = visibleRows();
     if (titles[g_app.screen][0]) {
@@ -595,7 +596,7 @@ static void drawBottom(void)
     char s[128];
     u32 n = 0;
     if (g_app.syncing) {
-        drawWait(T("Sincronizando..."), g_app.syncSecs >= 90 ? T("Está tardando mucho.  \uE001 Dejarlo") : T("No apagues la consola"));
+        drawWait(T("Sincronizando..."), g_app.syncSecs >= 90 ? T("Está tardando mucho.  \uE001 Cancelar") : T("No apagues la consola"));
         return;
     }
     if (g_app.busy) {
@@ -619,15 +620,15 @@ static void drawBottom(void)
         uiText(160, 24, 0.55f, COL_DIM, CENTER, 300, T("Tu código"));
         uiRound(24, 52, 272, 64, 12, COL_CARD);
         if (g_ghCode[0]) uiText(160, 66, 1.1f, COL_MAIN, CENTER, 260, g_ghCode); else uiSpinner(160, 84, 32, COL_MAIN);
-        uiWrap(28, 132, 0.48f, COL_DIM, 270, g_ghCode[0] ? T("Vale 15 minutos. Al confirmarlo en GitHub, esta pantalla sigue sola: no cierres la app.") :
+        uiWrap(28, 132, 0.48f, COL_DIM, 270, g_ghCode[0] ? T("Válido durante 15 minutos. Al confirmarlo en GitHub, esta pantalla avanza sola: no cierres la app.") :
                T("Pidiéndolo a GitHub..."));
-        bigButton(T("Dejarlo"));
+        bigButton(T("Cancelar"));
         break;
     case S_SCAN:
         uiIcon(I_QR, 128, 40, 64, COL_MAIN);
         uiText(160, 118, 0.6f, COL_INK, CENTER, 300, T("Apunta al código QR del PC"));
         uiWrap(28, 144, 0.48f, g_app.status[0] ? g_app.statusColor : COL_DIM, 270, g_app.status[0] ? g_app.status :
-               T("Con la cámara de fuera, a dos palmos. Se lee solo cuando cabe entero y se ve nítido."));
+               T("Usa la cámara exterior, a unos 40 cm. Se lee solo cuando cabe entero y se ve nítido."));
         bigButton(T("Volver"));
         break;
     default: drawRows();

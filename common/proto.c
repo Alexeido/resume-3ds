@@ -135,7 +135,7 @@ const char *ssResultText(SsResult r)
     case SS_ERR_SERVER: return "el servidor rechazó la petición";
     case SS_CANCELLED: return "interrumpido, se reintentará";
     case SS_ERR_SAVE: return "no se pudo leer o escribir una partida";
-    case SS_ERR_REDIRECT: return "esa dirección redirige a otra (prueba con https:// delante; si usas Cloudflare Access, quítalo)";
+    case SS_ERR_REDIRECT: return "esa dirección redirige a otra (prueba con https:// delante; si usas Cloudflare Access, desactívalo)";
     }
     return "?";
 }

@@ -491,18 +491,16 @@ void newsHello(void)
     bool ok = plWrite(f, 0, "1", 1);
     if (!plClose(f) || !ok) return;
     readLang();
-    if (!notify(T("Resume está activado"), T("Tus partidas ya se sincronizan solas, sin abrir la app.\n\n"
-                "Si un juego tiene dos partidas distintas, te llegará un aviso como este para que elijas cuál te quedas. "
-                "Si no llega ninguno, es que todo va bien.\n\nAhora no tienes que hacer nada."))) plDelete(SS_HELLO_FILE);
+    if (!notify(T("Resume está activado"), T("Tus partidas ya se sincronizan solas, sin abrir la app.\n\nSi un juego tiene dos partidas distintas, recibirás un aviso como este para que elijas cuál conservar. Si no recibes ninguno, todo va bien.\n\nAhora no tienes que hacer nada."))) plDelete(SS_HELLO_FILE);
 }
 
 void newsPost(bool show)
 {
     static const char *const what[] = {
-        [PL_NEWS_CHOOSE] = N("%s: hay dos partidas distintas, la de esta consola y la de la nube. Entra en Resume y elige cuál te quedas.\n\n"),
-        [PL_NEWS_OPEN] = N("%s: no se ha podido poner la partida de la nube. Abre el juego una vez, ciérralo y entra en Resume.\n\n"),
-        [PL_NEWS_PAIR] = N("Esta consola ya no puede guardar en la nube. Entra en Resume, Ajustes, Servidor, y conéctala otra vez.\n\n"),
-        [PL_NEWS_LUMA] = N("Ha salido Luma %s, pero el arranque automático de Resume todavía no vale para ella. Si actualizas Luma, se desactivará hasta que salga un Resume que la admita.\n\n"),
+        [PL_NEWS_CHOOSE] = N("%s: hay dos partidas distintas, la de esta consola y la de la nube. Abre Resume y elige cuál conservar.\n\n"),
+        [PL_NEWS_OPEN] = N("%s: no se ha podido poner la partida de la nube. Abre el juego una vez, ciérralo y abre Resume.\n\n"),
+        [PL_NEWS_PAIR] = N("Esta consola ya no puede guardar en la nube. Abre Resume, ve a Ajustes, Servidor, y conéctala otra vez.\n\n"),
+        [PL_NEWS_LUMA] = N("Ya está disponible Luma %s, pero el arranque automático de Resume aún no es compatible. Si actualizas Luma, se desactivará hasta que haya un Resume compatible.\n\n"),
     };
     static char text[1200], name[100];
     u32 count = s_newsCount;

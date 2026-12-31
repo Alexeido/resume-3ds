@@ -48,7 +48,9 @@ void uiIcon(Icon i, float x, float y, float size, u32 color);
 void uiLogo(float x, float y); // white, at its own size: 113x22
 void uiSpinner(float cx, float cy, float size, u32 color);
 
-// Console pictures (designs.h). -1: no picture, an icon is shown.
+// Console pictures (designs.h), or the one of a PC. -1: no picture, an icon is shown.
+#define DESIGN_PC 0x10000
+static inline bool uiIsPc(int design) { return design >= DESIGN_PC; }
 void uiConsole(int design, float x, float y, float size);
 void uiConsoleBig(int design, float x, float y); // 232x104, closed and open
 int uiDesign(const char *slug);

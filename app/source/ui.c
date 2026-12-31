@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "designs.h"
+#include "pcs.h"
 
 #include <math.h>
 
@@ -9,7 +10,7 @@
 
 static C3D_RenderTarget *s_top, *s_bot;
 static C2D_TextBuf s_buf;
-static C2D_SpriteSheet s_art, s_consoles, s_big;
+static C2D_SpriteSheet s_art, s_consoles, s_pcs, s_big;
 static int s_bigFor = -1;
 
 bool uiInit(void)
@@ -23,13 +24,15 @@ bool uiInit(void)
     s_buf = C2D_TextBufNew(8192);
     s_art = C2D_SpriteSheetLoad("romfs:/ui.t3x");
     s_consoles = C2D_SpriteSheetLoad("romfs:/consoles.t3x");
-    return s_consoles && C2D_SpriteSheetCount(s_consoles) == DESIGN_COUNT && s_top && s_bot && s_buf && s_art && C2D_SpriteSheetCount(s_art) == I_COUNT;
+    s_pcs = C2D_SpriteSheetLoad("romfs:/pcs.t3x");
+    return s_consoles && C2D_SpriteSheetCount(s_consoles) == DESIGN_COUNT && s_pcs && C2D_SpriteSheetCount(s_pcs) == PC_COUNT && s_top && s_bot && s_buf && s_art && C2D_SpriteSheetCount(s_art) == I_COUNT;
 }
 
 void uiExit(void)
 {
     if (s_art) C2D_SpriteSheetFree(s_art);
     if (s_consoles) C2D_SpriteSheetFree(s_consoles);
+    if (s_pcs) C2D_SpriteSheetFree(s_pcs);
     if (s_big) C2D_SpriteSheetFree(s_big);
     C2D_TextBufDelete(s_buf);
     C2D_Fini();
@@ -93,8 +96,48 @@ void uiIcon(Icon i, float x, float y, float size, u32 color)
 
 void uiLogo(float x, float y) { C2D_DrawImageAt(C2D_SpriteSheetGetImage(s_art, I_LOGO), x, y, Z, NULL, 1, 1); }
 
+// A PC is drawn in layers: see app/art/pcs.py. In its number: shape, color, lights and system.
+#define PC_OF(form, color, light, sys) (DESIGN_PC | (form) | (color) << 3 | (light) << 5 | (sys) << 9)
+
+static int pcDesign(const char *slug)
+{
+    char form[10], color[10], sys[16], window, light;
+    int f = 0, c = 0, s = 0;
+    // One from a newer version than this one is still a PC.
+    if (sscanf(slug, "pc-%9[a-z]-%9[a-z]-%c%c-%15[a-z0-9]", form, color, &window, &light, sys) != 5) return PC_OF(0, 2, 0, PC_SYSTEMS);
+    while (f < PC_FORMS && strcmp(g_pcForms[f], form) != 0) f++;
+    while (c < 3 && strcmp(g_pcColors[c], color) != 0) c++;
+    while (s < PC_SYSTEMS && strcmp(g_pcSystems[s], sys) != 0) s++; // if it isn't there, without a logo
+    const char *l = strchr(g_pcLights, light);
+    if (f == PC_FORMS) f = 0;
+    if (f == 0 && window == '1') f = PC_FORMS - 1;
+    return PC_OF(f, c < 3 ? c : 2, l ? (int)(l - g_pcLights) : 0, s);
+}
+
+static void pcLayer(int i, float x, float y, float size, const C2D_ImageTint *t)
+{
+    C2D_Image img = C2D_SpriteSheetGetImage(s_pcs, i);
+    C2D_DrawImageAt(img, x, y, Z, t, size / img.subtex->width, size / img.subtex->width);
+}
+
+static void drawPc(int d, float x, float y, float size)
+{
+    int form = d & 7, color = d >> 3 & 3, light = d >> 5 & 15, sys = d >> 9 & 63;
+    const float *logo = g_pcLogos[form], k = size / 48;
+    pcLayer((form * 3 + color) * 2 + (light != 0), x, y, size, NULL);
+    if (light && !g_pcLights[light + 1]) pcLayer(PC_RAINBOW + form, x, y, size, NULL);
+    else if (light) {
+        u32 c = g_pcTints[light];
+        C2D_ImageTint t;
+        C2D_PlainImageTint(&t, C2D_Color32(c >> 16, c >> 8 & 255, c & 255, 255), 1.0f);
+        pcLayer(PC_LIGHT + form, x, y, size, &t);
+    }
+    if (sys < PC_SYSTEMS) pcLayer(PC_LOGO + sys, x + logo[0] * k, y + logo[1] * k, logo[2] * k, NULL);
+}
+
 void uiConsole(int d, float x, float y, float size)
 {
+    if (uiIsPc(d)) { drawPc(d, x, y, size); return; }
     if (d < 0 || d >= DESIGN_COUNT) { uiIcon(I_CONSOLE, x + size * .15f, y + size * .15f, size * .7f, COL_DIM); return; }
     C2D_DrawImageAt(C2D_SpriteSheetGetImage(s_consoles, d), x, y, Z, NULL, size / 48, size / 48);
 }
@@ -108,13 +151,13 @@ void uiConsoleBig(int d, float x, float y)
         s_big = C2D_SpriteSheetLoad(path);
         s_bigFor = d;
     }
-    if (s_big && d >= 0) C2D_DrawImageAt(C2D_SpriteSheetGetImage(s_big, 0), x, y, Z, NULL, 1, 1);
+    if (s_big && d == s_bigFor) C2D_DrawImageAt(C2D_SpriteSheetGetImage(s_big, 0), x, y, Z, NULL, 1, 1);
 }
 
 int uiDesign(const char *slug)
 {
     for (int i = 0; i < DESIGN_COUNT; i++) if (strcmp(g_designs[i].slug, slug) == 0) return i;
-    return -1;
+    return strncmp(slug, "pc-", 3) == 0 ? pcDesign(slug) : -1;
 }
 
 void uiRound(float x, float y, float w, float h, float r, u32 color)

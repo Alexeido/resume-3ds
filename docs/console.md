@@ -241,7 +241,7 @@ If you updated before that, *Comprobar* (Check), in *Luma3DS*, asks the same thi
 Turning autostart off before updating Luma is still the safest way: a very different Luma could fail before
 `pm.cxi` gets to check anything.
 
-If something fails, *Informar de un fallo* (Report a problem), in the settings, sends the log to this repository as an
+If something fails, *Informar de un error* (Report a problem), in the settings, sends the log to this repository as an
 issue, under your GitHub username. **It is public.** It carries the errors, the model, your consoles' names and the IDs of the
 games you sync, but not your saves, the access to your account, the console's address or your server's. The same version on the same
 console keeps adding to its issue. It needs automatic GitHub: with another option, the app says how to do it by hand.

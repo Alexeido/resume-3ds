@@ -303,7 +303,7 @@ bool gamesToggle(Title *t, const char **error)
     *error = T("No se pudo leer la lista de juegos de la SD.");
     if (!gamesLoadSelection()) return false; // the module may have changed it
     bool was = gamesChosen(t);
-    *error = T("Ya hay 256 juegos marcados: es el máximo.");
+    *error = T("Ya hay 256 juegos marcados, que es el máximo.");
     if (was) ssListRemove(&g_sel, t->id);
     else if (!ssListAdd(&g_sel, t->id)) return false;
     if (gamesSaveSelection()) return true;
