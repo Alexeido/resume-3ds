@@ -1427,6 +1427,11 @@ int main(int argc, char **argv)
     }
     if (g_paired) gamesLoadCloudFile();
     gamesLoadStates();
+    char about[64], old[64] = "";
+    int len = snprintf(about, sizeof(about), "Resume %s, %s", VERSION, modelName());
+    FILE *f = fopen(SD(SS_ABOUT_FILE), "r");
+    if (f) { if (!fgets(old, sizeof(old), f)) old[0] = '\0'; fclose(f); }
+    if (strcmp(old, about) != 0) writeAtomic(SD(SS_ABOUT_FILE), about, len);
     bool updated = moduleUpdate();
     moduleRefresh();
     g_app.city = clockCity();

@@ -62,7 +62,7 @@ Result srvGetServiceHandle(Handle *h, const char *n) { (void)n; *h = 1; return 0
 static int s_subs;
 Result srvSubscribe(u32 i) { (void)i; s_subs++; return 0; } Result srvUnsubscribe(u32 i) { (void)i; s_subs--; return 0; }
  Result srvReceiveNotification(u32 *i) { *i = (u32)*s_script++; return 0; } Result srvEnableNotification(Handle *h) { (void)h; return 0; }
-u64 osGetTime(void) { return 0; } u32 osGetMemRegionFree(int r) { (void)r; return 0; }
+u64 osGetTime(void) { return 0; } u8 osGetWifiStrength(void) { return 0; } u32 osGetMemRegionFree(int r) { (void)r; return 0; }
 Thread threadCreate(void (*f)(void *), void *a, size_t s, int p, int c, bool d) { (void)f; (void)a; (void)s; (void)p; (void)c; (void)d; return 0; }
 Result threadJoin(Thread t, u64 n) { (void)t; (void)n; return 0; } FS_Path fsMakePath(int t, const void *p) { return (FS_Path){t, 0, p}; }
 // The SD card: only games.txt exists.

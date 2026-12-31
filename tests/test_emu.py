@@ -1,7 +1,7 @@
 """The engine built for the 3DS, in the Azahar emulator, against the real server.
 Usage: test_emu.py FRONTEND azahar_libretro.so build/emu_engine.3dsx build/simcon
 (FRONTEND is tests/emu_frontend.c compiled; the core comes from Azahar's releases)"""
-import os, shutil, subprocess, sys, tempfile, time
+import os, re, shutil, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
@@ -90,6 +90,7 @@ def module():
     root = TMP / "modulo"
     sd = root / "Azahar/sdmc"
     (sd / "3ds/SaveSync").mkdir(parents=True)
+    (sd / "3ds/SaveSync/about.txt").write_text("Resume 9.8.7, 2DS")
     r = subprocess.run([FE, CORE, str(Path(APP).parent / "emu_module.3dsx"), str(root), f"until:{sd / 'emu.out'}:2500"],
                        capture_output=True, text=True, errors="replace", timeout=50)
     assert (sd / "emu.out").exists(), r.stderr[-1500:]
@@ -97,6 +98,9 @@ def module():
     assert end["connected"] == end["passes"] == end["over"] == "1" and int(end["answers"]) > 0, end
     log = (sd / "3ds/SaveSync/log.txt").read_text()
     assert "iniciado" in log and "falta emparejar" in log and "detenido" in log, log
+    assert re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d ---- iniciado, Resume 9\.8\.7, 2DS, Luma ", log), log
+    assert abs((datetime.strptime(log[:10], "%Y-%m-%d") - datetime.now()).days) < 2, log
+    print("  " + log.splitlines()[0])
     print("  whole module: starts, answers and exits")
 
 

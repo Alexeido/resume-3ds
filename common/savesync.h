@@ -16,6 +16,7 @@
 #define SS_GAMES_FILE   SS_DIR "/games.txt"    // selected games, one Title ID per line
 #define SS_LOG_FILE     SS_DIR "/log.txt"
 #define SS_LOG_OLD      SS_DIR "/log.old.txt"
+#define SS_ABOUT_FILE   SS_DIR "/about.txt"    // version of the app and model of the console, for the log: the app writes it
 #define SS_DISABLE_FILE SS_DIR "/disabled"     // if it exists, the sysmodule exits on its own
 
 #define SS_NOLIVE_FILE  SS_DIR "/live.off"     // if it exists, nothing is uploaded while playing or on closing the lid

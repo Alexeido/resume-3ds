@@ -34,7 +34,7 @@ Result svcWaitSynchronization(Handle h, s64 ns); Result svcCloseHandle(Handle h)
 Result svcGetSystemInfo(s64 *o, u32 a, s32 b); Result svcReplyAndReceive(s32 *i, const Handle *h, s32 n, Handle r);
 Result svcAcceptSession(Handle *s, Handle p); Result svcCreatePort(Handle *s, Handle *c, const char *n, s32 m);
 Result srvGetServiceHandle(Handle *h, const char *n); void srvSetBlockingPolicy(bool b); Result srvSubscribe(u32 id);
-Result srvReceiveNotification(u32 *id); Result srvEnableNotification(Handle *h); u64 osGetTime(void); u32 osGetMemRegionFree(int r);
+Result srvReceiveNotification(u32 *id); Result srvEnableNotification(Handle *h); u64 osGetTime(void); u8 osGetWifiStrength(void); u32 osGetMemRegionFree(int r);
 Thread threadCreate(void (*f)(void *), void *a, size_t s, int p, int c, bool d); Result threadJoin(Thread t, u64 ns);
 FS_Path fsMakePath(int t, const void *p);
 Result FSUSER_OpenFile(Handle *h, FS_Archive a, FS_Path p, u32 f, u32 at); Result FSFILE_Close(Handle h);

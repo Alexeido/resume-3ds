@@ -268,8 +268,12 @@ static u32 readFile(const char *path, char *buf, u32 cap)
 void logV(const char *fmt, va_list ap)
 {
     static char line[240];
-    u32 secs = (u32)((osGetTime() / 1000) % 86400);
-    int n = sniprintf(line, sizeof(line), "%02lu:%02lu:%02lu ", secs / 3600, secs / 60 % 60, secs % 60);
+    u64 time = osGetTime() / 1000; // since 1900
+    u32 secs = (u32)(time % 86400), day = (u32)(time / 86400) + 693901; // since March 1st of the year 0
+    u32 doe = day % 146097, yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    u32 doy = doe - (365 * yoe + yoe / 4 - yoe / 100), m5 = (5 * doy + 2) / 153, month = m5 < 10 ? m5 + 3 : m5 - 9;
+    int n = sniprintf(line, sizeof(line), "%04lu-%02lu-%02lu %02lu:%02lu:%02lu ", day / 146097 * 400 + yoe + (month < 3), month,
+                      doy - (153 * m5 + 2) / 5 + 1, secs / 3600, secs / 60 % 60, secs % 60);
     int m = vsniprintf(line + n, sizeof(line) - n - 1, fmt, ap);
     if (m < 0) return;
     n += m;
@@ -410,7 +414,7 @@ static void doSync(Op op, u64 only)
     SsResult r = ssSync(only, &pending);
     if (op == OP_APP) bumpEpoch();
     static SsResult lastLogged = SS_OK;
-    if (r != lastLogged) logLine("sincronizar: %s", ssResultText(r));
+    if (r != lastLogged) logLine("sincronizar: %s (wifi %u de 3)", ssResultText(r), osGetWifiStrength());
     lastLogged = r;
     // Not with a game open, whose Wi-Fi it is, nor with the lid closing, when there is no time.
     LightLock_Lock(&g_lock);
@@ -501,7 +505,9 @@ static void worker(void *arg)
     for (int i = 0; i < 5 && !hook; i++) { if (i) svcSleepThread(200 * 1000 * 1000LL); hook = hookPresent(); }
     g_hook = hook;
     reloadList();
-    logLine("---- iniciado, Luma %lu.%lu.%lu, pm modificado: %s, libre BASE=%luK SYSTEM=%luK",
+    char about[64];
+    about[readFile(SS_ABOUT_FILE, about, sizeof(about) - 1)] = '\0';
+    logLine("---- iniciado, %s, Luma %lu.%lu.%lu, pm modificado: %s, libre BASE=%luK SYSTEM=%luK", about[0] ? about : "Resume ?",
             (u32)val >> 24, ((u32)val >> 16) & 0xFF, ((u32)val >> 8) & 0xFF, hook ? "si" : "no",
             osGetMemRegionFree(MEMREGION_BASE) / 1024, osGetMemRegionFree(MEMREGION_SYSTEM) / 1024);
     refreshRunning("inicio");

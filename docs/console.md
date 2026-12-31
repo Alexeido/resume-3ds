@@ -241,6 +241,7 @@ If you updated before that, *Comprobar* (Check), in *Luma3DS*, asks the same thi
 Turning autostart off before updating Luma is still the safest way: a very different Luma could fail before
 `pm.cxi` gets to check anything.
 
-The log is in `/3ds/SaveSync/log.txt`. The app's connection errors are in `/3ds/SaveSync/red.txt`, and
+The log is in `/3ds/SaveSync/log.txt`: the version, the console model, and what the cloud answers when it
+rejects a save. Past 256 KB it becomes `log.old.txt` and starts again. The app's connection errors are in `/3ds/SaveSync/red.txt`, and
 its exchanges with the module in `modulo.txt`. `server.txt` contains the console's key: don't share it.
 If you lose the SD card, remove the console from the web page.
