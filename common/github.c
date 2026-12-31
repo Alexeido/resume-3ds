@@ -632,7 +632,10 @@ static SsResult commit(const GhPlan *p, bool *stale)
     o.measure = false;
     SsResult r = ghCall(&c, &status);
     if (r != SS_OK) return r;
-    if (status != 200) return ghFailed(status);
+    if (status != 200) {
+        plLog("GitHub no lo ha guardado: %d (%lu KB)", status, (unsigned long)(o.len / 1024));
+        return ghFailed(status);
+    }
     if (reply.oid[0]) { strcpy(s_head, reply.oid); return SS_OK; }
     if (strcmp(reply.type, "STALE_DATA") == 0) { *stale = true; return SS_OK; }
     plLog("GitHub no lo ha guardado: %s %s", reply.type, reply.text);

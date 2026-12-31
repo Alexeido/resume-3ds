@@ -1,4 +1,5 @@
 // Minimal libretro frontend without a screen: fe core.so content save_dir script...
+// MODEL="Old 3DS" in the environment imitates that one. It only has its real 64 MB with a .cxi made with app/app.rsf.
 //   w:N frames | until:file:N | k:BUTTON | t:x:y | shot:file.ppm
 #include <dlfcn.h>
 #include <stdarg.h>
@@ -16,6 +17,7 @@ static bool env(unsigned c,void*d){
  case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT: fmt=*(int*)d; return true;
  case RETRO_ENVIRONMENT_GET_VARIABLE:{ struct retro_variable*v=d; v->value=NULL;
   if(strstr(v->key,"graphics_api"))v->value="Software";
+  if(getenv("MODEL")&&strstr(v->key,"is_new_3ds"))v->value=getenv("MODEL");
   if(strstr(v->key,"language"))v->value="Spanish";
   return v->value!=NULL;}
  case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE: *(bool*)d=false; return true;
