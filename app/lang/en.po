@@ -37,6 +37,33 @@ msgstr "Couldn't save the list on the SD card."
 msgid "No hay memoria para conectar."
 msgstr "Not enough memory to connect."
 
+msgid "Enviando el informe..."
+msgstr "Sending the report..."
+
+msgid "Informar de un fallo"
+msgstr "Report a problem"
+
+msgid "Entendido"
+msgstr "Got it"
+
+msgid "Desde el móvil o el PC, abre una issue en github.com/%s y adjunta el archivo /3ds/SaveSync/log.txt de la SD. Solo ese: en los demás está el acceso a tu cuenta."
+msgstr "On your phone or PC, open an issue at github.com/%s and attach only /3ds/SaveSync/log.txt from the SD card. The other files hold the access to your account."
+
+msgid "Enviar"
+msgstr "Send"
+
+msgid "Se publica en la página de Resume en GitHub, con tu usuario. Lo puede ver cualquiera: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No lleva tus partidas ni el acceso a tu cuenta."
+msgstr "It is posted on Resume's GitHub page under your username, for anyone to see: the errors, the model, your consoles' names and your games. Not your saves or the access to your account."
+
+msgid "No se pudo enviar: %s."
+msgstr "Couldn't send it: %s."
+
+msgid "Enviado"
+msgstr "Sent"
+
+msgid "Gracias. Es la issue %lu de github.com/%s. Si quieres contar qué pasó, escríbelo ahí."
+msgstr "Thank you. It is issue %lu at github.com/%s. If you want to say what happened, write it there."
+
 msgid "Mirando tu cuenta..."
 msgstr "Checking your account..."
 
@@ -133,9 +160,6 @@ msgstr "Couldn't check: %s."
 msgid "Todavía no está disponible"
 msgstr "Not available yet"
 
-msgid "Entendido"
-msgstr "Got it"
-
 msgid "El arranque automático no vale para Luma %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
 msgstr "Autostart doesn't work with Luma %s.\n\nTell @minepejpg on Twitter so that it gets updated. In the meantime, open Resume and press \uE003 to sync."
 
@@ -177,6 +201,15 @@ msgstr "Your Luma has changed"
 
 msgid "Ahora tienes la %s y el arranque automático se ha desactivado.\n\nResume puede mirar en GitHub si vale también para la tuya."
 msgstr "You now have %s, and autostart has been turned off.\n\nResume can look up on GitHub whether it works with yours too."
+
+msgid "No terminó"
+msgstr "Didn't finish"
+
+msgid "Informar"
+msgstr "Report"
+
+msgid "Ha fallado: %s.\n\nSi se repite, puedes enviar un informe para que se arregle."
+msgstr "It failed: %s.\n\nIf it keeps happening, you can send a report so it gets fixed."
 
 msgid "No terminó: %s."
 msgstr "Didn't finish: %s."
@@ -594,6 +627,9 @@ msgstr "There is a new version: %s"
 
 msgid "Tienes la %s"
 msgstr "You have %s"
+
+msgid "Envía el registro de esta consola"
+msgstr "Sends this console's log"
 
 msgid "El de la consola"
 msgstr "Same as the console"

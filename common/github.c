@@ -106,7 +106,7 @@ bool ghCollect(void *text, const void *data, uint32_t len)
 
 static bool tokenOk(const char *s) { return *s && strspn(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.") == strlen(s); }
 
-static bool loadTokens(void)
+bool ghLoadTokens(void)
 {
     static char b[1600];
     PlFile f;
@@ -155,7 +155,7 @@ static SsResult renew(void)
     static GhJson j;
     int status;
     strcpy(old, g_ghAccess);
-    if (!s_unsaved && loadTokens() && strcmp(old, g_ghAccess) != 0) return SS_OK; // the other one already did it
+    if (!s_unsaved && ghLoadTokens() && strcmp(old, g_ghAccess) != 0) return SS_OK; // the other one already did it
     if (strcmp(g_ghRefresh, "-") == 0 || !g_ghRefresh[0]) return SS_ERR_AUTH;
     memset(got, 0, sizeof(got));
     memset(&j, 0, sizeof(j));
@@ -176,7 +176,7 @@ static SsResult renew(void)
     }
     for (int i = 0; i < 4 && !s_unsaved; i++) {
         if (!nap(700)) return SS_CANCELLED;
-        if (loadTokens() && strcmp(old, g_ghAccess) != 0) return SS_OK;
+        if (ghLoadTokens() && strcmp(old, g_ghAccess) != 0) return SS_OK;
     }
     return SS_ERR_AUTH;
 }
@@ -861,7 +861,7 @@ static SsResult getSave(const SsReq *q, uint64_t tid, uint32_t version, int *sta
 
 SsResult ghHello(const SsConfig *cfg)
 {
-    if (!loadTokens()) return SS_ERR_AUTH;
+    if (!ghLoadTokens()) return SS_ERR_AUTH;
     ghUse(cfg);
     SsResult r = ghLoad(true);
     // A different index in the same place (the repository was deleted and created again): its

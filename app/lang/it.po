@@ -37,6 +37,33 @@ msgstr "Impossibile salvare l'elenco sulla scheda SD."
 msgid "No hay memoria para conectar."
 msgstr "Memoria insufficiente per connettersi."
 
+msgid "Enviando el informe..."
+msgstr "Invio della segnalazione..."
+
+msgid "Informar de un fallo"
+msgstr "Segnala un problema"
+
+msgid "Entendido"
+msgstr "Ho capito"
+
+msgid "Desde el móvil o el PC, abre una issue en github.com/%s y adjunta el archivo /3ds/SaveSync/log.txt de la SD. Solo ese: en los demás está el acceso a tu cuenta."
+msgstr "Dal telefono o dal PC, apri una issue su github.com/%s e allega solo /3ds/SaveSync/log.txt della scheda SD. Negli altri file c'è l'accesso al tuo account."
+
+msgid "Enviar"
+msgstr "Invia"
+
+msgid "Se publica en la página de Resume en GitHub, con tu usuario. Lo puede ver cualquiera: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No lleva tus partidas ni el acceso a tu cuenta."
+msgstr "Viene pubblicata sulla pagina GitHub di Resume, a tuo nome e visibile a tutti: errori, modello, nomi delle tue console e giochi. Senza salvataggi né accesso al tuo account."
+
+msgid "No se pudo enviar: %s."
+msgstr "Impossibile inviare: %s."
+
+msgid "Enviado"
+msgstr "Inviata"
+
+msgid "Gracias. Es la issue %lu de github.com/%s. Si quieres contar qué pasó, escríbelo ahí."
+msgstr "Grazie. È la issue %lu su github.com/%s. Se vuoi raccontare cos'è successo, scrivilo lì."
+
 msgid "Mirando tu cuenta..."
 msgstr "Controllo del tuo account..."
 
@@ -133,9 +160,6 @@ msgstr "Controllo non riuscito: %s."
 msgid "Todavía no está disponible"
 msgstr "Non ancora disponibile"
 
-msgid "Entendido"
-msgstr "Ho capito"
-
 msgid "El arranque automático no vale para Luma %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
 msgstr "L'avvio automatico non va con Luma %s.\n\nAvvisa @minepejpg su Twitter perché lo aggiorni. Intanto apri Resume e premi \uE003 per sincronizzare."
 
@@ -177,6 +201,15 @@ msgstr "Hai cambiato Luma"
 
 msgid "Ahora tienes la %s y el arranque automático se ha desactivado.\n\nResume puede mirar en GitHub si vale también para la tuya."
 msgstr "Ora hai la %s e l'avvio automatico si è disattivato.\n\nResume può guardare su GitHub se va bene anche con la tua."
+
+msgid "No terminó"
+msgstr "Non completato"
+
+msgid "Informar"
+msgstr "Segnala"
+
+msgid "Ha fallado: %s.\n\nSi se repite, puedes enviar un informe para que se arregle."
+msgstr "Non riuscito: %s.\n\nSe succede ancora, puoi inviare una segnalazione perché venga corretto."
 
 msgid "No terminó: %s."
 msgstr "Non completato: %s."
@@ -594,6 +627,9 @@ msgstr "C'è una nuova versione: %s"
 
 msgid "Tienes la %s"
 msgstr "Hai la %s"
+
+msgid "Envía el registro de esta consola"
+msgstr "Invia il registro di questa console"
 
 msgid "El de la consola"
 msgstr "Quella della console"

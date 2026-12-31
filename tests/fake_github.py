@@ -41,6 +41,7 @@ class GitHub(ThreadingHTTPServer):
         self.access, self.refresh, self.pending = set(), set(), {}
         self.expiring, self.waits, self.deny, self.interval = True, 1, None, 5
         self.release = None     # (version, {file: contents}) published in any repository
+        self.issues = []        # where the app sends its reports: [title, body, comment...]
         self.before = None      # before(path): to step in halfway; returns a status, "cut" or "swallow"
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
@@ -189,6 +190,22 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(201, self.describe(gh.repos["ana/" + q["name"]]))
         if self.whole and url.path.startswith("/user/installations"):
             return self.reply(403, {"message": "You must authenticate with an access token authorized to a GitHub App"})
+        m = re.fullmatch(r"/repos/[^/]+/resume(?:-3ds)?/issues(?:/(\d+)/comments)?", url.path)
+        if m:
+            assert self.command == "POST"
+            q = json.loads(body.decode())
+            assert len(q["body"]) <= 65536
+            if not self.whole:
+                return self.reply(403, {"message": "Resource not accessible by integration"})
+            if m[1]:
+                assert set(q) == {"body"}
+                if int(m[1]) > len(gh.issues):
+                    return self.reply(404, {"message": "Not Found"})
+                gh.issues[int(m[1]) - 1].append(q["body"])
+                return self.reply(201, {"id": 5, "user": {"login": "ana", "number": 77}, "body": q["body"]})
+            assert set(q) == {"body", "title"}
+            gh.issues.append([q["title"], q["body"]])
+            return self.reply(201, {"id": 5, "user": {"login": "ana", "number": 77}, "labels": [{"number": 78}], "number": len(gh.issues), "title": q["title"], "body": q["body"]})
         m = re.fullmatch(r"/repos/([^/]+/[^/]+)", url.path)
         if m:
             repo = gh.repos.get(m[1])

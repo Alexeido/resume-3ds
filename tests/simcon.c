@@ -10,6 +10,7 @@
 #include "../common/plat.h"
 #ifdef ICONDB
 #include "../app/source/icondb.h"
+#include "../app/source/report.h"
 #endif
 
 int simWrites(void);
@@ -92,6 +93,18 @@ int main(int argc, char **argv)
         return r;
     }
 #ifdef ICONDB
+    if (argc == 3 && !strcmp(argv[1], "report")) { // report ABOUT: prints the status and the number
+        static char b[2048];
+        SsConfig c;
+        PlFile f;
+        uint32_t n, number;
+        int status = 0;
+        if (!plOpenRead(SS_CONFIG_FILE, &f, &n) || n > sizeof(b) || !plRead(f, 0, b, n) || !ssConfigParse(&c, b, n)) return SS_NOT_PAIRED;
+        plClose(f);
+        SsResult r = reportSend(&c, argv[2], &status, &number);
+        printf("report %d %lu\n", status, (unsigned long)number);
+        return r;
+    }
     if (argc >= 5 && !strcmp(argv[1], "dbicon")) { // dbicon LIST OUT TID...: each public icon, as status and pixels
         FILE *out = fopen(argv[3], "wb");
         SsResult r = dbLoad(argv[2]) && out ? SS_OK : SS_ERR_IO;

@@ -6,7 +6,8 @@ files only have the first one for now.
 **Automatic GitHub** (*GitHub automático*). Scan the QR code with your phone, sign in to your account
 and type the code. The app creates a private repository, `resume-3ds-saves`, on its own, and there is
 nothing else to do. In exchange, the access covers **all your repositories** (read and change, not
-delete) and is stored on the SD card.
+delete) and is stored on the SD card. Outside that repository, it is only used if you
+[report a problem](console.md), to open an issue here with your username.
 
 **GitHub, one repository** (*GitHub, un repositorio*). It takes a little longer, but the access is
 only for that repository:

@@ -13,6 +13,7 @@
 #include "module.h"
 #include "net.h"
 #include "plat.h"
+#include "report.h"
 #include "sha256.h"
 #include "ui.h"
 #include "update.h"
@@ -422,6 +423,7 @@ static SsResult work(Job *j)
         j->on = same;
         return r;
     }
+    if (j->kind == JOB_REPORT) return reportSend(&j->cfg, j->addr, &j->status, &j->made);
     if (j->kind == JOB_GHJOIN) {
         SsConfig old = j->cfg;
         return ghJoin(&j->repo, j->name, old.repo[0] ? &old : NULL, &j->cfg);

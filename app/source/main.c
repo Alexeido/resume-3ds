@@ -103,6 +103,46 @@ static void runJob(const Job *j, const char *busy)
     g_app.busy = busy; // NULL: in the background, the app can still be used
 }
 
+// ---- Reporting a problem ----
+
+static const char *modelName(void);
+static void aboutText(char *out, size_t cap) { snprintf(out, cap, "Resume %s, %s", VERSION, modelName()); }
+
+static void sendReport(void)
+{
+    Job j = {.kind = JOB_REPORT, .cfg = g_cfg};
+    aboutText(j.addr, sizeof(j.addr));
+    runJob(&j, T("Enviando el informe..."));
+}
+
+static void reportByHand(void)
+{
+    askUser(T("Informar de un fallo"), T("Entendido"), NULL,
+            T("Desde el móvil o el PC, abre una issue en github.com/%s y adjunta el archivo /3ds/SaveSync/log.txt de la SD. Solo ese: en los demás está el acceso a tu cuenta."), APP_REPO);
+}
+
+static void askReport(void)
+{
+    if (!g_paired || !g_cfg.repo[0]) { reportByHand(); return; }
+    askUser(T("Informar de un fallo"), T("Enviar"), sendReport,
+            T("Se publica en la página de Resume en GitHub, con tu usuario. Lo puede ver cualquiera: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No lleva tus partidas ni el acceso a tu cuenta."));
+}
+
+// Without internet or without access to the account it could not be sent, and the user can fix that.
+static bool worthReporting(SsResult r) { return r == SS_ERR_SERVER || r == SS_ERR_PROTO || r == SS_ERR_IO || r == SS_ERR_SAVE; }
+
+static void offerReport(SsResult r)
+{
+    askUser(T("No terminó"), T("Informar"), askReport, T("Ha fallado: %s.\n\nSi se repite, puedes enviar un informe para que se arregle."), T(ssResultText(r)));
+}
+
+static void reportDone(const Job *j)
+{
+    if (j->result != SS_OK) say(COL_BAD, T("No se pudo enviar: %s."), whyNot(j));
+    else if (j->status != 201) reportByHand(); // the access is only for one repository, or GitHub doesn't take it
+    else askUser(T("Enviado"), T("Entendido"), NULL, T("Gracias. Es la issue %lu de github.com/%s. Si quieres contar qué pasó, escríbelo ahí."), j->made, APP_REPO);
+}
+
 static void startJob(JobKind kind, const char *busy, u32 version)
 {
     Job j = {.kind = kind, .cfg = g_cfg, .version = version};
@@ -495,6 +535,7 @@ static void pollSync(void)
         none += t->st.status == ST_NONE;
     }
     if (!r.ok) say(COL_BAD, "%s", r.msg);
+    else if (worthReporting(r.result)) offerReport(r.result);
     else if (r.result != SS_OK) say(COL_BAD, T("No terminó: %s."), T(ssResultText(r.result)));
     else if (conflicts) say(COL_WARN, T("Hay %lu juego(s) con dos partidas distintas. Ábrelos con A y elige una."), conflicts);
     else if (!chosen) say(COL_WARN, T("No hay ningún juego marcado. Márcalos con X."));
@@ -728,6 +769,7 @@ static void jobDone(const Job *j)
     char addr[96];
     g_app.busy = NULL;
     if (j->kind == JOB_LUMA) { lumaChecked(j); return; }
+    if (j->kind == JOB_REPORT) { reportDone(j); return; }
     if (j->kind == JOB_OVERVIEW) { accountDone(j); return; }
     if (j->kind == JOB_ICONS) { s_icons = j->result == SS_CANCELLED; return; } // something else came first: go on later
     if (j->kind == JOB_UPLOOK) { updateFound(j); return; }
@@ -769,7 +811,8 @@ static void jobDone(const Job *j)
             ssFormatAddress(&s_newCfg, addr, sizeof(addr));
             askUser(T("No ha funcionado"), T("Guardar igual"), saveAddress, T("%s: %s.\n\n¿Guardar esta dirección de todas formas?"),
                     addr, whyNot(j));
-        } else say(COL_BAD, T("No se pudo: %s."), whyNot(j));
+        } else if (worthReporting(j->result)) offerReport(j->result);
+        else say(COL_BAD, T("No se pudo: %s."), whyNot(j));
         if (j->kind == JOB_HISTORY && g_app.screen == S_HISTORY && !g_historyCount) g_app.screen = S_GAME;
         return;
     }
@@ -845,6 +888,7 @@ static void rowsGame(const Title *t)
         r = add(A_UNDO, I_UNDO, COL_SUN, T("Deshacer la última descarga"));
         snprintf(r->sub, sizeof(r->sub), T("Recupera la copia guardada en la SD"));
     }
+    if (on && t->st.status == ST_ERROR) add(A_REPORT, I_WARN, COL_BAD, T("Informar de un fallo"));
 }
 
 static void rowsHistory(void)
@@ -1016,6 +1060,8 @@ static void rowsSettings(void)
     r = add(A_UPDATE, I_DOWN, g_newVersion[0] ? COL_WARN : COL_MAIN, T("Actualizar Resume"));
     if (g_newVersion[0]) snprintf(r->sub, sizeof(r->sub), T("Hay una versión nueva: %s"), g_newVersion);
     else snprintf(r->sub, sizeof(r->sub), T("Tienes la %s"), VERSION);
+    r = add(A_REPORT, I_WARN, COL_ROSE, T("Informar de un fallo"));
+    snprintf(r->sub, sizeof(r->sub), T("Envía el registro de esta consola"));
 }
 
 static void rowsLang(void)
@@ -1191,6 +1237,7 @@ static void act(const Row *r)
     case A_TEST: startJob(JOB_TEST, T("Probando la conexión..."), 0); break;
     case A_AUTO: setAuto(); break;
     case A_LUMA: lumaTalk(); break;
+    case A_REPORT: askReport(); break;
     case A_LIVE: toggleLive(); break;
     case A_MUSIC: toggleMusic(); break;
     case A_SOUND: toggleSound(); break;
@@ -1428,10 +1475,10 @@ int main(int argc, char **argv)
     if (g_paired) gamesLoadCloudFile();
     gamesLoadStates();
     char about[64], old[64] = "";
-    int len = snprintf(about, sizeof(about), "Resume %s, %s", VERSION, modelName());
+    aboutText(about, sizeof(about));
     FILE *f = fopen(SD(SS_ABOUT_FILE), "r");
     if (f) { if (!fgets(old, sizeof(old), f)) old[0] = '\0'; fclose(f); }
-    if (strcmp(old, about) != 0) writeAtomic(SD(SS_ABOUT_FILE), about, len);
+    if (strcmp(old, about) != 0) writeAtomic(SD(SS_ABOUT_FILE), about, strlen(about));
     bool updated = moduleUpdate();
     moduleRefresh();
     g_app.city = clockCity();

@@ -57,6 +57,7 @@ typedef struct {
 } GhCall;
 SsResult ghCall(const GhCall *c, int *status);
 SsResult ghFailed(int status); // what a status other than 200 means
+bool ghLoadTokens(void); // before any ghCall that isn't part of a normal request
 bool ghSaveTokens(void);
 
 // JSON scanner: reports each single value, with its key and depth.

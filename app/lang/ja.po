@@ -37,6 +37,33 @@ msgstr "リストをSDカードに保存できませんでした。"
 msgid "No hay memoria para conectar."
 msgstr "メモリが足りず、接続できません。"
 
+msgid "Enviando el informe..."
+msgstr "レポートを送信中..."
+
+msgid "Informar de un fallo"
+msgstr "問題を報告"
+
+msgid "Entendido"
+msgstr "わかった"
+
+msgid "Desde el móvil o el PC, abre una issue en github.com/%s y adjunta el archivo /3ds/SaveSync/log.txt de la SD. Solo ese: en los demás está el acceso a tu cuenta."
+msgstr "スマホかPCで github.com/%s にIssueを作成し、SDカードの /3ds/SaveSync/log.txt を添付してください。添付するのはこのファイルだけです。ほかのファイルにはアカウントへのアクセス情報が入っています。"
+
+msgid "Enviar"
+msgstr "送信"
+
+msgid "Se publica en la página de Resume en GitHub, con tu usuario. Lo puede ver cualquiera: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No lleva tus partidas ni el acceso a tu cuenta."
+msgstr "GitHubのResumeのページに、あなたのユーザー名で公開されます。エラー、機種、本体の名前、同期しているゲームはだれでも見られます。セーブデータとアカウントへのアクセス情報は含まれません。"
+
+msgid "No se pudo enviar: %s."
+msgstr "送信できませんでした: %s。"
+
+msgid "Enviado"
+msgstr "送信しました"
+
+msgid "Gracias. Es la issue %lu de github.com/%s. Si quieres contar qué pasó, escríbelo ahí."
+msgstr "ありがとうございます。Issue %lu (github.com/%s) です。くわしい状況はそこに書いてください。"
+
 msgid "Mirando tu cuenta..."
 msgstr "アカウントを確認中..."
 
@@ -133,9 +160,6 @@ msgstr "確認できませんでした: %s。"
 msgid "Todavía no está disponible"
 msgstr "まだ対応していません"
 
-msgid "Entendido"
-msgstr "わかった"
-
 msgid "El arranque automático no vale para Luma %s.\n\nAvisa a @minepejpg en Twitter para que lo actualice. Mientras tanto, abre Resume y pulsa \uE003 para sincronizar."
 msgstr "Luma %sでは自動起動を使えません。\n\nTwitterで@minepejpgに知らせてください。それまでは、Resumeを開いて\uE003を押すと同期できます。"
 
@@ -177,6 +201,15 @@ msgstr "Lumaが変わりました"
 
 msgid "Ahora tienes la %s y el arranque automático se ha desactivado.\n\nResume puede mirar en GitHub si vale también para la tuya."
 msgstr "現在のLumaは%sです。自動起動はオフになりました。\n\n引き続き使えるかどうか、ResumeがGitHubで確認できます。"
+
+msgid "No terminó"
+msgstr "完了しませんでした"
+
+msgid "Informar"
+msgstr "報告"
+
+msgid "Ha fallado: %s.\n\nSi se repite, puedes enviar un informe para que se arregle."
+msgstr "失敗しました: %s。\n\nくり返し起きる場合は、修正のためにレポートを送信できます。"
 
 msgid "No terminó: %s."
 msgstr "完了しませんでした: %s。"
@@ -594,6 +627,9 @@ msgstr "新しいバージョン: %s"
 
 msgid "Tienes la %s"
 msgstr "今のバージョン: %s"
+
+msgid "Envía el registro de esta consola"
+msgstr "この本体のログを送信します"
 
 msgid "El de la consola"
 msgstr "本体と同じ"

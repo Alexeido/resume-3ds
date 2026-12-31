@@ -1,7 +1,7 @@
 # Runs inside the container (see build.sh).
 .DEFAULT_GOAL := all
 # Shown in the app's settings and stored in the .cia. Release tags are v$(VERSION).
-VERSION := 0.5.2
+VERSION := 0.5.3
 # Where the app looks for new versions.
 REPO    := Alexeido/resume-3ds
 # Certificates are never checked against a date before this one (common/net.c): 2026-12-30. It is fixed, and
@@ -219,7 +219,7 @@ test-sync: $(B)/bear_host.a
 	python3 -B tests/test_sync.py $(B)/simcon
 # Against a fake GitHub (tests/fake_github.py).
 test-github: $(B)/bear_host.a $(STB)/stb_image.h $(B)/romfs/icondb.bin
-	gcc $(HOSTCF) -DICONDB -Icommon -I$(BEAR)/inc -I$(STB) tests/simcon.c app/source/icondb.c tests/plat_host.c common/github_app.c $(CORE) $(B)/bear_host.a -lm -o $(B)/simcon_gh
+	gcc $(HOSTCF) -DICONDB -DAPP_REPO='"ana/resume"' -Icommon -I$(BEAR)/inc -I$(STB) tests/simcon.c app/source/icondb.c app/source/report.c tests/plat_host.c common/github_app.c $(CORE) $(B)/bear_host.a -lm -o $(B)/simcon_gh
 	python3 -B tests/test_github.py $(B)/simcon_gh
 
 clean:

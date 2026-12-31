@@ -474,9 +474,36 @@ def luma():
     gh.shutdown()
 
 
+def reports():
+    """The report of a problem: what it carries, what it hides, and that the same console doesn't open many."""
+    gh = GitHub(Repo(REPO)); x = Console(gh, "Salón"); eq(x.run("report", "R"), NOT_PAIRED)
+    eq(x.run("github-todo", "Salón"), OK, x.out); token = (x.sd / "github.txt").read_text().split()[1]; about = "Resume 9.9.9, 2DS"
+    repo = (x.sd / "server.txt").read_text(); mine = next(r for r in gh.repos if r in repo)
+    log = "".join(f'2026-12-31 08:00:00 linea {i} "Salón" C:\\x\n' for i in range(3000)) + f"```\nBearer {token} en {mine}\n"
+    (x.sd / "log.txt").write_bytes(log.encode() + b"mal \xc3\n\x01\x00fin\n"); (x.sd / "log.old.txt").write_text("ANTERIOR\n")
+    (x.sd / "red.txt").write_text("hora 1 | ac: estado 3 | ip 0A01A8C0 | servidor casa.example.org:8380 tls 1: dns 2 | web: 204\n"); (x.sd / "modulo.txt").write_text("1 empezar\n")
+    def send(*want): eq((x.run("report", about), x.out.split()[-3:]), (OK, ["report", *want]), x.out)
+    send("201", "1"); title, body = gh.issues[0]; eq(title, "Report: " + about)
+    for s in ('linea 2999 "Salón" C:\\x\n', "'''\nBearer *** en ***\n", "mal ?\n  fin\n", "| ip *** | servidor *** tls 1: dns 2", "**modulo.txt**\n```text\n1 empezar", f"**{about}**"):
+        assert s in body, (s, body[-900:])
+    for s in (token, token[4:], mine, "0A01A8C0", "casa.example", "8380", "ANTERIOR", "linea 0 "): assert s not in body, s
+    eq(body.count("```"), 6); assert "**log.txt**\n```text\n2026-12-31 08:00:00 linea" in body, "it starts at the beginning of a line"
+    # Again: in the same issue, unless it is another version or the issue is gone.
+    (x.sd / "log.txt").write_text("corto\n"); send("201", "1"); eq((len(gh.issues), len(gh.issues[0])), (1, 3))
+    assert "ANTERIOR" in gh.issues[0][2] and "corto" in gh.issues[0][2]
+    about = "Resume 9.9.10, 2DS"; send("201", "2"); gh.issues.clear(); send("201", "1"); eq(gh.issues[0][0], "Report: " + about)
+    # Nothing to tell, no answer, and an access that is only for one repository.
+    for n in ("log.txt", "log.old.txt", "red.txt", "modulo.txt"): (x.sd / n).unlink()
+    send("201", "1"); eq(gh.issues[0][-1], f"**{about}**\n\nSent from the console.")
+    n = len(gh.issues[0]); gh.before = lambda what: "swallow" if "issues" in what else None
+    eq(x.run("report", about), NET); gh.before = None; eq(len(gh.issues[0]), n + 1, "not sent twice")
+    y = Console(gh, "Viaje"); y.join(); eq((y.run("report", about), y.out.split()[-3:], len(gh.issues)), (OK, ["report", "403", "0"], 1))
+    gh.shutdown()
+
+
 t0 = time.time()
 with ThreadPoolExecutor(8) as pool:
-    jobs = [pool.submit(f) for f in (basics, tokens, races, account, big, moving, automatic, comeback, many, public, luma)]
+    jobs = [pool.submit(f) for f in (basics, tokens, races, account, big, moving, automatic, comeback, many, public, luma, reports)]
     for j in jobs:
         if j.exception(): traceback.print_exception(j.exception())
     done = [j.result() for j in jobs]
