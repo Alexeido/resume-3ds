@@ -18,7 +18,7 @@ App g_app = {.city = -1};
 const Row *g_rowsView;
 static Row s_rows[MAX_ROWS];
 
-static u64 s_syncStart;
+static u64 s_moveAt, s_speedAt, s_stopAt; // when it last moved, when its speed was last measured, and when it was cancelled
 static u32 s_said;       // colour of what has been said in this frame, 0 if nothing: it is also heard
 static bool s_askWho;    // the next look at the account decides whether this console is new
 static char s_who[17];   // the console it was
@@ -35,7 +35,8 @@ static bool s_quit;
 static bool s_looking;             // the running job is one that can wait: another one stops it
 static bool s_icons;               // there are icons to send or to bring
 static Job s_pair;                 // new server: address and code, only the name is missing
-#define SYNC_LONG 90               // seconds; from then on it can be left
+#define STILL_MS 20000             // with nothing moving for this long, the user is told
+#define STOP_MS  12000             // and after cancelling, the module isn't waited for any longer than this
 
 void say(u32 color, const char *fmt, ...)
 {
@@ -57,6 +58,7 @@ static void askUser(const char *title, const char *ok, void (*run)(void), const 
     va_end(ap);
     snprintf(a->title, sizeof(a->title), "%s", title);
     a->ok = ok;
+    a->no = NULL;
     a->run = run;
     a->open = true;
     a->yes = false;
@@ -428,13 +430,110 @@ static void adopted(const Job *j)
 
 // ---- Syncing ----
 
+static u32 s_movedAt, s_fin; // what it had moved at s_speedAt, and how many games it had finished
+
+// From the module to what is drawn.
+static void watchPass(void)
+{
+    ModNow n;
+    u64 t = osGetTime();
+    if (!moduleNow(&n)) return;
+    bool first = !g_app.pass.known;
+    if (first) { g_app.pass.known = true; s_fin = n.base; }
+    bool other = n.tid != g_app.pass.tid || n.doing != g_app.pass.doing || n.moved < s_movedAt;
+    if (first || other || n.moved != g_app.pass.moved || n.fin != s_fin) { s_moveAt = t; g_app.pass.stuck = false; }
+    else if (t - s_moveAt > STILL_MS) g_app.pass.stuck = true;
+    for (u32 i = n.fin - s_fin > 8 ? n.fin - 8 : s_fin; i != n.fin; i++) {
+        Title *g = gamesFind(0x0004000000000000ULL | n.last[i % 8].tid);
+        if (!g) continue;
+        g->pass = PASS_DONE;
+        g->st.status = (SsStatus)n.last[i % 8].status;
+    }
+    s_fin = n.fin;
+    if (other) { s_speedAt = t; s_movedAt = n.moved < n.size ? n.moved : 0; }
+    else if (t - s_speedAt >= 1000 && n.moved > s_movedAt) { // smoothed: over Wi-Fi it jumps a lot
+        u32 now = (u32)((u64)(n.moved - s_movedAt) * 1000 / (t - s_speedAt));
+        g_app.pass.speed = g_app.pass.speed ? (g_app.pass.speed * 2 + now) / 3 : now;
+        s_speedAt = t;
+        s_movedAt = n.moved;
+    }
+    g_app.pass.tid = n.tid;
+    g_app.pass.doing = n.doing;
+    g_app.pass.moved = n.moved < n.size ? n.moved : n.size;
+    g_app.pass.size = n.size;
+    g_app.pass.done = g_app.pass.total = 0;
+    for (u32 i = 0; i < g_count; i++) {
+        Title *g = &g_titles[i];
+        if (g->pass && n.tid && (u32)g->id == n.tid) g->pass = PASS_WAIT; // it seemed up to date, and it isn't
+        g_app.pass.total += g->pass != PASS_OUT;
+        g_app.pass.done += g->pass == PASS_DONE;
+    }
+}
+
+// The user didn't want to wait the first time: those that haven't gone up yet are no longer uploaded on their own.
+static void dropRest(void)
+{
+    int left = gamesDropOfficial();
+    if (left < 0) { say(COL_BAD, T("No se pudo guardar la lista en la SD.")); return; }
+    gamesLoadStates();
+    gamesSort();
+    selectTitle(0);
+    moduleReload();
+    say(COL_WARN, T("Cancelado. Juegos que se quedan marcados: %d. Los demás, márcalos con \uE002 cuando quieras."), left);
+}
+
+static void leaveSync(void);
+static void stopSync(void)
+{
+    if (g_app.pass.stopping) return;
+    if (!g_app.pass.known) { leaveSync(); return; } // it can't be told to stop
+    moduleStop();
+    g_app.pass.stopping = true;
+    s_stopAt = osGetTime();
+}
+
+static void cancelSync(void);
+static void holdCancel(u32 down, u32 held, touchPosition tp)
+{
+    static u32 key;  // what it is being held with
+    static u64 last;
+    u64 t = osGetTime();
+    float secs = t - last < 100 ? (t - last) / 1000.0f : 0.1f;
+    last = t;
+    if (down & KEY_B) key = KEY_B;
+    else if ((down & KEY_TOUCH) && tp.py >= NAV_Y) key = KEY_TOUCH;
+    if (!(held & key) || g_app.ask.open || g_app.pass.stopping) key = 0;
+    float to = g_app.pass.hold + (key ? secs / 0.9f : -secs / 0.35f);
+    g_app.pass.hold = to < 0 ? 0 : to > 1 ? 1 : to;
+    if (!key || to < 1) return;
+    key = 0;
+    cancelSync();
+}
+
+static void cancelSync(void)
+{
+    if (g_app.pass.stopping) return;
+    if (!g_app.pass.first) { stopSync(); return; }
+    askUser(T("¿Cancelar la primera subida?"), T("Parar"), stopSync,
+            T("Se desactivará \"Todos los juegos oficiales\" y solo seguirán marcados los que ya se han subido.\n\nPuedes volver a activarlo en Ajustes cuando quieras."));
+    g_app.ask.no = T("Seguir");
+}
+
 static void startSync(void)
 {
     if (!g_paired) { say(COL_WARN, T("Primero elige dónde guardar las partidas, en Ajustes.")); return; }
     if (!moduleAsk(true)) { say(COL_BAD, T("Todavía no ha terminado lo anterior. Inténtalo en un momento.")); return; }
     g_app.syncing = true;
-    s_syncStart = osGetTime();
+    memset(&g_app.pass, 0, sizeof(g_app.pass));
+    g_app.pass.first = gamesAllOfficial() && access(SD(SS_FIRST_FILE), F_OK) == 0;
+    for (u32 i = 0; i < g_count; i++) {
+        Title *t = &g_titles[i];
+        t->pass = !gamesChosen(t) || !t->installed ? PASS_OUT : t->st.status == ST_OK ? PASS_DONE : PASS_WAIT;
+    }
+    s_moveAt = s_speedAt = osGetTime();
+    s_stopAt = s_movedAt = s_fin = 0;
     aptSetHomeAllowed(false); // while a save is being written its game can't be opened
+    aptSetSleepAllowed(false); // nor does closing the lid cut it off: if it is still closed at the end, it goes to sleep then
     g_app.status[0] = '\0';
 }
 
@@ -512,7 +611,8 @@ static void pollSync(void)
 {
     ModReply r;
     ModState st = modulePoll(&r);
-    if (g_app.syncing) g_app.syncSecs = (u32)((osGetTime() - s_syncStart) / 1000);
+    if (g_app.syncing) watchPass();
+    if (g_app.syncing && g_app.pass.stopping && osGetTime() - s_stopAt > STOP_MS) { leaveSync(); return; }
     if (st != MOD_DONE && st != MOD_STUCK) return;
     if (st == MOD_DONE) moduleRefresh();
     if (!r.sync || !g_app.syncing) { // just starting it, or a pass that was left halfway
@@ -522,9 +622,18 @@ static void pollSync(void)
         return;
     }
     g_app.syncing = false;
+    if (g_app.ask.open && g_app.ask.run == stopSync) g_app.ask.open = false;
     aptSetHomeAllowed(true);
+    aptSetSleepAllowed(true);
     gamesLoadSelection();
     gamesLoadStates();
+    if (r.ok && g_app.pass.stopping && r.result != SS_OK) { // if it has ended anyway, it is told as usual
+        if (g_app.pass.first) dropRest();
+        else say(COL_WARN, T("Cancelado. No se pierde nada: lo que falta se subirá más tarde."));
+        refreshAccount(NULL);
+        return;
+    }
+    if (r.ok && r.result != SS_ERR_NET && r.result != SS_OFFLINE && r.result != SS_CANCELLED) remove(SD(SS_FIRST_FILE));
     u32 conflicts = 0, chosen = 0, none = 0, open = 0, back = 0, away = 0;
     for (u32 i = 0; i < g_count; i++) {
         const Title *t = &g_titles[i];
@@ -565,7 +674,10 @@ static void leaveSync(void)
     moduleLeave();
     g_app.syncing = false;
     aptSetHomeAllowed(true);
-    say(COL_WARN, T("No ha terminado. No se pierde nada: se completará la próxima vez."));
+    aptSetSleepAllowed(true);
+    if (g_app.ask.open && g_app.ask.run == stopSync) g_app.ask.open = false;
+    if (g_app.pass.first) dropRest();
+    else say(COL_WARN, T("Cancelado. No se pierde nada: lo que falta se subirá más tarde."));
 }
 
 // Leaves the request on the SD card; the module handles it on the next pass.
@@ -1145,6 +1257,7 @@ static void toggleAll(void)
     gamesSort();
     selectTitle(0);
     moduleReload();
+    if (n && g_paired) { startSync(); return; } // right away, with the screen that tells how it goes
     if (n) say(COL_OK, T("Juegos añadidos: %d. Los que instales se añaden al abrir Resume. Si no quieres alguno, quítalo de la lista."), n);
     else say(COL_OK, T("Ya estaban todos. Los que instales se añaden al abrir Resume."));
 }
@@ -1520,8 +1633,12 @@ int main(int argc, char **argv)
         if (s_icons && !jobRunning() && !g_app.busy && !g_app.syncing) syncIcons();
         if (jobIcon(&id)) gamesIconHere(id);
         buildRows();
-        if (g_app.syncing && g_app.syncSecs >= SYNC_LONG && (down & KEY_B)) leaveSync();
-        else if (!g_app.syncing && !g_app.busy) {
+        if (g_app.syncing) {
+            bool asked = g_app.ask.open;
+            if (asked) inputAsk(down, tp);
+            holdCancel(asked ? 0 : down, hidKeysHeld(), tp);
+        }
+        else if (!g_app.busy) {
             Screen s = g_app.screen;
             if (g_app.ask.open) inputAsk(down, tp);
             else if (s == S_GHCODE) { if (down & (KEY_B | KEY_TOUCH)) { jobCancel(); go(S_SERVER); } }
@@ -1545,6 +1662,7 @@ int main(int argc, char **argv)
     jobWait();
     netRelease();
     // If forced to close in the middle of a write, wait for the module to finish.
+    if (g_app.syncing) moduleStop();
     for (int i = 0; g_app.syncing && i < 600; i++) { pollSync(); svcSleepThread(100 * 1000 * 1000LL); }
     gamesFree();
     amExit();

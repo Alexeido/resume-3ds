@@ -37,6 +37,7 @@
 #define SS_ICONDB_FILE  SS_DIR "/icons/3dsdb.txt" // when the public icons were last there
 #define SS_ICON_DIR     SS_DIR "/icons"        // icons of games that aren't installed here
 #define SS_CLOUD_FILE   SS_DIR "/cloud.txt"    // the last thing seen of the account, to show it when offline
+#define SS_FIRST_FILE   SS_DIR "/first.txt"    // if it exists, the official ones have never been all uploaded yet
 #define SS_SEEN_FILE    SS_DIR "/seen.txt"     // how far the news have been seen
 #define SS_BACK_FILE    SS_DIR "/recover.txt"  // setup is recovering a console that was already in the account
 #define SS_ASKED_FILE   SS_DIR "/update.txt"   // the new version of the app that has already been offered
@@ -77,8 +78,12 @@ void ssFormatTid(uint64_t tid, char out[17]);
 // 2 AppSync:   []               -> [res]. Sync now; the app keeps the session open.
 // 3 Status:    []               -> [res, busy, completed passes, last SsResult, hook]
 // 4 Reload:    []               -> [res]. The app has changed the list.
+// 5 Progress:  []               -> [res, fin, tid, doing, bytes, size, 8 x (tid, status)]: see SsProgress in engine.h
+// 6 Stop:      []               -> [res]. The user doesn't want to wait any longer.
 #define SS_CMD_PRELAUNCH 1
 #define SS_CMD_APPSYNC   2
 #define SS_CMD_STATUS    3
 #define SS_CMD_RELOAD    4
+#define SS_CMD_PROGRESS  5
+#define SS_CMD_STOP      6
 #define SS_PM_QUERY      0x5353 // extra pm:dbg command: "I am SaveSync's pm"

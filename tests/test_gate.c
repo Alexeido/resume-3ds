@@ -27,10 +27,14 @@ Result svcSendSyncRequest(Handle h)
 }
 static SsResult s_result = SS_OK;
 static int s_syncs;
+static bool s_pend;
 static bool s_paused;
-SsResult ssSync(uint64_t only, bool *pending) { (void)only; s_syncs++; s_paused = false; *pending = false; if (s_during) s_during(); return s_result; }
+SsResult ssSync(uint64_t only, bool *pending) { (void)only; s_syncs++; s_paused = false; *pending = s_pend; if (s_during) s_during(); return s_result; }
 static SsLive s_what = LIVE_SAME;
 SsResult ssLive(uint64_t tid, bool paused, SsLive *what) { (void)tid; s_paused = paused; *what = s_what; if (s_during) s_during(); return s_result; }
+static u32 s_rate, s_left;
+volatile SsProgress g_ssNow; volatile uint32_t g_ssMoved;
+u32 ssRate(void) { return s_rate; } u32 ssSendLeft(void) { return s_left; }
 static u32 s_mark, s_battery = 5, s_answers, s_timers;
 static bool s_mute;
 u32 plSaveMark(u64 tid) { (void)tid; return s_mark; }
@@ -39,6 +43,8 @@ int plBattery(void) { return (int)s_battery; }
 static int s_holds, s_held;
 static bool s_late;
 void plNetHold(void) { s_holds++; s_held++; } void plNetLetGo(void) { s_holds--; } const char *netFailed(void) { return ""; }
+static bool s_open; static int s_looks; // the lid; and it opens at this look
+bool plLidOpen(void) { return s_open || (s_looks && !--s_looks); }
 bool plSleepReply(void) { assert(s_holds == 0 || s_late); s_answers += !s_mute; return !s_mute; }
 Result svcCreateTimer(Handle *h, int t) { (void)t; *h = 3; return 0; }
 Result svcSetTimer(Handle h, s64 first, s64 every) { (void)h; assert(first > 0 && every == 0); s_timers++; return 0; }
@@ -117,8 +123,11 @@ static void slowPre(void)
 }
 static void alivePre(void)
 {
+    assert(!gateTimeFor(0, true));     // a game is waiting: nothing gets uploaded
+    assert(gateTimeFor(4, false) && !gateTimeFor(6, false)); // and it isn't kept waiting for a save that won't make it
     assert(askFor(A, 4) == 1);
     gateServerAlive();              // it answers: it gets more time to download the save
+    assert(gateTimeFor(10, false) && !gateTimeFor(12, false));
     assert(askFor(A, 10) == 1 && !gateCancelled());
     assert(askFor(A, 2) == 0 && gateCancelled());
 }
@@ -129,6 +138,21 @@ static void idleAsked(void)
     assert(ask(A) == 1);            // another game is requested: drop what was being done
     assert(gateCancelled());
     gateDrop();
+}
+// A game that isn't selected is opened in the middle of a pass: it opens at once, what was going up has a while to
+// finish, and nothing else gets started.
+static void opens(void)
+{
+    assert(gateTimeFor(100, true) && ask(X) == 0 && !gateTimeFor(0, true) && !gateTimeFor(0, false));
+    assert(!gateCancelled()); mockTick += PLAY_GRACE - SEC; assert(!gateCancelled()); mockTick += SEC; assert(gateCancelled());
+}
+static void opensLong(void) { s_left = 31; assert(ask(X) == 0 && gateCancelled()); s_left = 0; } // that one won't finish
+static void opensApp(void) { assert(ask(SS_APP_TID) == 0 && gateTimeFor(100, true)); mockTick += 100 * SEC; assert(!gateCancelled()); }
+static void slowOpen(void) { s_rate = 29 * 1024; assert(!gateTimeFor(0, true) && gateTimeFor(0, false)); s_rate = 31 * 1024; assert(gateTimeFor(0, true)); s_rate = 0; }
+static void stopped(void)
+{
+    bool app = true;
+    assert(!gateCancelled()); mockCmd[0] = IPC_MakeHeader(SS_CMD_STOP, 0, 0); handleCommand(&app); assert(mockCmd[1] == 0 && gateCancelled());
 }
 static void idleNoWrite(void) { assert(!gateCanWrite() && !gateTake(A, true)); assert(gateTake(A, false)); gateDrop(); }
 static void idleQuiet(void) { assert(!gateCanWrite() && !gateTake(A, false)); }
@@ -211,6 +235,20 @@ int main(void)
     s_result = SS_ERR_NET; doSync(OP_IDLE, 0); s_result = SS_OK; // server down just now:
     assert(ask(A) == 0);                                  // don't even try, the game opens instantly
     mockTick += DOWN_MEMORY + SEC; assert(ask(A) == 1); g_pre.state = PRE_NONE;
+    // A Wi-Fi that leads nowhere: the first game waits in vain, the next ones don't. Unless it was just slow.
+    s_result = SS_CANCELLED; mockTick += LAUNCH_WINDOW; assert(ask(A) == 1); s_during = slowPre; run(); mockTick += LAUNCH_WINDOW + SEC; assert(ask(A) == 0);
+    mockTick += DOWN_MEMORY; assert(ask(A) == 1); s_during = alivePre; run(); mockTick += LAUNCH_WINDOW + SEC; assert(ask(A) == 1);
+    s_during = NULL; s_result = SS_OK; g_pre.state = PRE_NONE; mockTick += LAUNCH_WINDOW + SEC;
+
+    s_during = opens; doSync(OP_IDLE, 0); assert(!gateCancelled() && launching()); appear(X); assert(!launching());
+    s_during = slowOpen; doSync(OP_IDLE, 0); s_app = 0; refreshRunning("t");
+    s_during = opensLong; doSync(OP_IDLE, 0); g_launchTid = 0; s_during = opensApp; doSync(OP_IDLE, 0); assert(!launching()); g_launchTid = 0; s_during = NULL;
+
+    // Retries: without Wi-Fi, often; if it is rejected, less and less, up to one an hour.
+    #define NEXT(r, secs) do { s_result = r; s_pend = true; doSync(OP_IDLE, 0); assert(g_nextSync == mockTick + (secs) * SEC); } while (0)
+    g_backoff = 0; NEXT(SS_ERR_NET, 15); NEXT(SS_OFFLINE, 30); for (int i = 0; i < 5; i++) doSync(OP_IDLE, 0); NEXT(SS_ERR_NET, 300);
+    g_backoff = 0; NEXT(SS_ERR_SERVER, 60); NEXT(SS_ERR_SERVER, 240); NEXT(SS_ERR_SERVER, 960); NEXT(SS_ERR_SERVER, 3600); NEXT(SS_ERR_SERVER, 3600); NEXT(SS_ERR_NET, 300);
+    s_result = SS_OK; s_pend = false; doSync(OP_IDLE, 0); assert(g_nextSync == mockTick + IDLE_SYNC); g_downUntil = 0; g_due = false;
 
     u32 e = gateEpoch();                                  // which saves may have changed
     doSync(OP_IDLE, 0); assert(gateEpoch() == e);
@@ -224,6 +262,12 @@ int main(void)
     bool app = false;
     mockCmd[0] = IPC_MakeHeader(SS_CMD_APPSYNC, 0, 0); handleCommand(&app);
     assert(app && g_appSessions == 1 && g_appAsked && gateCanWrite()); // with the app in the foreground, yes
+    // The user cancels it: that pass ends, no other one starts on its own at once, and the next one is a normal one.
+    s_during = stopped; doSync(OP_APP, 0); assert(!gateCancelled() && g_nextSync >= mockTick + IDLE_SYNC);
+    s_during = NULL; mockCmd[0] = IPC_MakeHeader(SS_CMD_STOP, 0, 0); handleCommand(&app); assert(!g_stop); // there was nothing to stop
+    g_ssNow.fin = 9; g_ssNow.last[1].tid = 7; g_ssNow.last[7].status = ST_OK; g_ssMoved = 5;
+    mockCmd[0] = IPC_MakeHeader(SS_CMD_PROGRESS, 0, 0); handleCommand(&app);
+    assert(mockCmd[2] == 9 && mockCmd[5] == 5 && mockCmd[9] == 7 && mockCmd[22] == ST_OK && mockCmd[0] >> 16 == SS_CMD_PROGRESS);
     g_appSessions = 0; g_appAsked = false;
     g_hook = true; g_quietUntil = mockTick + SEC; s_during = idleQuiet; doSync(OP_IDLE, 0); // just booted
 
@@ -265,7 +309,25 @@ int main(void)
     s_app = 0; refreshRunning("t"); assert(ask(F) == 1); run(); assert(ask(F) == 0);
     s_during = whileOpen; s_mark = 7; appear(F); assert(lives(600) == 0); s_app = 0; refreshRunning("t"); mockTick += LAUNCH_WINDOW + SEC;
 
+    // Slow Wi-Fi: nothing while playing, but it does go up on opening the lid, or with the battery running out.
+    s_during = whileOpen; s_what = LIVE_UPLOADED; s_rate = 29 * 1024; s_mark = 20; s_battery = 5; appear(A); assert(lives(3600) == 0);
+    s_lives = 0; live(true, false); assert(s_lives == 1); s_mark = 21; s_battery = 1; assert(lives(5) == 1); s_battery = 5;
+    s_mark = 22; s_rate = 31 * 1024; assert(lives(905) == 1);
+    s_mark = 23; s_what = LIVE_SLOW; s_lives = 0; live(true, true); s_what = LIVE_UPLOADED; live(true, false); assert(s_lives == 2); // it didn't fit on closing the lid: it is still pending
+    s_rate = 0; s_app = 0; refreshRunning("t"); mockTick += LAUNCH_WINDOW + SEC;
+
+    // It is opened again while the console waits: it goes on at once, and syncs in a while. If it was never seen closed, that means nothing.
+    g_op = OP_IDLE; s_answers = 0; g_awake = false; sleepAsked(); sleepTick(); assert(s_answers == 0 && !gateCancelled());
+    s_open = true; sleepTick(); assert(s_answers == 1 && gateCancelled() && g_awake); g_awake = g_late = false;
+    sleepAsked(); sleepTick(); assert(s_answers == 1 && !gateCancelled()); mockTick += 20 * SEC; sleepTick(); assert(s_answers == 2 && gateCancelled() && !g_awake);
+    s_open = g_late = false; g_appSessions = 1; sleepAsked(); assert(s_answers == 3); g_appSessions = 0; g_op = OP_NONE; // in the app the console doesn't sleep
+
     // The lid: exactly one answer, sooner or later.
+    assert(gateTimeFor(1000, true));
+    g_op = OP_IDLE; sleepAsked(); assert(!g_late && gateTimeFor(0, true) && gateTimeFor(16, true) && !gateTimeFor(17, true));
+    mockTick += 10 * SEC; assert(gateTimeFor(6, true) && !gateTimeFor(7, true)); assert(sleepAnswer());
+    s_left = 21; s_answers = 0; sleepAsked(); assert(s_answers == 1 && gateCancelled());  // it is uploading one that won't make it
+    s_left = 20; sleepAsked(); assert(s_answers == 1 && !gateCancelled() && sleepAnswer()); s_left = 0; g_op = OP_NONE;
     s_during = NULL; s_answers = s_timers = 0;
     g_due = false; sleepAsked(); assert(s_answers == 1 && s_timers == 0 && !sleepAnswer());         // nothing to upload: right away
     appear(X); sleepAsked(); assert(s_answers == 2 && s_timers == 0);
@@ -273,7 +335,7 @@ int main(void)
     assert(sleepAnswer() && s_answers == 3 && !sleepAnswer() && s_answers == 3);    // the worker or the timer, whoever comes first
     g_live = false; sleepAsked(); assert(s_answers == 4 && s_timers == 1);
     g_op = OP_IDLE; sleepAsked(); assert(s_answers == 4 && s_timers == 2 && sleepAnswer()); g_op = OP_NONE; g_live = true;
-    s_mute = true; sleepAsked(); sleepAnswer(); assert(g_sleep == SLEEP_ASKED && s_timers == 4); // it couldn't be said: again
+    s_mute = true; sleepAsked(); sleepAnswer(); assert(g_sleep == SLEEP_ASKED && s_timers == 4); sleepTick(); assert(g_sleep == SLEEP_ASKED && s_timers == 5); // it couldn't be said: again
     s_mute = false; assert(sleepAnswer() && s_answers == 6 && g_sleep == SLEEP_NO);
     // It is only listened to if it is going to be used, and never beyond what sm allows (17 with the one for opening).
     g_canSleep = true; s_subs = 0; watchSleep(true); watchSleep(true); assert(s_subs == 2 && s_subs + 1 + NOTIF_APP_ENDS <= 17); watchSleep(false); assert(s_subs == 0);
@@ -288,7 +350,8 @@ int main(void)
     // Nothing to upload: the main thread answers on its own.
     const int alone[] = {NOTIF_SLEEP, NOTIF_AWAKE, NOTIF_SLEEP, 0}; s_script = alone; s_answers = 0; s_app = 0; refreshRunning("t"); g_quit = g_due = false; serve(1, 2);
     assert(s_answers == 2 && g_awake);
-    const int slow[] = {NOTIF_SLEEP, -1, -1, 0}; s_script = slow; s_answers = 0; appear(A); serve(1, 2); assert(s_answers == 1);
+    const int slow[] = {NOTIF_SLEEP, -1, -1, 0}, end[] = {-1, -1, 0}; s_script = slow; s_answers = 0; appear(A); serve(1, 2); assert(s_answers == 0);
+    mockTick += 20 * SEC; s_script = end; serve(1, 2); assert(s_answers == 1);
     s_app = 0; refreshRunning("t");
 
     s_during = NULL; s_media = MEDIATYPE_GAME_CARD; appear(A); // the cartridge neither blocks nor syncs

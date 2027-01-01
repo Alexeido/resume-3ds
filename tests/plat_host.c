@@ -6,6 +6,7 @@
 //   SIM_TIME=n   date of the saves
 //   SIM_PLAYED=n when the game was last open; SIM_MOVING the game saves while its save is being read
 //   SIM_NOFORMAT the console won't create saves; SIM_MISSING=<TID> not installed
+//   SIM_ROOM=n   only uploads that take less than n seconds; SIM_ROOM_DOWN=n downloads
 //   SIM_GITHUB=port  fake GitHub at 127.0.0.1 (tests/fake_github.py)
 //   SIM_OFFLINE, SIM_BUSY=<TID>, SIM_COUNT=file (stores how many writes there were)
 #include <dirent.h>
@@ -261,6 +262,11 @@ bool plNetUp(void) { return !getenv("SIM_OFFLINE"); }
 void plNetDown(void) {}
 void plServerAlive(void) {}
 uint32_t plAppEpoch(void) { return (uint32_t)env("SIM_EPOCH"); }
+bool plTimeFor(uint32_t secs, bool up)
+{
+    const char *room = up ? "SIM_ROOM" : "SIM_ROOM_DOWN";
+    return !getenv(room) || secs < (uint32_t)env(room);
+}
 bool plCancelled(void) { static int n; return env("SIM_CANCEL") && ++n >= env("SIM_CANCEL"); }
 void plRandom(uint8_t out[32]) { if (getrandom(out, 32, 0) != 32) abort(); }
 void plLog(const char *fmt, ...)

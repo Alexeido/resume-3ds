@@ -29,8 +29,10 @@ typedef struct {
     bool icon;
     bool pick;                        // first-time setup: selected
     u8 keep;                          // and which save stays: KEEP_*
+    u8 pass;                          // in the pass under way: PASS_*
 } Title;
 enum { KEEP_NONE, KEEP_LOCAL, KEEP_CLOUD };
+enum { PASS_OUT, PASS_WAIT, PASS_DONE };
 
 typedef struct { char id[17], name[24], hw[17]; int design; u32 seen; } Device;
 typedef struct { u64 tid; int device; } News; // tid 0: new console
@@ -58,6 +60,9 @@ bool gamesSaveSelection(void);
 // by hand stays that way. `start`: turns it on, and takes them all. Returns how many, or -1 on error.
 int gamesSelectOfficial(bool start);
 bool gamesAllOfficial(void);
+// The first upload of all of them has been cancelled: the option goes off, and only those that already have
+// something in the cloud stay selected. Returns how many; -1 on error.
+int gamesDropOfficial(void);
 u32 gamesOfficialHere(void); // how many are installed
 bool gamesToggle(Title *t, const char **error);
 void gamesLoadStates(void);

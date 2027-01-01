@@ -16,6 +16,7 @@ class Repo:
     def __init__(self, name, private=True, branch="main", granted=True):
         self.name, self.private, self.branch, self.granted = name, private, branch, granted
         self.commits, self.head, self.log = {}, None, []
+        self.blobs, self.trees, self.loose = {}, {}, {}  # sent piece by piece: sha -> contents, files, (files, parent, message)
 
     def add(self, files, message):
         oid = hashlib.sha1(f"{self.head}{message}{secrets.token_hex(4)}".encode()).hexdigest()
@@ -42,6 +43,9 @@ class GitHub(ThreadingHTTPServer):
         self.expiring, self.waits, self.deny, self.interval = True, 1, None, 5
         self.release = None     # (version, {file: contents}) published in any repository
         self.issues = []        # where the app sends its reports: [title, body, comment...]
+        self.speed = None       # of the Wi-Fi, in KB/s
+        self.lost = 0
+        self.patience = 1 << 30 # bytes that arrive at /graphql before GitHub gets tired of waiting, to do it without waiting 5 s
         self.before = None      # before(path): to step in halfway; returns a status, "cut" or "swallow"
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
@@ -93,8 +97,16 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         gh, self.swallow = self.server, False
         n = int(self.headers.get("Content-Length") or 0)
-        body = self.rfile.read(n)
-        assert len(body) == n
+        began, body = time.monotonic(), b""
+        while len(body) < n:
+            part = self.rfile.read(min(n - len(body), 4096) if gh.speed else n)
+            if not part:
+                raise ConnectionResetError
+            body += part
+            if gh.speed:
+                time.sleep(max(0, began + len(body) / 1024 / gh.speed - time.monotonic()))
+        self.took = time.monotonic() - began
+        gh.lost += getattr(self, "deaf", False)  # the real one no longer answers on this connection
         with gh.lock:
             gh.requests.append(f"{self.command} {self.path}")
             act = gh.before and gh.before(f"{self.command} {self.path}")
@@ -137,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
             self.whole = token[1].startswith("gho_")
             self.api(url, body)
 
-    do_POST = do_PUT = do_GET
+    do_POST = do_PUT = do_PATCH = do_GET
 
     def move(self, to):
         self.send_response(302)
@@ -221,11 +233,17 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"total_count": 1, "repositories": [
                 self.describe(r) for r in gh.repos.values() if r.granted]}, chunk=True)
         if url.path == "/graphql" and self.command == "POST":
+            if len(body) > gh.patience or self.took > 5:  # the real one does it; it reads the rest and then says so
+                self.deaf = True
+                return self.reply(499, b"")
             return self.graphql(json.loads(body))
-        m = re.fullmatch(r"/repos/([^/]+/[^/]+)/(commits|contents|git/blobs)/(.+)", url.path)
+        m = re.fullmatch(r"/repos/([^/]+/[^/]+)/(commits|contents|git/(?:blobs|trees|commits|refs))(?:/(.+))?", url.path)
         repo = m and gh.repos.get(m[1])
         if not repo or not (repo.granted or self.whole):
             return self.reply(404, {"message": "Not Found"})
+        if m[2].startswith("git/") and (self.command != "GET" or m[2] == "git/commits"):
+            assert accept == "application/vnd.github+json"
+            return self.git(repo, m[2][4:], m[3], json.loads(body) if body else None)
         if m[2] == "commits":
             assert self.command == "GET" and accept == "application/vnd.github.sha"
             if not repo.head:
@@ -235,7 +253,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, repo.head, "application/vnd.github.sha; charset=utf-8")
         if m[2] == "git/blobs":
             assert self.command == "GET" and accept == "application/vnd.github.raw+json"
-            data = next((d for c in repo.commits.values() for d in c.values() if blob_sha(d) == m[3]), None)
+            data = repo.blobs.get(m[3]) or next((d for c in repo.commits.values() for d in c.values() if blob_sha(d) == m[3]), None)
             return self.reply(200, data, "application/vnd.github.raw+json; charset=utf-8") if data is not None else self.reply(404, {"message": "Not Found"})
         if self.command == "PUT":
             q = json.loads(body)
@@ -259,6 +277,61 @@ class Handler(BaseHTTPRequestHandler):
             try: data.decode()
             except UnicodeDecodeError: data = data.decode("latin-1").encode()
         self.reply(200, data, "application/vnd.github.raw+json; charset=utf-8", chunk=len(data) > 20000)
+
+    # https://docs.github.com/en/rest/git
+    def git(self, repo, what, name, q):
+        at = f"https://api.github.com/repos/{repo.name}/git/"
+        new = lambda *x: hashlib.sha1(repr(x).encode() + secrets.token_bytes(4)).hexdigest()
+        tree_of = lambda files: hashlib.sha1(b"tree" + repr(sorted((k, blob_sha(v)) for k, v in files.items())).encode()).hexdigest()
+        known = lambda sha: repo.blobs.get(sha, next((d for c in repo.commits.values() for d in c.values() if blob_sha(d) == sha), None))
+        if what == "commits" and self.command == "GET":
+            if name not in repo.commits:
+                return self.reply(404, {"message": "Not Found"})
+            tree = tree_of(repo.commits[name])
+            repo.trees[tree] = repo.commits[name]
+            return self.reply(200, {"sha": name, "url": at + "commits/" + name, "author": {"name": "Ana"}, "tree": {"sha": tree, "url": at + "trees/" + tree},
+                                    "message": "x", "parents": [{"sha": "9" * 40, "url": at + "commits/" + "9" * 40}]})
+        if what == "blobs":
+            assert self.command == "POST" and not name and set(q) == {"encoding", "content"} and q["encoding"] == "base64"
+            data = base64.b64decode(q["content"], validate=True)
+            repo.blobs[blob_sha(data)] = data
+            return self.reply(201, {"url": at + "blobs/" + blob_sha(data), "sha": blob_sha(data)})
+        if what == "trees":
+            assert self.command == "POST" and not name and set(q) == {"base_tree", "tree"} and q["tree"]
+            files = dict(repo.trees[q["base_tree"]])
+            assert len({c["path"] for c in q["tree"]}) == len(q["tree"])
+            for c in q["tree"]:
+                assert (c["mode"], c["type"]) == ("100644", "blob") and set(c) in ({"path", "mode", "type", "sha"}, {"path", "mode", "type", "content"})
+                if "content" in c:
+                    files[c["path"]] = c["content"].encode()
+                elif c["sha"] is None:
+                    if c["path"] not in files:
+                        return self.reply(422, {"message": "GitRPC::BadObjectState", "status": "422"})
+                    del files[c["path"]]
+                elif known(c["sha"]) is None:
+                    return self.reply(422, {"message": f"tree.sha {c['sha']} is not a valid blob", "status": "422"})
+                else:
+                    files[c["path"]] = known(c["sha"])
+            repo.trees[tree_of(files)] = files
+            return self.reply(201, {"sha": tree_of(files), "url": at + "trees/" + tree_of(files), "truncated": False, "tree": [
+                {"path": p, "mode": "100644", "type": "blob", "sha": blob_sha(d), "url": at + "blobs/" + blob_sha(d)} for p, d in files.items()]}, chunk=True)
+        if what == "commits":
+            assert self.command == "POST" and not name and set(q) == {"message", "tree", "parents"} and q["message"] and len(q["parents"]) == 1
+            oid = new(q)
+            repo.loose[oid] = repo.trees[q["tree"]], q["parents"][0], q["message"]
+            return self.reply(201, {"sha": oid, "url": at + "commits/" + oid, "tree": {"sha": q["tree"], "url": at + "trees/" + q["tree"]},
+                                    "message": q["message"], "parents": [{"sha": q["parents"][0]}]})
+        assert what == "refs" and self.command == "PATCH" and set(q) == {"sha", "force"} and q["force"] is False
+        if name != "heads/" + repo.branch:
+            return self.reply(422, {"message": "Reference does not exist", "status": "422"})
+        files, parent, message = repo.loose[q["sha"]]
+        if repo.head != q["sha"]:
+            if repo.head != parent:
+                return self.reply(422, {"message": "Update is not a fast forward", "documentation_url": "https://docs.github.com/rest/git/refs#update-a-reference", "status": "422"})
+            repo.commits[q["sha"]], repo.head = files, q["sha"]
+            repo.log.append(message)
+        self.reply(200, {"ref": "refs/heads/" + repo.branch, "url": at + "refs/heads/" + repo.branch,
+                         "object": {"type": "commit", "sha": q["sha"], "url": at + "commits/" + q["sha"]}})
 
     def graphql(self, q):
         gh = self.server

@@ -55,6 +55,15 @@ msgstr "Senden"
 msgid "Se publica en GitHub, con tu usuario, y cualquiera puede verlo: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No incluye partidas ni el acceso a tu cuenta."
 msgstr "Öffentlich auf der GitHub-Seite von Resume, unter deinem Namen: Fehler, Modell, Namen deiner Konsolen und deine Spiele. Ohne Spielstände und ohne deinen Zugang."
 
+msgid "No terminó"
+msgstr "Nicht fertig"
+
+msgid "Informar"
+msgstr "Melden"
+
+msgid "Se ha producido un error: %s.\n\nSi se repite, puedes enviar un informe para que se corrija."
+msgstr "Fehlgeschlagen: %s.\n\nWenn es wieder passiert, kannst du einen Bericht senden, damit es behoben wird."
+
 msgid "No se pudo enviar: %s."
 msgstr "Senden nicht möglich: %s."
 
@@ -145,6 +154,21 @@ msgstr "Diese Konsole ist nicht mehr in deinem Konto."
 msgid "Buscando tus partidas..."
 msgstr "Spielstände werden gesucht..."
 
+msgid "Cancelado. Juegos que se quedan marcados: %d. Los demás, márcalos con \uE002 cuando quieras."
+msgstr "Abgebrochen. Spiele, die markiert bleiben: %d. Die übrigen kannst du jederzeit mit \uE002 markieren."
+
+msgid "¿Cancelar la primera subida?"
+msgstr "Ersten Upload abbrechen?"
+
+msgid "Parar"
+msgstr "Stoppen"
+
+msgid "Se desactivará \"Todos los juegos oficiales\" y solo seguirán marcados los que ya se han subido.\n\nPuedes volver a activarlo en Ajustes cuando quieras."
+msgstr "\"Alle offiziellen Spiele\" wird ausgeschaltet, und nur die bereits hochgeladenen bleiben markiert.\n\nDu kannst es jederzeit in den Optionen wieder einschalten."
+
+msgid "Seguir"
+msgstr "Weiter"
+
 msgid "Primero elige dónde guardar las partidas, en Ajustes."
 msgstr "Wähle zuerst in den Optionen, wo die Spielstände liegen sollen."
 
@@ -202,14 +226,8 @@ msgstr "Du hast ein anderes Luma"
 msgid "Ahora tienes la %s y el arranque automático se ha desactivado.\n\nResume puede comprobar en GitHub si también funciona con la tuya."
 msgstr "Du hast jetzt %s und der Autostart wurde ausgeschaltet.\n\nResume kann auf GitHub nachsehen, ob er auch damit läuft."
 
-msgid "No terminó"
-msgstr "Nicht fertig"
-
-msgid "Informar"
-msgstr "Melden"
-
-msgid "Se ha producido un error: %s.\n\nSi se repite, puedes enviar un informe para que se corrija."
-msgstr "Fehlgeschlagen: %s.\n\nWenn es wieder passiert, kannst du einen Bericht senden, damit es behoben wird."
+msgid "Cancelado. No se pierde nada: lo que falta se subirá más tarde."
+msgstr "Abgebrochen. Nichts geht verloren: Der Rest wird später hochgeladen."
 
 msgid "No terminó: %s."
 msgstr "Nicht fertig: %s."
@@ -246,9 +264,6 @@ msgstr "Von selbst laufen lassen"
 
 msgid "Con el arranque automático, las partidas se descargan al encender la consola y se suben al cerrar cada juego, sin abrir esta app."
 msgstr "Mit dem Autostart kommen Spielstände beim Einschalten und werden beim Beenden jedes Spiels hochgeladen, ohne diese App zu öffnen."
-
-msgid "No ha terminado. No se pierde nada: se completará la próxima vez."
-msgstr "Mittendrin abgebrochen. Nichts ist verloren: Beim nächsten Mal geht es weiter."
 
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "Die Einrichtung wartet, bis du die App wieder öffnest."
@@ -1087,6 +1102,39 @@ msgstr "Nichts Neues seit dem letzten Mal (%s)."
 msgid "Novedades"
 msgstr "Neues"
 
+msgid "Buscando cambios..."
+msgstr "Suche nach Änderungen..."
+
+msgid "Comprobando..."
+msgstr "Wird geprüft..."
+
+msgid "Terminando..."
+msgstr "Wird beendet..."
+
+msgid "Subiendo"
+msgstr "Hochladen"
+
+msgid "Descargando"
+msgstr "Herunterladen"
+
+msgid "%lu de %lu KB"
+msgstr "%lu von %lu KB"
+
+msgid "quedan %lu min"
+msgstr "noch %lu Min."
+
+msgid "quedan %lu s"
+msgstr "noch %lu s"
+
+msgid "Lleva un rato sin avanzar. Comprueba la red wifi."
+msgstr "Es geht seit einer Weile nicht weiter. Prüfe das WLAN."
+
+msgid "La primera vez tarda más, porque se sube todo. Deja la consola cargando."
+msgstr "Beim ersten Mal dauert es länger, weil alles hochgeladen wird. Lass die Konsole am Ladekabel."
+
+msgid "Puedes cancelar cuando quieras: no se pierde nada."
+msgstr "Du kannst jederzeit abbrechen: Nichts geht verloren."
+
 msgid "\uE000 Abrir   \uE002 Marcar   \uE003 Sincronizar   SELECT Más"
 msgstr "\uE000 Öffnen   \uE002 Auswählen   \uE003 Sync   SELECT Mehr"
 
@@ -1189,14 +1237,14 @@ msgstr "Version %s"
 msgid "El módulo está parado"
 msgstr "Das Modul ist gestoppt"
 
+msgid "Tus equipos"
+msgstr "Deine Geräte"
+
 msgid "Tu consola"
 msgstr "Deine Konsole"
 
 msgid "Tus consolas"
 msgstr "Deine Konsolen"
-
-msgid "Tus equipos"
-msgstr "Deine Geräte"
 
 msgid "\uE000 Entendido"
 msgstr "\uE000 Verstanden"
@@ -1240,11 +1288,17 @@ msgstr "Nichts Neues"
 msgid "Cancelar"
 msgstr "Abbrechen"
 
+msgid "Cancelando..."
+msgstr "Wird abgebrochen..."
+
+msgid "Mantén para cancelar"
+msgstr "Zum Abbrechen halten"
+
+msgid "Juego %lu de %lu"
+msgstr "Spiel %lu von %lu"
+
 msgid "Sincronizando..."
 msgstr "Wird synchronisiert..."
-
-msgid "Está tardando mucho.  \uE001 Cancelar"
-msgstr "Das dauert sehr lange.  \uE001 Abbrechen"
 
 msgid "No apagues la consola"
 msgstr "Schalte die Konsole nicht aus"

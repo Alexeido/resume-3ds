@@ -1,7 +1,7 @@
 # Runs inside the container (see build.sh).
 .DEFAULT_GOAL := all
 # Shown in the app's settings and stored in the .cia. Release tags are v$(VERSION).
-VERSION := 0.5.4
+VERSION := 0.5.5
 # Where the app looks for new versions.
 REPO    := Alexeido/resume-3ds
 # Certificates are never checked against a date before this one (common/net.c): 2026-12-30. It is fixed, and

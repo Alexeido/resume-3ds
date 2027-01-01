@@ -364,6 +364,8 @@ extern "C" fn plServerAlive() {}
 #[unsafe(no_mangle)]
 extern "C" fn plAppEpoch() -> u32 { EPOCH.load(Relaxed) }
 #[unsafe(no_mangle)]
+extern "C" fn plTimeFor(_secs: u32, _up: bool) -> bool { true }
+#[unsafe(no_mangle)]
 extern "C" fn plCancelled() -> bool { crate::net::CANCEL.load(Relaxed) }
 #[unsafe(no_mangle)]
 unsafe extern "C" fn plRandom(out: *mut u8) {

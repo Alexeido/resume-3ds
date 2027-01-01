@@ -10,7 +10,7 @@
 
 typedef struct {
     uint64_t tid;
-    uint32_t version;
+    uint32_t version, size;
     uint8_t digest[32];
     char device[24];
 } Remote;
@@ -180,6 +180,7 @@ static bool toFile(void *ctx, const void *data, uint32_t len)
     FileSink *s = ctx;
     if (!plWrite(s->f, s->off, data, len)) return false;
     s->off += len;
+    g_ssMoved = s->off;
     return true;
 }
 
@@ -189,13 +190,12 @@ static void remoteLine(LineSink *s)
 {
     char w[65];
     const char *p = s->line, *end = s->line + s->used;
-    uint32_t size;
     if (s->used == 3 && memcmp(s->line, "end", 3) == 0) { s->end = true; return; }
     if (s->end || s_remoteCount >= SS_MAX_GAMES) { s->bad = true; return; }
     Remote *r = &s_remote[s_remoteCount];
     if (ssWord(&p, end, w, sizeof(w)) && ssParseTid(w, strlen(w), &r->tid) && ssIsGameTitle(r->tid) &&
         ssNumber(&p, end, &r->version) && ssWord(&p, end, w, sizeof(w)) && strlen(w) == 64 && fromHex(w, r->digest, 32) &&
-        ssNumber(&p, end, &size) && ssDeviceName(&p, end, r->device)) s_remoteCount++;
+        ssNumber(&p, end, &r->size) && ssDeviceName(&p, end, r->device)) s_remoteCount++;
     else s->bad = true;
 }
 
@@ -301,6 +301,59 @@ static SsResult syncList(void)
 }
 
 // `saved`: when the game wrote it. Deletes the package.
+// ---- How long an upload takes, and how it is going ----
+
+volatile SsProgress g_ssNow;
+
+static void doing(SsDoing what, uint32_t size)
+{
+    g_ssMoved = 0;
+    g_ssNow.size = size;
+    g_ssNow.doing = what;
+}
+
+static void finished(uint64_t tid, SsStatus status)
+{
+    uint32_t n = g_ssNow.fin % 8;
+    g_ssNow.last[n].tid = (uint32_t)tid;
+    g_ssNow.last[n].status = status;
+    g_ssNow.fin++;
+}
+
+#define RATE_MIN (64 * 1024) // in a smaller one, what takes time is not its size
+#define RATE_AGE 3600         // seconds; it may be another Wi-Fi by now
+static uint32_t s_rate, s_rateAt, s_down, s_downAt;
+static volatile uint32_t s_sendEnds;
+static bool s_later; // some upload has been left for another moment
+
+static uint32_t recent(uint32_t rate, uint32_t at) { return plNow() - at < RATE_AGE ? rate : 0; }
+uint32_t ssRate(void) { return recent(s_rate, s_rateAt); }
+static uint32_t sendSecs(uint32_t size) { uint32_t rate = ssRate(); return rate ? size / rate + 3 : 0; }
+uint32_t ssSendLeft(void)
+{
+    uint32_t ends = s_sendEnds, now = plNow();
+    return ends > now ? ends - now : 0;
+}
+
+static bool goodMoment(uint64_t tid, uint32_t size, bool up)
+{
+    uint32_t down = recent(s_down, s_downAt), secs = up ? sendSecs(size) : down ? size / down + 1 : 0;
+    if (plTimeFor(secs, up)) return true;
+    plLog("%08lX: se %s más tarde (%lu KB, unos %lu s)", (unsigned long)(uint32_t)tid, up ? "subirá" : "bajará", (unsigned long)(size / 1024), (unsigned long)secs);
+    s_later = true;
+    return false;
+}
+
+static void sent(uint32_t size, uint32_t secs, SsResult r)
+{
+    s_sendEnds = 0;
+    if (size < RATE_MIN || secs > 3600) return; // or the clock has been changed meanwhile
+    uint32_t rate = size / (secs > 2 ? secs - 2 : 1); // two seconds go in asking and answering
+    if (r != SS_OK && (r != SS_CANCELLED || secs < 8 || (ssRate() && rate >= ssRate()))) return; // cut off: it was that fast at most
+    s_rate = rate ? rate : 1;
+    s_rateAt = plNow();
+}
+
 static SsResult sendPack(uint64_t tid, SsGameState *g, uint32_t parent, const char *tmp, const PackInfo *info, uint32_t saved)
 {
     char path[192], t[17], d[65];
@@ -314,8 +367,11 @@ static SsResult sendPack(uint64_t tid, SsGameState *g, uint32_t parent, const ch
     if (!plOpenRead(tmp, &f, &size)) return SS_ERR_IO;
     SsReq q = {.method = "POST", .path = path, .file = f, .len = size, .maxReply = 64};
     memcpy(q.sha, info->sha, 32);
-    uint32_t since = plNow();
+    uint32_t since = plNow(), secs = sendSecs(size);
+    s_sendEnds = secs ? since + secs : 0;
+    doing(DOING_UP, size);
     SsResult r = ssRequest(&s_ses, &q, &status);
+    sent(size, plNow() - since, r == SS_OK && status != 200 ? SS_ERR_SERVER : r);
     plClose(f);
     plDelete(tmp);
     if (r != SS_OK) return r;
@@ -337,9 +393,10 @@ static uint32_t savedAt(uint64_t tid)
     return played > file ? played : file;
 }
 
-static SsResult upload(uint64_t tid, SsGameState *g, uint32_t parent, const char *tmp)
+static SsResult upload(uint64_t tid, SsGameState *g, uint32_t parent, const char *tmp, uint32_t size)
 {
     PackInfo info;
+    if (!goodMoment(tid, size, true)) return SS_OK; // it stays as ST_UPLOAD
     PlStatus st = packCreate(tid, tmp, &info);
     if (st != PL_OK) return st == PL_BUSY ? SS_CANCELLED : SS_ERR_SAVE;
     return sendPack(tid, g, parent, tmp, &info, savedAt(tid));
@@ -363,9 +420,14 @@ static SsResult download(uint64_t tid, SsGameState *g, const Remote *rem, const 
     FileSink sink = {0};
     ssFormatTid(tid, t);
     snprintf(path, sizeof(path), "/v1/save/%s/%lu", t, (unsigned long)rem->version);
+    if (!goodMoment(tid, rem->size, false)) return SS_CANCELLED; // it wouldn't make it: no use in making anyone wait
     if (!plOpenWrite(tmp, &sink.f)) return SS_ERR_IO;
+    uint32_t since = plNow();
+    doing(DOING_DOWN, rem->size);
     SsReq q = {.method = "GET", .path = path, .text = "", .maxReply = MAX_PACK, .sink = toFile, .ctx = &sink};
     SsResult r = ssRequest(&s_ses, &q, &status);
+    uint32_t took = plNow() - since;
+    if (sink.off >= RATE_MIN && took < 3600 && (r == SS_OK || took >= 8)) { s_down = sink.off / (took ? took : 1); s_downAt = plNow(); }
     if (!plClose(sink.f) && r == SS_OK) r = SS_ERR_IO;
     if (r == SS_OK && status != 200) r = SS_ERR_SERVER;
     if (r == SS_OK && (!packCheck(tid, tmp, &info) || memcmp(info.digest, rem->digest, 32) != 0)) r = SS_ERR_PROTO;
@@ -455,6 +517,8 @@ static SsResult syncGame(const Remote *rem)
     bool clean = isClean(tid, rem->version);
     uint32_t epoch = plAppEpoch();
     if (clean && req == REQ_NONE && g.status == ST_OK && g.base == rem->version) return SS_OK;
+    doing(DOING_LOOK, 0);
+    g_ssNow.tid = (uint32_t)tid;
 
     g.remote = rem->version;
     strcpy(g.device, rem->device);
@@ -501,10 +565,10 @@ static SsResult syncGame(const Remote *rem)
         g.status = ST_OK;
     } else if (rem->version == 0) {
         if (local.files == 0) g.status = ST_NONE;
-        else { g.status = ST_UPLOAD; r = upload(tid, &g, 0, tmp); }
+        else { g.status = ST_UPLOAD; r = upload(tid, &g, 0, tmp, local.size); }
     } else if (!blank && ((req == REQ_LOCAL && answer) || (g.base == rem->version && !untouched && !emptied))) {
         g.status = ST_UPLOAD;
-        r = upload(tid, &g, rem->version, tmp);
+        r = upload(tid, &g, rem->version, tmp, local.size);
     } else if (blank || (req == REQ_CLOUD && answer) || (g.base && g.base < rem->version && untouched)) {
         g.status = ST_DOWNLOAD;
         // Without write permission nothing is downloaded: the app says so and that's it.
@@ -512,7 +576,7 @@ static SsResult syncGame(const Remote *rem)
         if (r == SS_ERR_SAVE) g.status = ST_ERROR;
     } else g.status = before.status == ST_NOSAVE || before.status == ST_FRESH ? ST_FRESH : ST_CONFLICT;
 
-    if ((req == REQ_LOCAL || req == REQ_CLOUD) && ((r == SS_OK && g.status != ST_DOWNLOAD) || !answer)) plDelete(reqPath);
+    if ((req == REQ_LOCAL || req == REQ_CLOUD) && ((r == SS_OK && g.status != ST_DOWNLOAD && g.status != ST_UPLOAD) || !answer)) plDelete(reqPath);
     if (ssIsConflict(g.status) && !ssIsConflict(before.status)) {
         plNews(tid, PL_NEWS_CHOOSE);
         plLog("%08lX: CONFLICTO, decide en la app (aqui %lu, nube %lu)", (unsigned long)(uint32_t)tid,
@@ -541,9 +605,17 @@ SsResult ssSync(uint64_t only, bool *pending)
     if (r == SS_OK) plServerAlive();
     if (r == SS_OK) r = syncList();
     bool stop = r != SS_OK, left = false;
+    s_later = false;
     for (uint32_t i = 0; !stop && i < s_remoteCount; i++) {
         if (only && s_remote[i].tid != only) continue;
+        if (!plTimeFor(0, true) && !plTimeFor(0, false)) { r = SS_CANCELLED; stop = true; break; } // a game has been opened
         SsResult one = syncGame(&s_remote[i]);
+        if (g_ssNow.tid) { // there was something to look at
+            SsGameState g;
+            bool bad = one != SS_OK && one != SS_CANCELLED && one != SS_ERR_NET;
+            finished(s_remote[i].tid, bad || !loadState(s_remote[i].tid, &g) ? ST_ERROR : g.status);
+            g_ssNow.tid = 0;
+        }
         if (one == SS_OK) continue;
         left = true;
         r = one;
@@ -554,7 +626,7 @@ SsResult ssSync(uint64_t only, bool *pending)
     }
     ssClose();
     plNetDown();
-    *pending = stop || left;
+    *pending = stop || left || s_later;
     return r;
 }
 
@@ -606,6 +678,7 @@ SsResult ssLive(uint64_t tid, bool paused, SsLive *what)
         st = paused ? PL_OK : packCreate(tid, NULL, &again);
         if (st != PL_OK) { *what = LIVE_UNREADABLE; r = st == PL_BUSY ? SS_CANCELLED : SS_ERR_SAVE; }
         else if (!paused && memcmp(info.digest, again.digest, 32) != 0) *what = LIVE_MOVING;
+        else if (!goodMoment(tid, info.size, true)) *what = LIVE_SLOW;
         else r = sendLive(tid, &g, tmp, &info, what);
     }
     if (plExists(tmp)) plDelete(tmp);

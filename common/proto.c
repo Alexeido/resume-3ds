@@ -9,6 +9,8 @@
 #include "pack.h"
 #include "sha256.h"
 
+volatile uint32_t g_ssMoved;
+
 #define LAN_PORT 8380
 
 // ---- Text ----
@@ -198,6 +200,7 @@ static SsResult attempt(SsSession *s, const SsReq *q, int *status, bool *answere
         uint32_t k = q->len - off > sizeof(g_io) ? sizeof(g_io) : q->len - off;
         r = plRead(q->file, off, g_io, k) ? netSend(g_io, k) : SS_ERR_IO;
         off += k;
+        g_ssMoved = off;
     }
     Head h;
     if (r == SS_OK) r = netFlush();

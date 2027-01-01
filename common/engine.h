@@ -41,8 +41,21 @@ SsResult ssSync(uint64_t only, bool *pending);
 // Uploads the save of the game being played, which is only read. Whatever isn't a plain upload
 // (a newer one in the cloud, a conflict, an empty save) is left for when the game closes.
 // paused: the game is stopped and can't be saving meanwhile.
-typedef enum { LIVE_SAME, LIVE_UPLOADED, LIVE_LATER, LIVE_MOVING, LIVE_UNREADABLE } SsLive;
+typedef enum { LIVE_SAME, LIVE_UPLOADED, LIVE_LATER, LIVE_MOVING, LIVE_UNREADABLE, LIVE_SLOW /* plTimeFor said no */ } SsLive;
 SsResult ssLive(uint64_t tid, bool paused, SsLive *what);
+
+// What the current pass is doing, to show it. Written by its thread and read from any other. `tid` is the low half
+// of the Title ID (the high one is always the same), 0 if none; and `last` are the games it has just finished,
+// that is, those for which there was something to do. `fin` never goes back: number n is in last[n % 8].
+typedef enum { DOING_LOOK, DOING_UP, DOING_DOWN } SsDoing;
+typedef struct {
+    uint32_t fin, tid, doing, size;
+    struct { uint32_t tid, status; } last[8];
+} SsProgress;
+extern volatile SsProgress g_ssNow; // and g_ssMoved
+
+uint32_t ssRate(void);     // bytes per second of the last big upload; 0: there hasn't been any
+uint32_t ssSendLeft(void); // about how many seconds are left of the current one; 0: none, or unknown. From any thread
 
 #ifdef SS_PC
 // Puts a package in place of the save (or creates it), with its copy and its checks. pc/ only: importing.

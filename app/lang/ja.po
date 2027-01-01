@@ -55,6 +55,15 @@ msgstr "送信"
 msgid "Se publica en GitHub, con tu usuario, y cualquiera puede verlo: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No incluye partidas ni el acceso a tu cuenta."
 msgstr "GitHubのResumeのページに、あなたのユーザー名で公開されます。エラー、機種、本体の名前、同期しているゲームはだれでも見られます。セーブデータとアカウントへのアクセス情報は含まれません。"
 
+msgid "No terminó"
+msgstr "完了しませんでした"
+
+msgid "Informar"
+msgstr "報告"
+
+msgid "Se ha producido un error: %s.\n\nSi se repite, puedes enviar un informe para que se corrija."
+msgstr "失敗しました: %s。\n\nくり返し起きる場合は、修正のためにレポートを送信できます。"
+
 msgid "No se pudo enviar: %s."
 msgstr "送信できませんでした: %s。"
 
@@ -145,6 +154,21 @@ msgstr "その本体はもうアカウントにありません。"
 msgid "Buscando tus partidas..."
 msgstr "セーブデータをさがしています..."
 
+msgid "Cancelado. Juegos que se quedan marcados: %d. Los demás, márcalos con \uE002 cuando quieras."
+msgstr "キャンセルしました。選択したままのゲーム：%d本。残りは\uE002でいつでも選べます。"
+
+msgid "¿Cancelar la primera subida?"
+msgstr "最初のアップロードを中止しますか？"
+
+msgid "Parar"
+msgstr "中止する"
+
+msgid "Se desactivará \"Todos los juegos oficiales\" y solo seguirán marcados los que ya se han subido.\n\nPuedes volver a activarlo en Ajustes cuando quieras."
+msgstr "\"すべての公式ゲーム\"がオフになり、アップロード済みのゲームだけが選択されたままになります。\n\n設定でいつでもオンに戻せます。"
+
+msgid "Seguir"
+msgstr "続ける"
+
 msgid "Primero elige dónde guardar las partidas, en Ajustes."
 msgstr "まず設定で、セーブデータの保存先を選んでください。"
 
@@ -202,14 +226,8 @@ msgstr "Lumaが変わりました"
 msgid "Ahora tienes la %s y el arranque automático se ha desactivado.\n\nResume puede comprobar en GitHub si también funciona con la tuya."
 msgstr "現在のLumaは%sです。自動起動はオフになりました。\n\n引き続き使えるかどうか、ResumeがGitHubで確認できます。"
 
-msgid "No terminó"
-msgstr "完了しませんでした"
-
-msgid "Informar"
-msgstr "報告"
-
-msgid "Se ha producido un error: %s.\n\nSi se repite, puedes enviar un informe para que se corrija."
-msgstr "失敗しました: %s。\n\nくり返し起きる場合は、修正のためにレポートを送信できます。"
+msgid "Cancelado. No se pierde nada: lo que falta se subirá más tarde."
+msgstr "キャンセルしました。データは失われません。残りは後でアップロードされます。"
 
 msgid "No terminó: %s."
 msgstr "完了しませんでした: %s。"
@@ -246,9 +264,6 @@ msgstr "自動で動かす"
 
 msgid "Con el arranque automático, las partidas se descargan al encender la consola y se suben al cerrar cada juego, sin abrir esta app."
 msgstr "自動起動をオンにすると、電源を入れたときにダウンロードし、ゲームを終えるたびにアップロードします。このアプリを開く必要はありません。"
-
-msgid "No ha terminado. No se pierde nada: se completará la próxima vez."
-msgstr "途中で止まりました。データは失われません。次回に完了します。"
 
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "設定の続きは、次にアプリを開いたときに行います。"
@@ -1087,6 +1102,39 @@ msgstr "前回(%s)から変わったことはありません。"
 msgid "Novedades"
 msgstr "お知らせ"
 
+msgid "Buscando cambios..."
+msgstr "変更を確認中..."
+
+msgid "Comprobando..."
+msgstr "確認中..."
+
+msgid "Terminando..."
+msgstr "仕上げ中..."
+
+msgid "Subiendo"
+msgstr "アップロード中"
+
+msgid "Descargando"
+msgstr "ダウンロード中"
+
+msgid "%lu de %lu KB"
+msgstr "%lu / %lu KB"
+
+msgid "quedan %lu min"
+msgstr "残り%lu分"
+
+msgid "quedan %lu s"
+msgstr "残り%lu秒"
+
+msgid "Lleva un rato sin avanzar. Comprueba la red wifi."
+msgstr "しばらく進んでいません。Wi-Fiを確認してください。"
+
+msgid "La primera vez tarda más, porque se sube todo. Deja la consola cargando."
+msgstr "初回はすべてアップロードするため、時間がかかります。充電したままお待ちください。"
+
+msgid "Puedes cancelar cuando quieras: no se pierde nada."
+msgstr "いつでもキャンセルできます。データは失われません。"
+
 msgid "\uE000 Abrir   \uE002 Marcar   \uE003 Sincronizar   SELECT Más"
 msgstr "\uE000 開く   \uE002 選択   \uE003 同期   SELECT その他"
 
@@ -1189,14 +1237,14 @@ msgstr "バージョン %s"
 msgid "El módulo está parado"
 msgstr "モジュールは停止中です"
 
+msgid "Tus equipos"
+msgstr "あなたの機器"
+
 msgid "Tu consola"
 msgstr "あなたの本体"
 
 msgid "Tus consolas"
 msgstr "あなたの本体"
-
-msgid "Tus equipos"
-msgstr "あなたの機器"
 
 msgid "\uE000 Entendido"
 msgstr "\uE000 わかった"
@@ -1240,11 +1288,17 @@ msgstr "お知らせはありません"
 msgid "Cancelar"
 msgstr "キャンセル"
 
+msgid "Cancelando..."
+msgstr "キャンセル中..."
+
+msgid "Mantén para cancelar"
+msgstr "長押しでキャンセル"
+
+msgid "Juego %lu de %lu"
+msgstr "ゲーム %lu / %lu"
+
 msgid "Sincronizando..."
 msgstr "同期中..."
-
-msgid "Está tardando mucho.  \uE001 Cancelar"
-msgstr "時間がかかっています。  \uE001 やめる"
 
 msgid "No apagues la consola"
 msgstr "電源を切らないでください"

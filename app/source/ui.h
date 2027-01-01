@@ -47,6 +47,7 @@ void uiBuddy(float x, float y, bool worried); // the cloud with a face, 72x50
 void uiIcon(Icon i, float x, float y, float size, u32 color);
 void uiLogo(float x, float y); // white, at its own size: 113x22
 void uiSpinner(float cx, float cy, float size, u32 color);
+void uiRing(float cx, float cy, float r, float thick, float part, u32 color); // clockwise from the top; part: 0 to 1
 
 // Console pictures (designs.h), or the one of a PC. -1: no picture, an icon is shown.
 #define DESIGN_PC 0x10000

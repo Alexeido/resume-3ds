@@ -7,6 +7,7 @@
 //   library.txt, icons/   which games each console has installed, and their icons
 // Every change is a single commit that GitHub only accepts if nobody made another since the
 // index was read: two consoles can't overwrite each other, nor can a save lack its history.
+// A small one goes in a single request; a big one, piece by piece (see commitPieces).
 #pragma once
 #include "net.h"
 #include "plat.h"
@@ -99,7 +100,7 @@ bool ghPutDevice(const GhDevice *d);
 void ghDropDevice(uint32_t slot);
 bool ghPutVersion(const GhVersion *v); // new, at the front; or changes the existing one
 
-typedef struct { char path[48]; const void *data; uint32_t len; PlFile file; bool del; } GhChange;
+typedef struct { char path[48]; const void *data; uint32_t len; PlFile file; bool del; const char *digest; } GhChange; // digest: of a save, if known
 #define GH_CHANGES 24
 typedef struct {
     GhChange change[GH_CHANGES];

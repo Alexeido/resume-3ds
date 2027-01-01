@@ -70,13 +70,28 @@ With your own server, both the server and the app need this version.
 About 20 seconds after turning the console on, if there is Wi-Fi, everything pending is downloaded
 without opening any game. It checks again when you open a game, just in case. This needs autostart.
 
+## Syncing from the app
+
+Y syncs everything. While it lasts, the top screen shows the game it is on, how much has gone up or come down,
+the speed and how long that game has left, with a bar that has a section for each game. The bottom screen shows the
+icons of all of them, and how each one ended.
+
+It can be canceled at any time by holding B, or the button on the touch screen. The console doesn't go to sleep with the lid
+closed until it finishes. Nothing is lost: the rest goes up later. The first time all the official games
+are uploaded it takes longer, so leave the console charging. If you cancel that first one, "Todos los juegos
+oficiales" (All official games) is turned off, and only the games that already have a save in the cloud stay selected.
+With slow Wi-Fi, opening a game never waits for an upload.
+
 ## While you play
 
 There is no need to close the game for its save to go up. With autostart on:
 
 - About a minute after the game saves, the save is uploaded. After that, at most once every 15 minutes.
 - **On closing the lid**, right away if there is anything new. The console goes to sleep when the
-  upload finishes, or after 20 seconds at most. While it sleeps, nothing runs.
+  upload finishes, or after 20 seconds at most. If it can tell that there isn't enough time, it goes to sleep at once
+  and uploads on opening it. While it sleeps, nothing runs.
+- **With slow Wi-Fi** (less than 30 KB/s), nothing is uploaded while you play, in case the game needs it: it waits until
+  you close the game or open the lid.
 - **On opening it**, everything is synced a few seconds later, when the Wi-Fi is back. The save of a
   game that is open is never replaced: a newer one from another console has to wait until you close it.
 - When the battery light starts blinking red, right away as well.
@@ -203,7 +218,14 @@ descarga", Undo the last download).
 - Turning on the console and opening games you haven't selected never waits for anything.
 - Without Wi-Fi there is no waiting: the save is uploaded when it comes back.
 - When you open a selected game, the server has 5 seconds to answer. If it does, there are up to 15
-  in total to download the save; if not, the game starts anyway, and for two minutes it isn't even tried.
+  in total to download the save; if not, the game starts anyway, and for about five minutes it isn't even tried. A save
+  too big to arrive in that time isn't waited for either: it is downloaded from the HOME menu.
+- If you open any other game halfway through a sync, it starts at once. What was going up or coming down has 30 seconds to
+  finish, and nothing else starts until you close the game.
+- If you open the lid again while the console was still uploading before going to sleep, it stops waiting right away.
+- If the cloud rejects a save, it is tried less and less often, up to once an hour. Closing a game tries again.
+- Opening a game never waits for an upload. If one was under way it is cut off when the game is a selected one, and starts
+  again later: the save stays on the console meanwhile.
 - It only waits longer if the save was already being written: stopping there would break it.
 - With a game open, the module only uses the network to upload its save (*Subir mientras juegas*, Upload while you play) and
   to sync on opening the lid.

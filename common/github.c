@@ -548,18 +548,23 @@ static void put(Out *o, const void *d, uint32_t n)
 }
 static void puts0(Out *o, const char *s) { put(o, s, (uint32_t)strlen(s)); }
 
-static void putText(Out *o, const char *s) // JSON string, quotes included
+static void putTextN(Out *o, const char *s, uint32_t n) // JSON string, quotes included
 {
     char b[8];
+    uint32_t from = 0;
     puts0(o, "\"");
-    for (; *s; s++) {
-        unsigned char c = (unsigned char)*s;
-        if (c < 0x20) snprintf(b, sizeof(b), "\\u%04x", c);
-        else snprintf(b, sizeof(b), "%s%c", c == '"' || c == '\\' ? "\\" : "", c);
+    for (uint32_t i = 0; i < n; i++) {
+        unsigned char c = (unsigned char)s[i];
+        if (c >= 0x20 && c != '"' && c != '\\') continue;
+        put(o, s + from, i - from);
+        snprintf(b, sizeof(b), "\\u%04x", c);
         puts0(o, b);
+        from = i + 1;
     }
+    put(o, s + from, n - from);
     puts0(o, "\"");
 }
+static void putText(Out *o, const char *s) { putTextN(o, s, (uint32_t)strlen(s)); }
 
 static void putBase64(Out *o, const GhChange *c)
 {
@@ -580,6 +585,7 @@ static void putBase64(Out *o, const GhChange *c)
         }
         put(o, b, w);
         off += n;
+        if (c->file) g_ssMoved = off;
     }
 }
 
@@ -630,6 +636,171 @@ static void onReply(GhJson *j, const char *key, const char *value)
     if (strcmp(key, "message") == 0 && !r->text[0]) snprintf(r->text, sizeof(r->text), "%.119s", value);
 }
 
+// ---- Saving: piece by piece ----
+//
+// GitHub hangs up on the mutation above, with a 499, if it takes more than 5 s to arrive (measured on
+// 2027-01-01): over the Wi-Fi of a 3DS that is some 400 KB, and much less if the signal is bad. Its Git
+// routes do wait, so what is big goes through them. Nothing shows in the repository until the last request,
+// which moves the branch; and GitHub only accepts it if nobody else has moved it.
+
+static uint32_t s_easy = 128 * 1024; // what should arrive in time in a single request; less after a 499
+static struct { char repo[141], digest[65], sha[41]; } s_sent; // the last save: if something fails later, it isn't sent again
+static char s_blob[GH_CHANGES][41];  // where each change is, or empty: it goes inside the tree
+
+typedef enum { STEP_BLOB, STEP_TREE, STEP_COMMIT, STEP_BRANCH } StepKind;
+typedef struct { Out o; StepKind kind; const GhChange *c; const char *sha; } Step;
+typedef struct { char sha[41], tree[41]; } Made;
+
+// The text of a JSON must be UTF-8: a name cut halfway through a letter isn't, and would arrive changed.
+static bool isText(const GhChange *c)
+{
+    const uint8_t *p = c->data;
+    if (c->file) return false;
+    for (uint32_t i = 0; i < c->len;) {
+        uint32_t more = p[i] < 0x80 ? 0 : p[i] >= 0xC2 && p[i] < 0xE0 ? 1 : (p[i] & 0xF0) == 0xE0 ? 2 : p[i] >= 0xF0 && p[i] < 0xF5 ? 3 : 9;
+        if (!p[i] || more == 9 || more >= c->len - i) return false;
+        if ((p[i] == 0xE0 && p[i + 1] < 0xA0) || (p[i] == 0xED && p[i + 1] > 0x9F) || (p[i] == 0xF0 && p[i + 1] < 0x90) || (p[i] == 0xF4 && p[i + 1] > 0x8F)) return false;
+        for (i++; more; more--, i++) if ((p[i] & 0xC0) != 0x80) return false;
+    }
+    return true;
+}
+
+static void emitStep(Step *s)
+{
+    Out *o = &s->o;
+    switch (s->kind) {
+    case STEP_BLOB:
+        puts0(o, "{\"encoding\":\"base64\",\"content\":\"");
+        putBase64(o, s->c);
+        puts0(o, "\"}");
+        break;
+    case STEP_TREE:
+        puts0(o, "{\"base_tree\":");
+        putText(o, s->sha);
+        puts0(o, ",\"tree\":[");
+        for (uint32_t i = 0; i < o->p->count; i++) {
+            const GhChange *c = &o->p->change[i];
+            puts0(o, i ? ",{\"path\":" : "{\"path\":");
+            putText(o, c->path);
+            puts0(o, ",\"mode\":\"100644\",\"type\":\"blob\",");
+            if (c->del) puts0(o, "\"sha\":null");
+            else if (s_blob[i][0]) { puts0(o, "\"sha\":"); putText(o, s_blob[i]); }
+            else { puts0(o, "\"content\":"); putTextN(o, c->data, c->len); }
+            puts0(o, "}");
+        }
+        puts0(o, "]}");
+        break;
+    case STEP_COMMIT:
+        puts0(o, "{\"message\":");
+        putText(o, o->p->message);
+        puts0(o, ",\"tree\":");
+        putText(o, s->sha);
+        puts0(o, ",\"parents\":[");
+        putText(o, s_head);
+        puts0(o, "]}");
+        break;
+    case STEP_BRANCH:
+        puts0(o, "{\"sha\":");
+        putText(o, s->sha);
+        puts0(o, ",\"force\":false}");
+    }
+}
+
+static SsResult sendStep(void *ctx)
+{
+    Step *s = ctx;
+    s->o.r = SS_OK;
+    emitStep(s);
+    return s->o.r;
+}
+
+static void onMade(GhJson *j, const char *key, const char *value)
+{
+    Made *m = j->ctx;
+    const char *t = strcmp(key, "url") == 0 ? strstr(value, "/git/trees/") : NULL;
+    if (j->depth == 1 && strcmp(key, "sha") == 0 && strlen(value) == 40) strcpy(m->sha, value);
+    if (t && strlen(t + 11) == 40) strcpy(m->tree, t + 11);
+}
+
+// `s` NULL: only asks. Whatever it answers ends up in `m`.
+static SsResult git(const char *method, const char *what, Step *s, Made *m, int *status)
+{
+    static GhJson j;
+    static char url[300];
+    memset(&j, 0, sizeof(j));
+    memset(m, 0, sizeof(*m));
+    j.on = onMade;
+    j.ctx = m;
+    snprintf(url, sizeof(url), "/repos/%s/git/%s", s_cfg->repo, what);
+    GhCall c = {.method = method, .path = url, .accept = "application/vnd.github+json", .maxReply = 1u << 20, .sink = ghJson, .ctx = &j};
+    if (s) {
+        s->o.measure = true;
+        s->o.len = 0;
+        emitStep(s);
+        s->o.measure = false;
+        c.len = s->o.len;
+        c.send = sendStep;
+        c.sendCtx = s;
+    }
+    uint32_t since = plNow();
+    SsResult r = ghCall(&c, status);
+    if (r != SS_OK || (*status != 200 && *status != 201))
+        plLog("GitHub no lo ha guardado: %s %.7s: %d, %lu KB en %lu s: %s", method, what, *status, (unsigned long)(c.len / 1024),
+              (unsigned long)(plNow() - since), r != SS_OK ? ssResultText(r) : s_said);
+    if (r != SS_OK) return r;
+    if (*status != 200 && *status != 201) return ghFailed(*status);
+    return m->sha[0] || strcmp(method, "PATCH") == 0 ? SS_OK : SS_ERR_PROTO;
+}
+
+static SsResult commitPieces(const GhPlan *p, bool *stale)
+{
+    static Made m;
+    static char what[90], sha[41];
+    int status;
+    bool again = false; // a save that was already there
+    SsResult r;
+    Step s = {.o = {.p = p}, .kind = STEP_BLOB};
+    for (uint32_t i = 0; i < p->count; i++) {
+        const GhChange *c = &p->change[i];
+        s_blob[i][0] = '\0';
+        if (c->del || isText(c)) continue;
+        if (c->digest && strcmp(s_sent.digest, c->digest) == 0 && strcmp(s_sent.repo, s_cfg->repo) == 0) {
+            strcpy(s_blob[i], s_sent.sha);
+            again = true;
+            continue;
+        }
+        s.c = c;
+        r = git("POST", "blobs", &s, &m, &status);
+        if (r != SS_OK) return r;
+        strcpy(s_blob[i], m.sha);
+        if (!c->digest) continue;
+        snprintf(s_sent.repo, sizeof(s_sent.repo), "%s", s_cfg->repo);
+        snprintf(s_sent.digest, sizeof(s_sent.digest), "%s", c->digest);
+        strcpy(s_sent.sha, m.sha);
+    }
+    snprintf(what, sizeof(what), "commits/%s", s_head);
+    r = git("GET", what, NULL, &m, &status);
+    if (r != SS_OK) return r;
+    if (!m.tree[0]) return SS_ERR_PROTO;
+    strcpy(sha, m.tree);
+    s.kind = STEP_TREE;
+    s.sha = sha;
+    r = git("POST", "trees", &s, &m, &status);
+    if (r != SS_OK && again) { s_sent.digest[0] = '\0'; return r == SS_ERR_AUTH ? SS_ERR_NET : r; } // GitHub may have thrown it away: it is sent once more
+    if (r != SS_OK) return r;
+    strcpy(sha, m.sha);
+    s.kind = STEP_COMMIT;
+    r = git("POST", "commits", &s, &m, &status);
+    if (r != SS_OK) return r;
+    strcpy(sha, m.sha);
+    s.kind = STEP_BRANCH;
+    snprintf(what, sizeof(what), "refs/heads/%s", s_cfg->branch);
+    r = git("PATCH", what, &s, &m, &status);
+    if (r == SS_ERR_AUTH && status == 422 && strstr(s_said, "fast forward")) { *stale = true; return SS_OK; }
+    if (r == SS_OK) strcpy(s_head, sha);
+    return r;
+}
+
 static SsResult commit(const GhPlan *p, bool *stale)
 {
     static GhJson j;
@@ -638,6 +809,7 @@ static SsResult commit(const GhPlan *p, bool *stale)
     Out o = {.p = p, .measure = true};
     *stale = false;
     emit(&o);
+    if (o.len > s_easy) return commitPieces(p, stale);
     memset(&j, 0, sizeof(j));
     j.on = onReply;
     j.ctx = &reply;
@@ -650,6 +822,11 @@ static SsResult commit(const GhPlan *p, bool *stale)
         plLog("GitHub no lo ha guardado: %d, %lu KB en %lu s: %s", status, (unsigned long)(c.len / 1024), (unsigned long)(plNow() - since),
               r != SS_OK ? ssResultText(r) : s_said);
     if (r != SS_OK) return r;
+    if (status == 499) {
+        netClose(); // GitHub no longer listens there, although it doesn't say so: 15 s would go by waiting for it
+        s_easy = c.len / 2;
+        return commitPieces(p, stale);
+    }
     if (status != 200) return ghFailed(status);
     if (reply.oid[0]) { strcpy(s_head, reply.oid); return SS_OK; }
     if (strcmp(reply.type, "STALE_DATA") == 0) { *stale = true; return SS_OK; }
@@ -813,6 +990,7 @@ static void planSave(void *ctx, GhPlan *p)
     c->file = s->q->file;
     c->data = s->q->text;
     c->len = s->q->len;
+    c->digest = s->digest;
     ghPlain(g.name, name, sizeof(name));
     ghPlain(v.devName, dev, sizeof(dev));
     snprintf(p->message, sizeof(p->message), "%.110s, from %.60s", name[0] ? name : t, dev);

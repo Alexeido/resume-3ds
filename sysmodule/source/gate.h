@@ -6,6 +6,7 @@ bool gateCanWrite(void);
 bool gateTake(u64 tid, bool write); // reserves the save; meanwhile, the game doesn't start
 void gateDrop(void);
 bool gateCancelled(void);
+bool gateTimeFor(u32 secs, bool up); // see plTimeFor
 void gateServerAlive(void);  // it has answered: the waiting game can wait a little longer
 u32 gateEpoch(void);         // changes every time an application opens or closes
 FS_Archive gateSd(void);
@@ -13,6 +14,7 @@ u32 gatePlayed(u64 tid);      // when that game was last open; 0: not since turn
 int plBattery(void);         // 5 full ... 1 blinking red, 0 empty; -1 unknown
 void plNetHold(void);         // with the lid closed: keep the Wi-Fi, which was leaving for StreetPass
 void plNetLetGo(void);
+bool plLidOpen(void);        // false: closed, or unknown
 bool plSleepReply(void);     // "ready to sleep". false: it couldn't be said, try again
 u32 plSaveMark(u64 tid);     // changes when the game saves; 0: unknown (common/savetime_3ds.c)
 void newsPost(bool show);     // announces the latest change in the HOME menu, or forgets it

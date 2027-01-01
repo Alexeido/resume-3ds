@@ -1,5 +1,6 @@
 #include "module.h"
 #include <stdarg.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -295,6 +296,9 @@ typedef struct {
     volatile u32 beats;          // goes up with each step: if it stops, something is not answering
     volatile bool over, leave;
     const char *volatile step;
+    volatile bool stop, tells;   // it has been cancelled; `now` is valid
+    LightLock lock;              // of `now`
+    ModNow now;
     u32 seen;                    // driven by modulePoll
     u64 seenAt;
 } Run;
@@ -311,20 +315,69 @@ static void step(Run *r, const char *what)
     fclose(f);
 }
 
-static bool call(Handle port, u32 id, u32 out[6])
+static bool callFor(Handle port, u32 id, u32 *out, u32 words)
 {
     u32 *cmd = getThreadCommandBuffer();
     cmd[0] = IPC_MakeHeader(id, 0, 0);
     if (R_FAILED(svcSendSyncRequest(port)) || R_FAILED((Result)cmd[1])) return false;
-    if (out) memcpy(out, cmd, 6 * sizeof(u32));
+    if (out) memcpy(out, cmd, words * sizeof(u32));
     return true;
 }
+static bool call(Handle port, u32 id, u32 out[6]) { return callFor(port, id, out, 6); }
+
+static void lookNow(Run *r, Handle port, bool first)
+{
+    u32 w[23];
+    if ((!first && !r->tells) || !callFor(port, SS_CMD_PROGRESS, w, 23)) return;
+    LightLock_Lock(&r->lock);
+    memcpy(&r->now, w + 2, offsetof(ModNow, base));
+    if (first) r->now.base = r->now.fin;
+    LightLock_Unlock(&r->lock);
+    r->tells = true;
+}
+
+#ifdef SS_EMU // there is no module there: with pass.txt, a made-up pass at that many KB/s, to see the screens
+static bool s_fake;
+static u32 fakeSpeed(void)
+{
+    unsigned v = 0;
+    FILE *f = fopen(SD("/pass.txt"), "r");
+    if (f) { if (fscanf(f, "%u", &v) != 1) v = 0; fclose(f); }
+    return v;
+}
+static void fakePass(Run *r)
+{
+    static u64 ids[300];
+    u32 n = 0, speed = fakeSpeed() * 1024;
+    for (u32 i = 0; i < g_count && n < 300; i++) if (gamesChosen(&g_titles[i]) && g_titles[i].st.status != ST_OK) ids[n++] = g_titles[i].id;
+    r->tells = true;
+    for (u32 i = 0; i < n && !r->stop; i++) {
+        r->now.size = r->now.moved = 0;
+        r->now.doing = DOING_LOOK;
+        r->now.tid = (u32)ids[i];
+        svcSleepThread(400 * 1000 * 1000LL);
+        r->now.size = (30 + (u32)(ids[i] >> 8) * 37 % 500) * 1024;
+        r->now.doing = i % 5 == 3 ? DOING_DOWN : DOING_UP;
+        while (r->now.moved < r->now.size && !r->stop) { svcSleepThread(100 * 1000 * 1000LL); r->now.moved += speed / 10; r->beats++; }
+        r->now.last[i % 8].tid = (u32)ids[i];
+        r->now.last[i % 8].status = r->stop ? ST_UPLOAD : i == 2 ? ST_CONFLICT : i == 5 ? ST_ERROR : ST_OK;
+        r->now.fin++;
+        r->now.tid = 0;
+    }
+    r->reply.ok = true;
+    r->reply.result = r->stop ? SS_CANCELLED : SS_OK;
+}
+#endif
 
 static void talk(Run *r)
 {
+#ifdef SS_EMU
+    if (s_fake && r->reply.sync) { fakePass(r); return; }
+#endif
     ModReply *m = &r->reply;
     Handle port = 0;
     u32 st[6], rounds;
+    bool told = false;
     s_msg = m->msg;
     s_cap = sizeof(m->msg);
     step(r, N("comprobar si funciona"));
@@ -344,10 +397,13 @@ static void talk(Run *r)
     if (m->ok && m->sync) {
         rounds = st[3];
         step(r, N("pedir la vuelta"));
+        lookNow(r, port, true);
         m->ok = call(port, SS_CMD_APPSYNC, NULL);
         step(r, N("sincronizar"));
         while (m->ok && !r->leave) { // while the session stays open, it can write saves
             svcSleepThread(200 * 1000 * 1000LL);
+            if (r->stop && !told) told = call(port, SS_CMD_STOP, NULL);
+            lookNow(r, port, false);
             m->ok = call(port, SS_CMD_STATUS, st);
             r->beats++;
             if (m->ok && !st[2] && st[3] != rounds) break;
@@ -377,9 +433,14 @@ static bool spawn(ThreadFunc fn, void *arg)
 bool moduleAsk(bool sync)
 {
     if (s_run) return false;
+#ifdef SS_EMU
+    s_fake = fakeSpeed() != 0;
+    for (u32 i = 0; i < g_count && s_fake; i++) g_titles[i].installed |= gamesChosen(&g_titles[i]);
+#endif
     Run *r = calloc(1, sizeof(*r));
     if (!r) return false;
     r->reply.sync = sync;
+    LightLock_Init(&r->lock);
     r->seenAt = osGetTime();
     if (!spawn(runThread, r)) { free(r); return false; }
     s_run = r;
@@ -402,6 +463,21 @@ ModState modulePoll(ModReply *out)
     snprintf(out->msg, sizeof(out->msg), T("El módulo no responde (al %s). Reinicia la consola y revisa /3ds/SaveSync/log.txt."), r->step ? T(r->step) : T("empezar"));
     s_run = NULL; // the thread is still waiting with its own: it can't be freed
     return MOD_STUCK;
+}
+
+bool moduleNow(ModNow *out)
+{
+    Run *r = s_run;
+    if (!r || !r->tells) return false;
+    LightLock_Lock(&r->lock);
+    *out = r->now;
+    LightLock_Unlock(&r->lock);
+    return true;
+}
+
+void moduleStop(void)
+{
+    if (s_run) s_run->stop = true;
 }
 
 void moduleLeave(void)

@@ -144,6 +144,7 @@ int main(int argc, char **argv)
         if (argc == 3) ssParseTid(argv[2], strlen(argv[2]), &tid);
         SsResult r = ssSync(tid, &pending);
         if (getenv("SIM_AGAIN")) r = ssSync(tid, &pending); // the second pass must not read anything
+        if (getenv("SIM_TRACE")) for (uint32_t i = g_ssNow.fin > 8 ? g_ssNow.fin - 8 : 0; i < g_ssNow.fin; i++) printf("DID %08lX %c\n", (unsigned long)g_ssNow.last[i % 8].tid, (int)g_ssNow.last[i % 8].status);
         if (getenv("SIM_COUNT")) {
             FILE *f = fopen(getenv("SIM_COUNT"), "w");
             if (f) { fprintf(f, "%d", simWrites()); fclose(f); }

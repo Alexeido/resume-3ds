@@ -55,6 +55,15 @@ msgstr "Send"
 msgid "Se publica en GitHub, con tu usuario, y cualquiera puede verlo: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No incluye partidas ni el acceso a tu cuenta."
 msgstr "It is posted on Resume's GitHub page under your username, for anyone to see: the errors, the model, your consoles' names and your games. Not your saves or the access to your account."
 
+msgid "No terminó"
+msgstr "Didn't finish"
+
+msgid "Informar"
+msgstr "Report"
+
+msgid "Se ha producido un error: %s.\n\nSi se repite, puedes enviar un informe para que se corrija."
+msgstr "It failed: %s.\n\nIf it keeps happening, you can send a report so it gets fixed."
+
 msgid "No se pudo enviar: %s."
 msgstr "Couldn't send it: %s."
 
@@ -145,6 +154,21 @@ msgstr "That console is no longer in your account."
 msgid "Buscando tus partidas..."
 msgstr "Looking for your saves..."
 
+msgid "Cancelado. Juegos que se quedan marcados: %d. Los demás, márcalos con \uE002 cuando quieras."
+msgstr "Canceled. Games that stay selected: %d. Select the rest with \uE002 whenever you like."
+
+msgid "¿Cancelar la primera subida?"
+msgstr "Cancel the first upload?"
+
+msgid "Parar"
+msgstr "Stop"
+
+msgid "Se desactivará \"Todos los juegos oficiales\" y solo seguirán marcados los que ya se han subido.\n\nPuedes volver a activarlo en Ajustes cuando quieras."
+msgstr "\"All official games\" will be turned off, and only the ones already uploaded will stay selected.\n\nYou can turn it on again in Settings whenever you like."
+
+msgid "Seguir"
+msgstr "Keep going"
+
 msgid "Primero elige dónde guardar las partidas, en Ajustes."
 msgstr "First choose where to keep your saves, in Settings."
 
@@ -202,14 +226,8 @@ msgstr "Your Luma has changed"
 msgid "Ahora tienes la %s y el arranque automático se ha desactivado.\n\nResume puede comprobar en GitHub si también funciona con la tuya."
 msgstr "You now have %s, and autostart has been turned off.\n\nResume can look up on GitHub whether it works with yours too."
 
-msgid "No terminó"
-msgstr "Didn't finish"
-
-msgid "Informar"
-msgstr "Report"
-
-msgid "Se ha producido un error: %s.\n\nSi se repite, puedes enviar un informe para que se corrija."
-msgstr "It failed: %s.\n\nIf it keeps happening, you can send a report so it gets fixed."
+msgid "Cancelado. No se pierde nada: lo que falta se subirá más tarde."
+msgstr "Canceled. Nothing is lost: the rest will be uploaded later."
 
 msgid "No terminó: %s."
 msgstr "Didn't finish: %s."
@@ -246,9 +264,6 @@ msgstr "Let it run on its own"
 
 msgid "Con el arranque automático, las partidas se descargan al encender la consola y se suben al cerrar cada juego, sin abrir esta app."
 msgstr "With autostart, saves download when you turn the console on and upload when you close each game, without opening this app."
-
-msgid "No ha terminado. No se pierde nada: se completará la próxima vez."
-msgstr "Stopped halfway. Nothing is lost: it will finish next time."
 
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "Setup will wait until the next time you open the app."
@@ -1087,6 +1102,39 @@ msgstr "Nothing new since the last time (%s)."
 msgid "Novedades"
 msgstr "News"
 
+msgid "Buscando cambios..."
+msgstr "Looking for changes..."
+
+msgid "Comprobando..."
+msgstr "Checking..."
+
+msgid "Terminando..."
+msgstr "Finishing..."
+
+msgid "Subiendo"
+msgstr "Uploading"
+
+msgid "Descargando"
+msgstr "Downloading"
+
+msgid "%lu de %lu KB"
+msgstr "%lu of %lu KB"
+
+msgid "quedan %lu min"
+msgstr "%lu min left"
+
+msgid "quedan %lu s"
+msgstr "%lu s left"
+
+msgid "Lleva un rato sin avanzar. Comprueba la red wifi."
+msgstr "It hasn't moved for a while. Check the Wi-Fi."
+
+msgid "La primera vez tarda más, porque se sube todo. Deja la consola cargando."
+msgstr "The first time takes longer, because everything is uploaded. Leave the console charging."
+
+msgid "Puedes cancelar cuando quieras: no se pierde nada."
+msgstr "You can cancel whenever you like: nothing is lost."
+
 msgid "\uE000 Abrir   \uE002 Marcar   \uE003 Sincronizar   SELECT Más"
 msgstr "\uE000 Open   \uE002 Select   \uE003 Sync   SELECT More"
 
@@ -1189,14 +1237,14 @@ msgstr "Version %s"
 msgid "El módulo está parado"
 msgstr "The module is stopped"
 
+msgid "Tus equipos"
+msgstr "Your devices"
+
 msgid "Tu consola"
 msgstr "Your console"
 
 msgid "Tus consolas"
 msgstr "Your consoles"
-
-msgid "Tus equipos"
-msgstr "Your devices"
 
 msgid "\uE000 Entendido"
 msgstr "\uE000 Got it"
@@ -1240,11 +1288,17 @@ msgstr "No news"
 msgid "Cancelar"
 msgstr "Cancel"
 
+msgid "Cancelando..."
+msgstr "Canceling..."
+
+msgid "Mantén para cancelar"
+msgstr "Hold to cancel"
+
+msgid "Juego %lu de %lu"
+msgstr "Game %lu of %lu"
+
 msgid "Sincronizando..."
 msgstr "Syncing..."
-
-msgid "Está tardando mucho.  \uE001 Cancelar"
-msgstr "It's taking a long time.  \uE001 Leave"
 
 msgid "No apagues la consola"
 msgstr "Don't turn off the console"

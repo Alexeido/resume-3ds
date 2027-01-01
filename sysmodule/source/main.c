@@ -34,18 +34,24 @@
 #define SEC              ((u64)SYSCLOCK_ARM11)
 #define PRE_FIRST        (5 * SEC)   // how long a game waits for the server to answer
 #define PRE_BUDGET       (15 * SEC)  // and, if it has answered, for the save to download
-#define DOWN_MEMORY      (120 * SEC) // if it wasn't answering less than this ago, don't even try
+#define DOWN_MEMORY      (330 * SEC) // if it wasn't answering less than this ago, don't even try. Longer than RETRY_MAX: in the HOME menu it is never out of date
+#define PLAY_GRACE       (30 * SEC)  // what was being synced when a game is opened has this long to finish
 #define LAUNCH_WINDOW    (60 * SEC)  // a game with permission may take a while to show up
 #define BOOT_QUIET       (20 * SEC)  // at boot one may already be opening
 #define IDLE_SYNC        (600 * SEC)
 #define RETRY_MIN        15
 #define RETRY_MAX        300
+#define REJECTED_MIN     60          // it isn't the Wi-Fi, so insisting hardly helps, and each time the whole save may go up
+#define REJECTED_MAX     3600
 #define LIVE_FIRST       (30 * SEC)  // don't get in the way while the game loads
 #define LIVE_LOOK        60          // seconds between looks; longer each time there is no use
 #define LIVE_LOOK_MAX    300
 #define LIVE_COOLDOWN    (900 * SEC) // between two uploads
 #define LIVE_SETTLE      (5 * SEC)   // it was saving right now
 #define SLEEP_MAX_MS     20000       // how long the console waits, at most, to go to sleep
+#define SLEEP_TICK_MS    500         // and how often it looks at whether the lid has been opened meanwhile
+#define SLEEP_SEND       17          // seconds of those that an upload may take
+#define LIVE_SLOW_RATE   (30 * 1024) // bytes per second: with less, the Wi-Fi is left for the game being played
 #define AWAKE_WAIT       (6 * SEC)   // the Wi-Fi takes a while to come back
 #define AWAKE_OFFLINE    (3 * SEC)   // still without it: asking is cheap
 #define AWAKE_RETRY      (10 * SEC)
@@ -95,15 +101,20 @@ static struct { PreState state; u64 tid, start, deadline, lastAsk; } g_pre;
 static Op g_op;
 static int g_appSessions;
 static bool g_appAsked, g_reload;
+static bool g_stop;                                      // the user has cancelled the pass in the app
 static u32 g_rounds, g_lastResult;
 static u64 g_quietUntil;
 static u64 g_downUntil;                                  // the server wasn't answering just now
+static bool g_answered;                                  // in this pass it has
+static u64 g_opened;                                     // a game has been opened in the middle of a pass: when its time is up
 static u32 g_epoch;                                      // see plAppEpoch
 
 static bool g_live;                                      // see SS_NOLIVE_FILE
 static Handle g_timer;
 static bool g_canSleep;                                  // the timer works: without it, better not to get in the way
 static enum { SLEEP_NO, SLEEP_ASKED, SLEEP_ANSWERING } g_sleep; // the console is waiting for us
+static u64 g_sleepAt;                                    // since when
+static bool g_lidKnown;                                  // it was seen closed: if it is then seen open, it has been opened
 static bool g_awake;                                     // the lid has just been opened
 static bool g_due;                                       // a game has been closed and its save hasn't gone up yet
 static bool g_late;                                      // the console went to sleep without waiting any longer
@@ -158,7 +169,23 @@ void gateDrop(void)
 bool gateCancelled(void)
 {
     LightLock_Lock(&g_lock);
-    bool yes = g_quit || (g_late && (g_op == OP_LIVE || g_op == OP_IDLE)) || (g_op == OP_PRE ? preExpired() : g_pre.state == PRE_ASKED);
+    bool yes = g_quit || (g_stop && (g_op == OP_APP || g_op == OP_IDLE)) || (g_late && (g_op == OP_LIVE || g_op == OP_IDLE)) ||
+               (g_op == OP_IDLE && g_opened && now() >= g_opened) || (g_op == OP_PRE ? preExpired() : g_pre.state == PRE_ASKED);
+    LightLock_Unlock(&g_lock);
+    return yes;
+}
+
+// Before opening a game nothing is uploaded: it only waits for what it may need, a newer save, and only if it
+// arrives in time. What it had pending goes up when it closes. With the lid closing, only what there is time for.
+// And the Wi-Fi is for the game being played: when one is opened nothing else gets started, and if it is slow,
+// nothing of the others goes up on opening the lid.
+bool gateTimeFor(u32 secs, bool up)
+{
+    LightLock_Lock(&g_lock);
+    bool yes = true;
+    if (g_op == OP_PRE) yes = !up && now() + secs * SEC < g_pre.deadline;
+    else if (g_sleep == SLEEP_ASKED) yes = now() + secs * SEC < g_sleepAt + SLEEP_SEND * SEC;
+    if (g_op == OP_IDLE && (g_opened || (up && g_run.active && g_run.tid != SS_APP_TID && ssRate() && ssRate() < LIVE_SLOW_RATE))) yes = false;
     LightLock_Unlock(&g_lock);
     return yes;
 }
@@ -168,6 +195,7 @@ void gateServerAlive(void)
     LightLock_Lock(&g_lock);
     if (g_pre.state == PRE_RUNNING) g_pre.deadline = g_pre.start + PRE_BUDGET;
     g_downUntil = 0;
+    g_answered = true;
     LightLock_Unlock(&g_lock);
 }
 
@@ -218,6 +246,7 @@ static bool sleepAnswer(void)
     for (int i = 0; i < 20 && !sent; i++) { if (i) svcSleepThread(20 * 1000 * 1000LL); sent = plSleepReply(); }
     LightLock_Lock(&g_lock);
     g_sleep = sent ? SLEEP_NO : SLEEP_ASKED;
+    if (!sent) g_sleepAt = 0; // nothing left to wait for
     LightLock_Unlock(&g_lock);
     if (!sent) svcSetTimer(g_timer, 500 * 1000 * 1000LL, 0); // the console must never be left waiting
     return true;
@@ -232,12 +261,33 @@ static bool liveLocked(void)
 
 static void sleepAsked(void)
 {
+    bool closed = !plLidOpen();
     LightLock_Lock(&g_lock);
     bool wait = g_op != OP_NONE || liveLocked() || (g_live && g_paired && g_due);
-    g_late = false;
+    // One is going up and won't make it: it is cut off now instead of in 20 s.
+    g_late = (g_op == OP_IDLE || g_op == OP_LIVE) && ssSendLeft() > SLEEP_MAX_MS / 1000;
+    if (g_late || g_appSessions > 0) wait = false; // while it syncs, the app itself doesn't let the console sleep
+    g_lidKnown = closed;
     g_sleep = SLEEP_ASKED;
+    g_sleepAt = now();
     LightLock_Unlock(&g_lock);
-    if (!wait || R_FAILED(svcSetTimer(g_timer, SLEEP_MAX_MS * 1000000LL, 0))) sleepAnswer();
+    if (!wait || R_FAILED(svcSetTimer(g_timer, SLEEP_TICK_MS * 1000000LL, 0))) sleepAnswer();
+}
+
+// The console is waiting. If the lid has been opened again, whoever is playing is looking at a stopped game.
+static void sleepTick(void)
+{
+    bool open = plLidOpen();
+    LightLock_Lock(&g_lock);
+    bool asked = g_sleep == SLEEP_ASKED;
+    bool back = asked && open && g_lidKnown, late = asked && now() >= g_sleepAt + SLEEP_MAX_MS * (SEC / 1000);
+    if (back || late) g_late = true;
+    if (back) g_awake = true; // it may not get to sleep, and then nobody would say so
+    LightLock_Unlock(&g_lock);
+    if (!asked) return;
+    if (!back && !late && R_SUCCEEDED(svcSetTimer(g_timer, SLEEP_TICK_MS * 1000000LL, 0))) return;
+    sleepAnswer();
+    svcSignalEvent(g_wake);
 }
 
 // ---- SD card ----
@@ -406,6 +456,8 @@ static void doSync(Op op, u64 only)
     bool pending = false;
     LightLock_Lock(&g_lock);
     g_op = op;
+    g_opened = 0;
+    g_answered = false;
     if (op == OP_APP) g_appAsked = false;
     LightLock_Unlock(&g_lock);
     // The app may come after another save manager within the same hbmenu, without any
@@ -427,26 +479,34 @@ static void doSync(Op op, u64 only)
     LightLock_Lock(&g_lock);
     g_op = OP_NONE;
     g_lastResult = r;
-    if (r == SS_ERR_NET) g_downUntil = now() + DOWN_MEMORY;
+    // With a Wi-Fi that leads nowhere it may not even fail: the game gets tired of waiting first.
+    if (r == SS_ERR_NET || (op == OP_PRE && r == SS_CANCELLED && !g_answered && now() >= g_pre.deadline)) g_downUntil = now() + DOWN_MEMORY;
     if (!only) g_due = pending && (r == SS_ERR_NET || r == SS_OFFLINE || r == SS_CANCELLED);
     g_rounds++;
+    bool stopped = op == OP_APP && g_stop;
+    if (op == OP_APP) g_stop = false;
     LightLock_Unlock(&g_lock);
     if (!only || pending) {
+        bool rejected = r != SS_OK && r != SS_ERR_NET && r != SS_OFFLINE && r != SS_CANCELLED;
+        u32 max = rejected ? REJECTED_MAX : RETRY_MAX;
         if (!pending) g_backoff = 0;
+        else if (rejected) g_backoff = g_backoff < REJECTED_MIN ? REJECTED_MIN : g_backoff * 4;
         else if (g_backoff == 0) g_backoff = RETRY_MIN;
         else if (g_backoff < RETRY_MAX) g_backoff *= 2;
-        g_nextSync = pending ? now() + (g_backoff > RETRY_MAX ? RETRY_MAX : g_backoff) * SEC : now() + IDLE_SYNC;
+        if (g_backoff > max) g_backoff = max;
+        g_nextSync = now() + (pending ? g_backoff * SEC : IDLE_SYNC);
     }
+    if (stopped) { g_due = false; g_backoff = 0; g_nextSync = now() + IDLE_SYNC; } // not again behind their back; it does go on when a game closes
 }
 
 // The save of the game being played. `urgent`: the lid is closing or has just been opened, so
 // there is no waiting. `paused`: the game is stopped.
 static void live(bool urgent, bool paused)
 {
-    static u32 pid, look, seen;
+    static u32 pid, look, seen, told;
     static u64 next;
     static bool low;
-    static const char *const text[] = {"igual", "subida", "se deja para el cierre", "estaba guardando", "no se puede leer"};
+    static const char *const text[] = {"igual", "subida", "se deja para el cierre", "estaba guardando", "no se puede leer", "no da tiempo"};
     u64 t = now();
     char id[17];
     LightLock_Lock(&g_lock);
@@ -460,6 +520,12 @@ static void live(bool urgent, bool paused)
     if (dying && !low) urgent = true; // the light has just started blinking: maybe there is no later
     low = dying;
     if (!urgent && t < next) return;
+    if (!urgent && ssRate() && ssRate() < LIVE_SLOW_RATE) { // it would take long, and the game may need the Wi-Fi
+        if (told != pid) logLine("jugando: la wifi va lenta (%lu KB/s), se sube al cerrar", ssRate() / 1024);
+        told = pid;
+        next = t + LIVE_LOOK * SEC;
+        return;
+    }
 
     u32 mark = plSaveMark(tid);
     if (mark && mark == seen) { // it hasn't saved since last time
@@ -478,7 +544,7 @@ static void live(bool urgent, bool paused)
     g_op = OP_NONE;
     LightLock_Unlock(&g_lock);
     reloadList();
-    bool done = r == SS_OK && what != LIVE_MOVING;
+    bool done = r == SS_OK && what != LIVE_MOVING && what != LIVE_SLOW;
     if (done) seen = mark;
     if (what != LIVE_SAME || urgent) {
         ssFormatTid(tid, id);
@@ -493,6 +559,15 @@ static void live(bool urgent, bool paused)
         // Without a mark, each look reads the whole save.
         if (!done || !mark) look = look * 2 > LIVE_LOOK_MAX ? LIVE_LOOK_MAX : look * 2;
     }
+}
+
+// A game has permission to open and hasn't shown up yet: it is no time to start anything.
+static bool launching(void)
+{
+    LightLock_Lock(&g_lock);
+    bool yes = g_launchTid && g_launchTid != SS_APP_TID && now() < g_launchUntil;
+    LightLock_Unlock(&g_lock);
+    return yes;
 }
 
 static void worker(void *arg)
@@ -519,7 +594,7 @@ static void worker(void *arg)
         s64 wait = 500 * 1000 * 1000LL;
         if (!g_pmRetry) {
             u64 left = g_nextSync > t ? g_nextSync - t : 0;
-            if (g_run.active) left = 5 * SEC; // safety net in case an exit isn't notified
+            if (g_run.active || launching()) left = 5 * SEC; // safety net in case an exit isn't notified
             if (awakeAt && awakeAt < t + left) left = awakeAt > t ? awakeAt - t : 0;
             wait = (s64)(left / (SEC / 1000)) * 1000 * 1000;
             if (wait < 10 * 1000 * 1000LL) wait = 10 * 1000 * 1000LL;
@@ -537,6 +612,7 @@ static void worker(void *arg)
         u64 preTid = g_pre.tid;
         if (pre) g_pre.state = PRE_RUNNING;
         if (!asleep) g_late = false;
+        if (awake) g_downUntil = 0; // it may be somewhere else
         g_reload = g_eventSeen = g_awake = false; // doSync clears g_appAsked, so that the app doesn't see a gap
         LightLock_Unlock(&g_lock);
 
@@ -563,7 +639,7 @@ static void worker(void *arg)
             else logLine("tapa cerrada: no ha dado tiempo");
         }
         // With a game open nothing gets started: the Wi-Fi is all its own.
-        else if (!pre && !g_run.active && now() >= g_nextSync) doSync(OP_IDLE, 0);
+        else if (!pre && !g_run.active && !launching() && now() >= g_nextSync) doSync(OP_IDLE, 0);
         else if (!pre && awakeAt && now() >= awakeAt) {
             // Also with a game open, once: the other games get up to date, and its own save goes up
             // if there was no time to do it on closing the lid.
@@ -600,6 +676,8 @@ static u32 prelaunch(u64 tid)
         g_pre.state = PRE_NONE;
         g_launchTid = tid;
         g_launchUntil = t + LAUNCH_WINDOW;
+        // What is going up or coming down is only left to finish if it is about to.
+        if (g_op == OP_IDLE && tid != SS_APP_TID) g_opened = ssSendLeft() > PLAY_GRACE / SEC ? t : t + PLAY_GRACE;
     }
     LightLock_Unlock(&g_lock);
     return wait;
@@ -627,6 +705,21 @@ static void handleCommand(bool *isApp)
         LightLock_Unlock(&g_lock);
         svcSignalEvent(g_wake);
         cmd[0] = IPC_MakeHeader(id, 1, 0);
+        break;
+    case SS_CMD_STOP:
+        LightLock_Lock(&g_lock);
+        g_stop = g_appAsked || g_op == OP_APP;
+        LightLock_Unlock(&g_lock);
+        cmd[0] = IPC_MakeHeader(id, 1, 0);
+        break;
+    case SS_CMD_PROGRESS:
+        cmd[2] = g_ssNow.fin;
+        cmd[3] = g_ssNow.tid;
+        cmd[4] = g_ssNow.doing;
+        cmd[5] = g_ssMoved;
+        cmd[6] = g_ssNow.size;
+        for (u32 i = 0; i < 8; i++) { cmd[7 + 2 * i] = g_ssNow.last[i].tid; cmd[8 + 2 * i] = g_ssNow.last[i].status; }
+        cmd[0] = IPC_MakeHeader(id, 22, 0);
         break;
     case SS_CMD_STATUS:
         LightLock_Lock(&g_lock);
@@ -688,12 +781,7 @@ static void serve(Handle sem, Handle port)
             if (n == FIXED + MAX_SESSIONS) { svcCloseHandle(s); continue; }
             h[n] = s;
             isApp[n++] = false;
-        } else if (i == 2) { // time is up
-            LightLock_Lock(&g_lock);
-            g_late = g_sleep == SLEEP_ASKED;
-            LightLock_Unlock(&g_lock);
-            sleepAnswer();
-        }
+        } else if (i == 2) sleepTick();
         else {
             handleCommand(&isApp[i]);
             reply = h[i];

@@ -261,6 +261,22 @@ bool gamesSaveSelection(void)
 
 bool gamesAllOfficial(void) { return access(SD(SS_ALL_FILE), F_OK) == 0; }
 
+int gamesDropOfficial(void)
+{
+    u32 left = 0;
+    if (!gamesLoadSelection()) return -1;
+    for (u32 i = 0; i < g_count; i++) {
+        const Title *t = &g_titles[i];
+        if (!gamesChosen(t)) continue;
+        if (!t->installed || !ssIsOfficial(t->id) || t->st.base || t->st.remote || t->cloud.version) left++;
+        else ssListRemove(&g_sel, t->id);
+    }
+    if (!gamesSaveSelection()) { gamesLoadSelection(); return -1; }
+    remove(SD(SS_ALL_FILE));
+    remove(SD(SS_FIRST_FILE));
+    return (int)left;
+}
+
 u32 gamesOfficialHere(void)
 {
     u32 n = 0;
@@ -295,6 +311,7 @@ int gamesSelectOfficial(bool start)
     }
     if (!start && seen.count == before) return 0;
     if (added && !gamesSaveSelection()) { gamesLoadSelection(); return -1; }
+    if (start && added) writeAtomic(SD(SS_FIRST_FILE), "1", 1);
     return writeAtomic(SD(SS_ALL_FILE), buf, ssListFormat(&seen, buf, sizeof(buf))) ? added : -1;
 }
 

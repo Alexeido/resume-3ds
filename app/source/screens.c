@@ -326,6 +326,67 @@ static void fact(float y, Icon icon, u32 color, const char *text)
     uiText(48, y + 2, 0.5f, COL_INK, LEFT, 262, text);
 }
 
+static void pill(float x, float y, float w, float h, float r, u32 color)
+{
+    if (r < 1.5f) uiRect(x, y, w, h, color); else uiRound(x, y, w, h, r, color);
+}
+
+// A section for each game, in the order of the grid. The one under way is wider, and fills up.
+static void passBar(float x, float y, float w, float h)
+{
+    u32 n = g_app.pass.total;
+    if (!n) return;
+    bool going = false;
+    for (u32 i = 0; i < g_count; i++) going |= g_titles[i].pass && (u32)g_titles[i].id == g_app.pass.tid && g_app.pass.tid;
+    float gap = n > 90 ? 0 : n > 45 ? 1 : 2, each = (w - gap * (n - 1)) / n, wide = going && each < 44 && n > 1 ? 44 : each;
+    if (n > 1 && going) each = (w - gap * (n - 1) - wide) / (n - 1);
+    for (u32 i = 0; i < g_count; i++) {
+        const Title *t = &g_titles[i];
+        if (!t->pass) continue;
+        bool now = (u32)t->id == g_app.pass.tid && g_app.pass.tid;
+        float k = now ? wide : each;
+        u32 color = t->st.status == ST_ERROR ? COL_BAD : ssIsConflict(t->st.status) ? COL_WARN : t->st.status == ST_UPLOAD || t->st.status == ST_DOWNLOAD ? COL_DIM : COL_LEAF;
+        float r = k < 12 ? k / 2 : 6;
+        pill(x, y, k, h, r, now ? uiMix(COL_SOFT, COL_MAIN, 0.15f + 0.1f * uiWave(1.2f)) : t->pass == PASS_DONE ? color : COL_LINE);
+        if (now && g_app.pass.moved && g_app.pass.size)
+            pill(x, y, 2 * r + (k - 2 * r) * g_app.pass.moved / g_app.pass.size, h, r, g_app.pass.doing == DOING_DOWN ? COL_LEAF : COL_MAIN);
+        x += k + gap;
+    }
+}
+
+static void cardPass(void)
+{
+    char s[160];
+    const Title *t = g_app.pass.tid ? gamesFind(0x0004000000000000ULL | g_app.pass.tid) : NULL;
+    u32 moved = g_app.pass.moved, size = g_app.pass.size, speed = g_app.pass.speed;
+    bool moving = t && size, up = g_app.pass.doing == DOING_UP;
+    uiCard(12, 44, 376, 126, 10);
+    uiRound(24, 54, 72, 72, 10, COL_SOFT);
+    if (t) gamesDrawIcon(t, 36, 66, 48, false); else uiSpinner(60, 90, 32, COL_MAIN);
+    uiText(108, 54, 0.62f, COL_INK, LEFT, 268, t ? t->name : T("Buscando cambios..."));
+    if (t) {
+        u32 color = !moving ? COL_DIM : up ? COL_MAIN : COL_LEAF;
+        uiRound(108, 79, 20, 20, 10, color);
+        uiIcon(!moving ? I_SYNC : up ? I_UP : I_DOWN, 111, 82, 14, COL_WHITE);
+        uiText(134, 81, 0.5f, color, LEFT, 130, !moving ? T("Comprobando...") : moved == size ? T("Terminando...") : up ? T("Subiendo") : T("Descargando"));
+    }
+    if (moving) {
+        snprintf(s, sizeof(s), T("%lu de %lu KB"), moved / 1024, (size + 1023) / 1024);
+        uiText(108, 106, 0.5f, COL_DIM, LEFT, 150, s);
+    }
+    if (moving && speed) {
+        snprintf(s, sizeof(s), "%lu KB/s", (speed + 512) / 1024);
+        uiText(376, 79, 0.62f, COL_INK, RIGHT, 110, s);
+        u32 left = (size - moved) / speed;
+        if (left >= 60) snprintf(s, sizeof(s), T("quedan %lu min"), (left + 30) / 60); else snprintf(s, sizeof(s), T("quedan %lu s"), left);
+        if (moved < size) uiText(376, 106, 0.5f, COL_DIM, RIGHT, 120, s);
+    }
+    passBar(24, 140, 352, 16);
+    if (g_app.pass.stuck) { uiIcon(I_WARN, 20, 184, 20, COL_WARN); uiWrap(48, 184, 0.5f, COL_WARN, 330, T("Lleva un rato sin avanzar. Comprueba la red wifi.")); }
+    else if (g_app.pass.first) { uiIcon(I_CLOUD, 20, 184, 20, COL_MAIN); uiWrap(48, 180, 0.5f, COL_DIM, 330, T("La primera vez tarda más, porque se sube todo. Deja la consola cargando.")); }
+    else { uiIcon(I_CLOUD, 20, 184, 20, COL_MAIN); uiWrap(48, 184, 0.5f, COL_DIM, 330, T("Puedes cancelar cuando quieras: no se pierde nada.")); }
+}
+
 static void drawTop(void)
 {
     static const char *const hints[] = {
@@ -351,6 +412,7 @@ static void drawTop(void)
     const Row *r = g_app.rowCount ? &g_rowsView[g_app.row] : NULL;
     if (s == S_SCAN) { drawScan(); return; }
     header();
+    if (g_app.syncing && g_app.pass.known) { cardPass(); return; }
     if (s == S_SETTINGS) {
         cardText(T("Ajustes"), g_paired && g_cfg.repo[0] ? T("Las partidas se guardan en tu repositorio privado de GitHub. En la web puedes ver cada cambio.") :
                  g_paired ? T("Puedes cambiar la dirección del servidor sin volver a emparejar: por ejemplo, de la de casa a la del túnel.") :
@@ -578,7 +640,7 @@ static void drawAsk(void)
         float x = i ? 164 : 32;
         if (on) { uiRound(x - 4, 168, 132, 40, 12, glow(COL_MAIN)); uiRound(x - 1, 171, 126, 34, 10, COL_CARD); }
         if (i) uiButton(x, 172, 124, 30, COL_LEAF, a->ok);
-        else { uiRound(x, 172, 124, 32, 9, COL_SOFT); uiText(x + 62, 180, 0.52f, COL_MAIN, CENTER, 116, T("Cancelar")); }
+        else { uiRound(x, 172, 124, 32, 9, COL_SOFT); uiText(x + 62, 180, 0.52f, COL_MAIN, CENTER, 116, a->no ? a->no : T("Cancelar")); }
     }
 }
 
@@ -591,12 +653,70 @@ static void drawWait(const char *title, const char *sub)
     if (sub) uiText(160, 150, 0.45f, COL_DIM, CENTER, 224, sub);
 }
 
+// It has to be held: the ring closes around the button, and opens again if it is let go.
+static void cancelButton(void)
+{
+    float hold = g_app.pass.hold, y = NAV_Y + 1;
+    if (g_app.pass.stopping) { uiButton(8, y, 304, 30, COL_DIM, T("Cancelando...")); return; }
+    u32 color = uiMix(COL_MAIN, COL_BAD, hold);
+    uiButton(8, y, 304, 30, color, "");
+    float x = 174 - uiText(174, y + 7, 0.52f, COL_WHITE, CENTER, 250, T("Mantén para cancelar")) / 2 - 20;
+    uiRing(x, y + 15, 11.5f, 3, 1, uiMix(color, COL_WHITE, 0.25f));
+    uiRing(x, y + 15, 11.5f, 3, hold, COL_WHITE);
+    uiText(x, y + 7, 0.52f, COL_WHITE, CENTER, 0, "\uE001");
+}
+
+#define TINY 8 // small icons per row
+static void gridPass(void)
+{
+    static u32 top;
+    char s[64];
+    u32 n = 0, at = 0, k = 0, rows = (g_app.pass.total + TINY - 1) / TINY;
+    for (u32 i = 0; i < g_count; i++) {
+        if (!g_titles[i].pass) continue;
+        if (g_app.pass.tid && (u32)g_titles[i].id == g_app.pass.tid) at = n + 1;
+        n++;
+    }
+    if (at) { u32 row = (at - 1) / TINY; if (row < top) top = row; if (row >= top + 4) top = row - 3; }
+    if (top + 4 > rows) top = rows > 4 ? rows - 4 : 0;
+    u32 now = g_app.pass.done + (at != 0);
+    snprintf(s, sizeof(s), T("Juego %lu de %lu"), now ? now : 1, g_app.pass.total);
+    uiText(160, 6, 0.55f, COL_INK, CENTER, 300, g_app.pass.total ? s : T("Sincronizando..."));
+    for (u32 i = 0; i < g_count; i++) {
+        const Title *t = &g_titles[i];
+        if (!t->pass) continue;
+        u32 j = k++;
+        if (j / TINY < top || j / TINY >= top + 4) continue;
+        float x = 11 + (j % TINY) * 38, y = 32 + (j / TINY - top) * 42;
+        bool cur = at == j + 1;
+        if (cur) { uiRound(x - 3, y - 3, 38, 38, 7, glow(COL_MAIN)); uiRound(x - 1, y - 1, 34, 34, 5, COL_CARD); }
+        gamesDrawIcon(t, x, y, 32, t->pass == PASS_WAIT && !cur);
+        Icon icon;
+        u32 color;
+        char text[200];
+        if (cur && g_app.pass.size) { icon = g_app.pass.doing == DOING_DOWN ? I_DOWN : I_UP; color = g_app.pass.doing == DOING_DOWN ? COL_LEAF : COL_MAIN; }
+        else if (t->pass != PASS_DONE) continue;
+        else if (t->st.status == ST_NONE) { icon = I_CHECK; color = COL_DIM; }
+        else stateLook(t, &icon, &color, text, sizeof(text));
+        uiRound(x + 19, y + 19, 16, 16, 8, COL_CARD);
+        uiRound(x + 20, y + 20, 14, 14, 7, color);
+        uiIcon(icon, x + 22, y + 22, 10, COL_WHITE);
+    }
+    scrollbar(32, 168, top, 4, rows);
+    cancelButton();
+}
+
 static void drawBottom(void)
 {
     char s[128];
     u32 n = 0;
     if (g_app.syncing) {
-        drawWait(T("Sincronizando..."), g_app.syncSecs >= 90 ? T("Está tardando mucho.  \uE001 Cancelar") : T("No apagues la consola"));
+        if (g_app.pass.known) gridPass();
+        else {
+            drawWait(T("Sincronizando..."), T("No apagues la consola"));
+            cancelButton();
+        }
+        if (g_app.ask.open) drawAsk();
         return;
     }
     if (g_app.busy) {

@@ -1,5 +1,7 @@
 // Server client: HTTP with signed requests and responses (see server/).
 #pragma once
+#include <stdint.h>
+extern volatile uint32_t g_ssMoved; // how far the save being sent or received has got, in bytes
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>

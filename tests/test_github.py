@@ -192,8 +192,8 @@ def races():
     for code, want in ((502, NET), (503, NET), (403, SRV), (429, SRV), (404, AUTH)):
         gh.before = always(code); eq(x.sync() % 100, want, code)
     # It doesn't accept a save: the log keeps what it answered, how big it was and how long it took.
-    v = x.state(A)[1]; x.write(A, bytes(300000)); gh.before = lambda what: 408 if "graphql" in what else None; eq(x.sync() % 100, SRV)
-    assert re.search(r'GitHub no lo ha guardado: 408, 78\d KB en \d+ s: \{"message": "no"\}\n', x.out), x.out
+    v = x.state(A)[1]; x.write(A, bytes(300000)); gh.before = lambda what: 408 if "POST" in what else None; eq(x.sync() % 100, SRV)
+    assert re.search(r'GitHub no lo ha guardado: POST blobs: 408, 78\d KB en \d+ s: \{"message": "no"\}\n', x.out), x.out
     gh.before = None; x.ok(); eq(x.state(A), ("O", v + 1, v + 1)); assert re.search(r"subida la version \d+ \(58\d KB en \d+ s\)", x.out), x.out; x.write(A, b"fin"); x.ok()
     gh.before = None; repo.granted = False; eq(x.sync() % 100, AUTH); assert "NEWS 2" in x.out; repo.granted = True; x.ok()
     # Power cuts halfway through the download, one per write to the SD card.
@@ -233,6 +233,94 @@ NARROW = base64.b64decode(
     "El8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU"
     "1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDCVKlVKcqVKqV2uQqcxipUipT1SpFSsnI7qcxipRU6pRWbkdcZ6FVUqVUpypUipTcj5ynMaqVIqU9UqR"
     "UrJyO6nMYqUVOqUVm5HZGehVVKkVKeqVIqU3I+cpzGqlSKlPVKkVKzcjupzGKlFTqlFZuR1xnof//Z")
+
+
+def pieces():
+    """What doesn't arrive at /graphql within its 5 s goes through the Git routes: with no gaps, and with the same guarantees."""
+    gh, repo, x, y = world()
+    big = lambda c, n=300000: bytes([c]) + os.urandom(n)
+    asked = lambda: [r.split("/repos/ana/")[-1].split("/", 1)[-1] if "/repos/" in r else r for r in gh.requests if not r.startswith("GET")]
+    x.join(); y.join(); x.select(A, B); y.ok()
+    # A big one goes in pieces straight away; a small one, in a single request.
+    a = big(1); x.write(A, a); x.write(B, b"chica"); gh.requests.clear(); x.ok()
+    eq((x.state(A), x.state(B)), (("O", 1, 1), ("O", 1, 1))); eq(asked()[1:], ["git/blobs", "git/trees", "git/commits", "git/refs/heads/main", "POST /graphql"])  # the first one, the list of games
+    eq(len(repo.log), len(set(repo.commits))); y.ok(); eq((y.read(A), y.read(B)), (a, b"chica"))
+    # The Wi-Fi is so slow that not even a small one makes it: it goes in pieces, in that same pass.
+    gh.patience = 500; x.write(B, b"lenta"); x.ok(); eq(x.state(B), ("O", 2, 2)); assert "GitHub no lo ha guardado: 499" in x.out, x.out
+    y.ok(); eq(y.read(B), b"lenta"); gh.patience = 1 << 30; eq(gh.lost, 0)
+    # Another console saves something else just before the last step: redone, without sending the save again.
+    gh.lock = __import__("contextlib").nullcontext(); done = []
+    def meddle(path):
+        if path.startswith("PATCH") and not done: done.append(1); gh.before = None; y.ok()
+    y.write(B, b"de y"); a = big(2); x.write(A, a); gh.requests.clear(); gh.before = meddle; x.ok(); eq((done, x.state(A)), ([1], ("O", 2, 2)))
+    eq((asked().count("git/blobs"), asked().count("git/refs/heads/main")), (1, 2)); x.ok(); y.ok(); eq((x.read(B), y.read(A)), (b"de y", a))
+    # Both upload the SAME big one: one wins and the other asks.
+    done.clear(); x.write(A, big(3)); a = big(4); y.write(A, a); gh.before = meddle; x.ok(); eq((x.state(A)[0], y.state(A)[0]), ("C", "O"))
+    x.ok(); x.ask(A, f"cloud {x.state(A)[2]}"); x.ok(); eq(x.read(A), a)
+    # Each request is cut off, before or after being done: it never shows up twice, halfway or as a conflict.
+    for step in ("blobs", "trees", "commits", "refs"):
+        for how in ("cut", "swallow"):
+            left = [1]
+            def once(path):
+                if not path.startswith("GET") and "/git/" + step in path and left[0]: left[0] -= 1; return how
+            v, n, a = x.state(A)[1], len(repo.log), big(5); x.write(A, a); gh.before = once; x.ok(); gh.before = None
+            eq((x.state(A), len(repo.log), left), (("O", v + 1, v + 1), n + 1, [0]), (step, how)); y.ok(); eq(y.read(A), a)
+    # Each one is refused, and nothing changes in the repository; afterwards it goes up.
+    for step in ("blobs", "trees", "commits", "refs"):
+        for code, want in ((403, SRV), (502, NET), (422, AUTH)):
+            v, head, a = x.state(A)[1], repo.head, big(6); x.write(A, a); gh.before = lambda p: code if not p.startswith("GET") and "/git/" + step in p else None
+            eq((x.sync() % 100, repo.head), (want, head), (step, code)); gh.before = None; x.ok(); eq(x.state(A), ("O", v + 1, v + 1)); y.ok(); eq(y.read(A), a)
+    # The permission expires between two pieces.
+    for step in ("trees", "refs"):
+        left = [1]
+        def expire(path):
+            if not path.startswith("GET") and "/git/" + step in path and left[0]: left[0] = 0; gh.access.clear()
+        v = x.state(A)[1]; x.write(A, big(7)); gh.before = expire; x.ok(); gh.before = None; eq(x.state(A), ("O", v + 1, v + 1), step)
+    # The oldest ones are dropped the same way.
+    gh.patience = 500
+    for i in range(20): x.write(A, big(8, 50)); x.ok()
+    gh.patience = 1 << 30
+    eq(len([f for f in repo.files if f.startswith(f"saves/{A}/")]), 30)
+    y.ok(); eq(y.read(A), x.read(A)); gh.shutdown()
+
+
+def slow():
+    """The real 5 s, by the clock, over the slowest Wi-Fi anybody has reported."""
+    gh, repo, x, y = world()
+    x.join(); y.join(); x.select(A); x.ok(); y.ok(); a = os.urandom(36000); x.write(A, a); gh.speed = 12; x.ok()
+    assert re.search(r"GitHub no lo ha guardado: 499, 9\d KB en [78] s", x.out), x.out
+    eq(x.state(A), ("O", 1, 1)); gh.speed = None; y.ok(); eq(y.read(A), a); gh.shutdown()
+
+
+def moments():
+    """There are bad moments for an upload: it is left for later, and everything else goes on."""
+    gh, repo, x, y = world()
+    x.join(); y.join(); x.select(A, B); x.write(A, b"a1"); x.write(B, b"b1"); x.ok(); y.ok()
+    # Before opening a game: what is new comes down, and what was pending doesn't go up, or get lost.
+    y.write(B, b"b2"); y.ok(); x.write(A, b"a2"); n = len(repo.log); eq(x.sync(SIM_ROOM=0), 100)
+    eq((x.read(B), x.state(A)[0], len(repo.log)), (b"b2", "U", n)); assert "00055D00: se subirá más tarde" in x.out, x.out
+    x.ok(); eq(x.state(A), ("O", 2, 2)); y.ok(); eq(y.read(A), b"a2")
+    # Nor does the user's answer.
+    x.write(A, b"a3"); y.write(A, b"otra"); y.ok(); x.ok(); eq(x.state(A)[0], "C"); x.ask(A, "local 3"); eq(x.sync(SIM_ROOM=0), 100)
+    x.ok(); eq(x.state(A), ("O", 4, 4)); y.ok(); eq(y.read(A), b"a3")
+    # The first one, which the cloud doesn't have yet.
+    x.select(A, B, C); x.write(C, b"c1"); eq(x.sync(SIM_ROOM=0), 100); eq(x.state(C)[0], "U"); x.ok(); eq(x.state(C), ("O", 1, 1))
+    # Closing the lid while playing.
+    x.write(A, b"a4"); eq(x.run("live", A, "paused", SIM_ROOM=0), OK); assert "LIVE 5" in x.out, x.out
+    eq(x.run("live", A, "paused"), OK); assert "LIVE 1" in x.out, x.out; eq(x.state(A), ("O", 5, 5))
+    # The speed comes from the previous one: with 10 s left, the first fits and the one behind it doesn't.
+    x.write(A, os.urandom(33000)); x.write(B, os.urandom(300000)); gh.speed = 20; eq(x.sync(SIM_ROOM=10), 100); gh.speed = None
+    eq((x.state(A)[0], x.state(B)[0]), ("O", "U")); assert re.search(r"0011C400: se subirá más tarde \(58\d KB, unos \d\d s\)", x.out), x.out
+    x.ok(); eq(x.state(B)[0], "O")
+    # Opening a game with a newer save that wouldn't arrive in time: it isn't waited for, and it comes down later.
+    y.ok(); y.write(B, os.urandom(300000)); y.ok(); x.ok(); y.write(B, os.urandom(300001)); y.ok(); n = x.read(B)
+    eq(x.sync(SIM_ROOM_DOWN=0), 108); eq((x.read(B), x.state(B)[0]), (n, "D")); x.ok(); eq(x.read(B), y.read(B)); eq(x.state(B)[0], "O")
+    # A game has been opened: the rest is for later.
+    x.write(A, b"a8"); n = len(repo.log); eq(x.sync(SIM_ROOM=0, SIM_ROOM_DOWN=0), 108); eq(len(repo.log), n); x.ok(); y.ok(); eq(y.read(A), b"a8")
+    # What is told to whoever is watching: how each game ended, in order.
+    did = lambda c: dict(re.findall(r"DID (\w+) (\S)", c.out)); a, b, c = (t[8:] for t in (A, B, C))
+    x.ok(); eq(did(x), {a: "O", b: "O", c: "O"}); x.write(A, b"a9"); eq(x.sync(SIM_ROOM=0), 100); eq(did(x), {a: "U", b: "O", c: "O"})
+    x.ok(); y.write(A, b"y9"); y.ok(); eq(did(y)[a], "C"); gh.shutdown()
 
 
 def public():
@@ -503,7 +591,7 @@ def reports():
 
 t0 = time.time()
 with ThreadPoolExecutor(8) as pool:
-    jobs = [pool.submit(f) for f in (basics, tokens, races, account, big, moving, automatic, comeback, many, public, luma, reports)]
+    jobs = [pool.submit(f) for f in (basics, tokens, races, pieces, slow, moments, account, big, moving, automatic, comeback, many, public, luma, reports)]
     for j in jobs:
         if j.exception(): traceback.print_exception(j.exception())
     done = [j.result() for j in jobs]

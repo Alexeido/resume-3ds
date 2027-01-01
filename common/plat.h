@@ -75,6 +75,8 @@ bool plNetUp(void);                                            // false if there
 void plNetDown(void);
 void plServerAlive(void);                                      // the server has answered: it is worth waiting for
 uint32_t plAppEpoch(void);                                     // changes every time an application is opened
+// Is this a good moment for an upload, or a download, of about `secs` (0: unknown)? false: it is left for later.
+bool plTimeFor(uint32_t secs, bool up);
 bool plCancelled(void);                                        // there is something more urgent, or time is up
 void plRandom(uint8_t out[32]);                                // unpredictable: the TLS keys come from here
 void plLog(const char *fmt, ...) __attribute__((format(printf, 1, 2)));

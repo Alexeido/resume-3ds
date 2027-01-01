@@ -193,6 +193,15 @@ void uiSpinner(float cx, float cy, float size, u32 color)
     C2D_DrawImageAtRotated(img, cx, cy, Z, step, &t, size / img.subtex->width, size / img.subtex->height);
 }
 
+void uiRing(float cx, float cy, float r, float thick, float part, u32 color)
+{
+    int n = (int)(part * 64 + 0.5f); // dots: soft edges and round ends
+    for (int i = 0; n && i <= n; i++) {
+        float a = 6.2832f * part * i / n;
+        uiIcon(I_DOT, cx + r * sinf(a) - thick / 2, cy - r * cosf(a) - thick / 2, thick, color);
+    }
+}
+
 static float width(const char *s, float size, C2D_Text *t)
 {
     float w = 0;

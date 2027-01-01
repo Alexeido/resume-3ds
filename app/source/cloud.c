@@ -37,6 +37,7 @@ static u32 s_len, s_cap = sizeof(s_small);
 // What common/proto.c and common/net.c need.
 uint8_t g_io[16384];
 static volatile bool s_cancel;
+bool plTimeFor(uint32_t secs, bool up) { (void)secs; (void)up; return true; }
 bool plCancelled(void) { return s_cancel; }
 void plServerAlive(void) {}
 

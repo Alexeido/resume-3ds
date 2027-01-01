@@ -20,6 +20,7 @@ bool gateCanWrite(void) { return true; }
 bool gateTake(u64 tid, bool write) { (void)tid; (void)write; return ++s_taken == 1; }
 void gateDrop(void) { s_taken--; }
 bool gateCancelled(void) { return false; }
+bool gateTimeFor(u32 secs, bool up) { (void)secs; (void)up; return true; }
 void gateServerAlive(void) {}
 u32 gateEpoch(void) { return 0; }
 u32 gatePlayed(u64 tid) { (void)tid; return 0; }

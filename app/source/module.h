@@ -22,6 +22,9 @@ typedef enum { MOD_NONE, MOD_BUSY, MOD_DONE, MOD_STUCK } ModState;
 typedef struct { bool sync, ok; SsResult result; char msg[400]; } ModReply;
 bool moduleAsk(bool sync);                 // sync: also ask for a pass and wait for it to finish
 ModState modulePoll(ModReply *out);        // MOD_DONE and MOD_STUCK come out only once
+typedef struct { u32 fin, tid, doing, moved, size; struct { u32 tid, status; } last[8]; u32 base; } ModNow; // SsProgress; base: fin before the pass
+bool moduleNow(ModNow *out);               // false: there is no pass, or the module is an older one that doesn't tell
+void moduleStop(void);                     // cancel the pass: it ends soon, as usual
 void moduleLeave(void);                    // stop waiting
 
 // The clock, which is another sysmodule (clock/).

@@ -393,6 +393,7 @@ void plNetDown(void)
     s_soc = s_mem = false;
 }
 
+bool plTimeFor(uint32_t secs, bool up) { return gateTimeFor(secs, up); }
 bool plCancelled(void) { return gateCancelled(); }
 
 void plServerAlive(void) { gateServerAlive(); }
@@ -553,6 +554,17 @@ int plBattery(void)
     int level = R_SUCCEEDED(svcSendSyncRequest(ptm)) && R_SUCCEEDED((Result)cmd[1]) ? (int)(cmd[2] & 0xFF) : -1;
     svcCloseHandle(ptm);
     return level;
+}
+
+bool plLidOpen(void)
+{
+    Handle ptm;
+    if (!registered("ptm:sysm") || R_FAILED(srvGetServiceHandle(&ptm, "ptm:sysm"))) return false;
+    u32 *cmd = getThreadCommandBuffer();
+    cmd[0] = IPC_MakeHeader(6, 0, 0); // GetShellState
+    bool open = R_SUCCEEDED(svcSendSyncRequest(ptm)) && R_SUCCEEDED((Result)cmd[1]) && (cmd[2] & 0xFF);
+    svcCloseHandle(ptm);
+    return open;
 }
 
 bool plSleepReply(void)

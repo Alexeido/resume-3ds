@@ -35,7 +35,7 @@ typedef struct { // one row: what is shown and what it does
     bool star;
 } Row;
 
-typedef struct { bool open, yes; char title[128], text[700]; const char *ok; void (*run)(void); } Ask; // without run it only tells something: a single button
+typedef struct { bool open, yes; char title[128], text[700]; const char *ok, *no; void (*run)(void); } Ask; // no: NULL is "Cancelar". Without run it only tells something: a single button
 
 #define MAX_ROWS (HISTORY_MAX + 1)
 #define ROW_H    39
@@ -64,7 +64,12 @@ typedef struct {
     bool recovering;                 // setup of a console that was already in the account
     int match;                       // S_WHO: index of the console this one seems to be, -1 if unknown
     u8 offline;      // 1: the account could not be read; 2: it no longer lets us in
-    u32 syncSecs;                    // progress of the current pass
+    struct {                         // the current pass
+        bool known, first, stopping, stuck; // known: the module tells how it goes; first: of all the official ones
+        u32 tid, doing, moved, size; // as in SsProgress
+        float hold;                  // how long the button to cancel has been held: at 1 it cancels
+        u32 speed, done, total;      // bytes per second, 0 if still unknown; games
+    } pass;
     const char *busy;                // must wait; the text
     Ask ask;
 } App;
