@@ -1,9 +1,11 @@
 #include "module.h"
+#include <dirent.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <unistd.h>
 #include "games.h"
 #include "tz.h"
@@ -345,13 +347,16 @@ static u32 fakeSpeed(void)
     if (f) { if (fscanf(f, "%u", &v) != 1) v = 0; fclose(f); }
     return v;
 }
+static int cmpId(const void *a, const void *b) { u64 x = *(const u64 *)a, y = *(const u64 *)b; return x < y ? -1 : x > y; }
 static void fakePass(Run *r)
 {
     static u64 ids[300];
     u32 n = 0, speed = fakeSpeed() * 1024;
     for (u32 i = 0; i < g_count && n < 300; i++) if (gamesChosen(&g_titles[i]) && g_titles[i].st.status != ST_OK) ids[n++] = g_titles[i].id;
+    qsort(ids, n, sizeof(*ids), cmpId);
     r->tells = true;
     for (u32 i = 0; i < n && !r->stop; i++) {
+        if (i % 4 == 1 || (n > 30 && i < 20)) continue; // up to date: the real one says nothing of these
         r->now.size = r->now.moved = 0;
         r->now.doing = DOING_LOOK;
         r->now.tid = (u32)ids[i];
@@ -539,4 +544,43 @@ bool moduleSetAuto(char *msg, size_t cap)
     if (ok) { remove(SD(LUMA_PM_AWAY)); helpPm(true); }
     moduleRefresh();
     return ok;
+}
+
+// ---- Luma's plugins ----
+
+static bool hasPlugin(const char *dir)
+{
+    DIR *d = opendir(dir);
+    bool yes = false;
+    for (struct dirent *e; d && !yes && (e = readdir(d));) {
+        const char *dot = strrchr(e->d_name, '.');
+        yes = dot && strcasecmp(dot, ".3gx") == 0;
+    }
+    if (d) closedir(d);
+    return yes;
+}
+
+// The same places where Luma looks: /luma/plugins/default.3gx, for all of them, and a folder for each game.
+bool lumaPlugins(char *which, size_t cap)
+{
+    s64 on = 0;
+    size_t n = 0;
+    bool any = false;
+    char path[300];
+#ifdef SS_EMU
+    on = 1;
+#else
+    svcGetSystemInfo(&on, 0x10000, 0x180);
+#endif
+    snprintf(which, cap, "%s", on & 1 ? "on, but there are none" : "off");
+    DIR *d = on & 1 ? opendir(SD("/luma/plugins")) : NULL;
+    for (struct dirent *e; d && n + 24 < cap && (e = readdir(d));) {
+        bool all = strcasecmp(e->d_name, "default.3gx") == 0;
+        snprintf(path, sizeof(path), "%s/%s", SD("/luma/plugins"), e->d_name);
+        if (!all && (strlen(e->d_name) != 16 || !hasPlugin(path))) continue;
+        n += snprintf(which + n, cap - n, "%s%s", any ? ", " : "", all ? "all games" : e->d_name);
+        any = true;
+    }
+    if (d) closedir(d);
+    return any;
 }

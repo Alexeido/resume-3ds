@@ -100,13 +100,15 @@ void soundPlay(Snd s)
     ndspChnWaveBufAdd(1 + c, &s_buf[c]);
 }
 
-bool soundOn(void) { return access(OFF_FILE, F_OK) != 0; }
+static int s_on = -1; // remembered: the settings ask on every frame, and the SD card is slow
+bool soundOn(void) { return s_on >= 0 ? s_on : (s_on = access(OFF_FILE, F_OK) != 0); }
 bool soundNoDsp(void) { return s_noDsp; }
 
 bool soundSet(bool on)
 {
     if (on == soundOn()) return true;
     if (!(on ? remove(OFF_FILE) == 0 : writeAtomic(OFF_FILE, "1", 1))) return false;
+    s_on = on;
     if (on) soundStart(); else soundStop();
     return true;
 }

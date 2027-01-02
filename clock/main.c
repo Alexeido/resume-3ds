@@ -21,7 +21,7 @@
 #ifndef SOC_ADDR
 #define SOC_ADDR  0x08000000
 #endif
-#define SOC_SIZE  0x60000
+#define SOC_SIZE  0x10000 // plenty to ask for the time; on a real console 32 KB are refused (0xD8E073EC)
 #define MS_1900_2000 3155673600000LL
 #define UNIX_2000    946684800LL
 #define UNIX_1900    2208988800u

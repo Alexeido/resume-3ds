@@ -55,6 +55,15 @@ msgstr "Senden"
 msgid "Se publica en GitHub, con tu usuario, y cualquiera puede verlo: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No incluye partidas ni el acceso a tu cuenta."
 msgstr "Öffentlich auf der GitHub-Seite von Resume, unter deinem Namen: Fehler, Modell, Namen deiner Konsolen und deine Spiele. Ohne Spielstände und ohne deinen Zugang."
 
+msgid "Tienes plugins de Luma"
+msgstr "Du hast Luma-Plugins"
+
+msgid "Continuar"
+msgstr "Weiter"
+
+msgid "Están activados y se cargan con los juegos. Si la consola se cuelga o va lenta, prueba antes sin ellos: pulsa L + abajo + SELECT y desactiva el Plugin Loader."
+msgstr "Sie sind aktiv und werden mit den Spielen geladen. Wenn die Konsole hängt oder langsam ist, probier es erst ohne sie: Drück L + Unten + SELECT und schalte den Plugin Loader aus."
+
 msgid "No terminó"
 msgstr "Nicht fertig"
 
@@ -568,6 +577,9 @@ msgstr "Diese Konsole"
 msgid "Nombre e imagen"
 msgstr "Name und Bild"
 
+msgid "Probar la conexión"
+msgstr "Verbindung testen"
+
 msgid "Arranque automático"
 msgstr "Autostart"
 
@@ -591,6 +603,15 @@ msgstr "Beim Spielen hochladen"
 
 msgid "Y al cerrar la tapa"
 msgstr "Und beim Zuklappen"
+
+msgid "Módulo de sincronización"
+msgstr "Sync-Modul"
+
+msgid "Funcionando"
+msgstr "Läuft"
+
+msgid "Parado. Pulsa A para arrancarlo"
+msgstr "Gestoppt. Mit A starten"
 
 msgid "Reloj"
 msgstr "Uhr"
@@ -619,20 +640,14 @@ msgstr "Keine Töne"
 msgid "Al pulsar botones"
 msgstr "Beim Drücken der Tasten"
 
+msgid "Luz"
+msgstr "LED"
+
+msgid "Sin luz"
+msgstr "Kein Licht"
+
 msgid "Idioma"
 msgstr "Sprache"
-
-msgid "Probar la conexión"
-msgstr "Verbindung testen"
-
-msgid "Módulo de sincronización"
-msgstr "Sync-Modul"
-
-msgid "Funcionando"
-msgstr "Läuft"
-
-msgid "Parado. Pulsa A para arrancarlo"
-msgstr "Gestoppt. Mit A starten"
 
 msgid "Actualizar Resume"
 msgstr "Resume aktualisieren"
@@ -651,6 +666,36 @@ msgstr "Wie die Konsole"
 
 msgid "Elegido"
 msgstr "Gewählt"
+
+msgid "Morado"
+msgstr "Lila"
+
+msgid "Rosa"
+msgstr "Rosa"
+
+msgid "Rojo"
+msgstr "Rot"
+
+msgid "Naranja"
+msgstr "Orange"
+
+msgid "Amarillo"
+msgstr "Gelb"
+
+msgid "Turquesa"
+msgstr "Türkis"
+
+msgid "Celeste"
+msgstr "Himmelblau"
+
+msgid "Blanco"
+msgstr "Weiß"
+
+msgid "Respiración"
+msgstr "Atmen"
+
+msgid "Doble parpadeo"
+msgstr "Doppelblinken"
 
 msgid "Ajustar la hora al encender"
 msgstr "Uhr beim Einschalten stellen"
@@ -1102,14 +1147,14 @@ msgstr "Nichts Neues seit dem letzten Mal (%s)."
 msgid "Novedades"
 msgstr "Neues"
 
+msgid "Terminando..."
+msgstr "Wird beendet..."
+
 msgid "Buscando cambios..."
 msgstr "Suche nach Änderungen..."
 
 msgid "Comprobando..."
 msgstr "Wird geprüft..."
-
-msgid "Terminando..."
-msgstr "Wird beendet..."
 
 msgid "Subiendo"
 msgstr "Hochladen"
@@ -1134,6 +1179,9 @@ msgstr "Beim ersten Mal dauert es länger, weil alles hochgeladen wird. Lass die
 
 msgid "Puedes cancelar cuando quieras: no se pierde nada."
 msgstr "Du kannst jederzeit abbrechen: Nichts geht verloren."
+
+msgid "Se enciende mientras se sube o se descarga una partida, para que no apagues la consola."
+msgstr "Leuchtet, während ein Spielstand hoch- oder heruntergeladen wird, damit du die Konsole nicht ausschaltest."
 
 msgid "\uE000 Abrir   \uE002 Marcar   \uE003 Sincronizar   SELECT Más"
 msgstr "\uE000 Öffnen   \uE002 Auswählen   \uE003 Sync   SELECT Mehr"
@@ -1167,6 +1215,9 @@ msgstr "\uE001 Abbrechen"
 
 msgid "\uE000 Elegir   \uE001 Atrás"
 msgstr "\uE000 Wählen   \uE001 Zurück"
+
+msgid "Leyendo tus juegos..."
+msgstr "Deine Spiele werden gelesen..."
 
 msgid "Ajustes"
 msgstr "Optionen"
@@ -1333,9 +1384,6 @@ msgstr "Auf den QR-Code am PC richten"
 msgid "Usa la cámara exterior, a unos 40 cm. Se lee solo cuando cabe entero y se ve nítido."
 msgstr "Mit der Außenkamera, aus etwa 40 cm. Er wird von selbst gelesen, wenn er ganz und scharf zu sehen ist."
 
-msgid "Leyendo tus juegos..."
-msgstr "Deine Spiele werden gelesen..."
-
 msgid "correcto"
 msgstr "alles in Ordnung"
 
@@ -1383,9 +1431,6 @@ msgstr "Aqua-Blau"
 
 msgid "Roja"
 msgstr "Rot"
-
-msgid "Rosa"
-msgstr "Rosa"
 
 msgid "Morada"
 msgstr "Lila"

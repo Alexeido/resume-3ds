@@ -22,6 +22,7 @@
 
 #define SS_NOLIVE_FILE  SS_DIR "/live.off"     // if it exists, nothing is uploaded while playing or on closing the lid
 
+#define SS_LIGHT_FILE   SS_DIR "/light.txt"    // the notification light of this console: see light.h
 #define SS_LANG_FILE    SS_DIR "/lang.txt"     // language of the app and of the notifications: "en", or "en auto" if it is the console's
 #define SS_ALL_FILE     SS_DIR "/all.txt"      // if it exists, official games are selected on their own; the ones already seen, one per line
 #define SS_LUMA_FILE    SS_DIR "/luma.txt"     // the Luma that the user has already been told about

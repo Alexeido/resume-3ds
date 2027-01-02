@@ -261,6 +261,14 @@ bool plTitleName(uint64_t tid, char *out, uint32_t cap)
 bool plNetUp(void) { return !getenv("SIM_OFFLINE"); }
 void plNetDown(void) {}
 void plServerAlive(void) {}
+SsResult plTired(uint64_t tid, uint32_t version) // SIM_TIRED=TID:VERSION
+{
+    char t[40], id[17];
+    ssFormatTid(tid, id);
+    snprintf(t, sizeof(t), "%s:%u", id, version);
+    return getenv("SIM_TIRED") && strcmp(getenv("SIM_TIRED"), t) == 0 ? SS_ERR_SERVER : SS_OK;
+}
+void plOutcome(uint64_t tid, uint32_t version, SsResult r) { if (r != SS_OK) printf("TIRED %08X:%u %d\n", (unsigned)tid, version, r); }
 uint32_t plAppEpoch(void) { return (uint32_t)env("SIM_EPOCH"); }
 bool plTimeFor(uint32_t secs, bool up)
 {
@@ -283,4 +291,5 @@ uint32_t plNow(void) { return (uint32_t)time(NULL) + (uint32_t)env("SIM_CLOCK");
 uint32_t plSaveTime(uint64_t tid) { (void)tid; return getenv("SIM_AGO") ? plNow() - (uint32_t)env("SIM_AGO") : (uint32_t)env("SIM_TIME"); }
 uint32_t plPlayed(uint64_t tid) { (void)tid; return (uint32_t)env("SIM_PLAYED"); }
 void plNews(uint64_t tid, PlNewsKind kind) { if (getenv("SIM_TRACE")) printf(kind == PL_NEWS_LUMA ? "NEWS %d %08lX\n" : "NEWS %d\n", kind, (unsigned long)tid); }
-void plLight(void) { if (getenv("SIM_TRACE")) puts("LIGHT"); }
+void plMoved(void) { if (getenv("SIM_TRACE")) puts("LIGHT"); }
+void plLight(PlLight what) { if (getenv("SIM_TRACE")) printf("GLOW %d\n", what); }

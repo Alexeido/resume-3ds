@@ -101,7 +101,7 @@ int main(int argc, char **argv)
         int status = 0;
         if (!plOpenRead(SS_CONFIG_FILE, &f, &n) || n > sizeof(b) || !plRead(f, 0, b, n) || !ssConfigParse(&c, b, n)) return SS_NOT_PAIRED;
         plClose(f);
-        SsResult r = reportSend(&c, argv[2], &status, &number);
+        SsResult r = reportSend(&c, argv[2], "none", &status, &number);
         printf("report %d %lu\n", status, (unsigned long)number);
         return r;
     }

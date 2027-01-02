@@ -55,6 +55,15 @@ msgstr "Envoyer"
 msgid "Se publica en GitHub, con tu usuario, y cualquiera puede verlo: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No incluye partidas ni el acceso a tu cuenta."
 msgstr "Il est publié sur la page GitHub de Resume, à votre nom et visible par tous : erreurs, modèle, noms de vos consoles et jeux. Sans vos sauvegardes ni l'accès à votre compte."
 
+msgid "Tienes plugins de Luma"
+msgstr "Tu as des plugins Luma"
+
+msgid "Continuar"
+msgstr "Continuer"
+
+msgid "Están activados y se cargan con los juegos. Si la consola se cuelga o va lenta, prueba antes sin ellos: pulsa L + abajo + SELECT y desactiva el Plugin Loader."
+msgstr "Ils sont activés et se chargent avec les jeux. Si la console se bloque ou ralentit, essaie d'abord sans eux : appuie sur L + Bas + SELECT et désactive le Plugin Loader."
+
 msgid "No terminó"
 msgstr "Pas terminé"
 
@@ -568,6 +577,9 @@ msgstr "Cette console"
 msgid "Nombre e imagen"
 msgstr "Nom et image"
 
+msgid "Probar la conexión"
+msgstr "Tester la connexion"
+
 msgid "Arranque automático"
 msgstr "Démarrage automatique"
 
@@ -591,6 +603,15 @@ msgstr "Envoyer pendant le jeu"
 
 msgid "Y al cerrar la tapa"
 msgstr "Et en fermant la console"
+
+msgid "Módulo de sincronización"
+msgstr "Module de synchronisation"
+
+msgid "Funcionando"
+msgstr "En marche"
+
+msgid "Parado. Pulsa A para arrancarlo"
+msgstr "Arrêté. Appuyez sur A pour le lancer"
 
 msgid "Reloj"
 msgstr "Horloge"
@@ -619,20 +640,14 @@ msgstr "Sans sons"
 msgid "Al pulsar botones"
 msgstr "En appuyant sur les boutons"
 
+msgid "Luz"
+msgstr "Voyant"
+
+msgid "Sin luz"
+msgstr "Éteint"
+
 msgid "Idioma"
 msgstr "Langue"
-
-msgid "Probar la conexión"
-msgstr "Tester la connexion"
-
-msgid "Módulo de sincronización"
-msgstr "Module de synchronisation"
-
-msgid "Funcionando"
-msgstr "En marche"
-
-msgid "Parado. Pulsa A para arrancarlo"
-msgstr "Arrêté. Appuyez sur A pour le lancer"
 
 msgid "Actualizar Resume"
 msgstr "Mettre à jour Resume"
@@ -651,6 +666,36 @@ msgstr "Celle de la console"
 
 msgid "Elegido"
 msgstr "Choisie"
+
+msgid "Morado"
+msgstr "Violet"
+
+msgid "Rosa"
+msgstr "Rose"
+
+msgid "Rojo"
+msgstr "Rouge"
+
+msgid "Naranja"
+msgstr "Orange"
+
+msgid "Amarillo"
+msgstr "Jaune"
+
+msgid "Turquesa"
+msgstr "Turquoise"
+
+msgid "Celeste"
+msgstr "Bleu ciel"
+
+msgid "Blanco"
+msgstr "Blanc"
+
+msgid "Respiración"
+msgstr "Respiration"
+
+msgid "Doble parpadeo"
+msgstr "Double clignotement"
 
 msgid "Ajustar la hora al encender"
 msgstr "Mettre à l'heure à l'allumage"
@@ -1102,14 +1147,14 @@ msgstr "Rien de nouveau depuis la dernière fois (%s)."
 msgid "Novedades"
 msgstr "Nouvelles"
 
+msgid "Terminando..."
+msgstr "Finalisation..."
+
 msgid "Buscando cambios..."
 msgstr "Recherche de changements..."
 
 msgid "Comprobando..."
 msgstr "Vérification..."
-
-msgid "Terminando..."
-msgstr "Finalisation..."
 
 msgid "Subiendo"
 msgstr "Envoi"
@@ -1134,6 +1179,9 @@ msgstr "La première fois est plus longue, car tout est envoyé. Laissez la cons
 
 msgid "Puedes cancelar cuando quieras: no se pierde nada."
 msgstr "Vous pouvez annuler quand vous voulez : rien n'est perdu."
+
+msgid "Se enciende mientras se sube o se descarga una partida, para que no apagues la consola."
+msgstr "Il s'allume pendant l'envoi ou le téléchargement d'une sauvegarde, pour que tu n'éteignes pas la console."
 
 msgid "\uE000 Abrir   \uE002 Marcar   \uE003 Sincronizar   SELECT Más"
 msgstr "\uE000 Ouvrir   \uE002 Cocher   \uE003 Synchroniser   SELECT Plus"
@@ -1167,6 +1215,9 @@ msgstr "\uE001 Laisser"
 
 msgid "\uE000 Elegir   \uE001 Atrás"
 msgstr "\uE000 Choisir   \uE001 Retour"
+
+msgid "Leyendo tus juegos..."
+msgstr "Lecture de vos jeux..."
 
 msgid "Ajustes"
 msgstr "Réglages"
@@ -1333,9 +1384,6 @@ msgstr "Visez le code QR du PC"
 msgid "Usa la cámara exterior, a unos 40 cm. Se lee solo cuando cabe entero y se ve nítido."
 msgstr "Avec l'appareil photo extérieur, à environ 40 cm. Il se lit tout seul quand il est entier et net."
 
-msgid "Leyendo tus juegos..."
-msgstr "Lecture de vos jeux..."
-
 msgid "correcto"
 msgstr "tout va bien"
 
@@ -1383,9 +1431,6 @@ msgstr "Bleu lagon"
 
 msgid "Roja"
 msgstr "Rouge"
-
-msgid "Rosa"
-msgstr "Rose"
 
 msgid "Morada"
 msgstr "Violette"

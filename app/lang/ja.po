@@ -55,6 +55,15 @@ msgstr "送信"
 msgid "Se publica en GitHub, con tu usuario, y cualquiera puede verlo: los errores, el modelo, los nombres de tus consolas y qué juegos sincronizas. No incluye partidas ni el acceso a tu cuenta."
 msgstr "GitHubのResumeのページに、あなたのユーザー名で公開されます。エラー、機種、本体の名前、同期しているゲームはだれでも見られます。セーブデータとアカウントへのアクセス情報は含まれません。"
 
+msgid "Tienes plugins de Luma"
+msgstr "Lumaのプラグインがあります"
+
+msgid "Continuar"
+msgstr "続ける"
+
+msgid "Están activados y se cargan con los juegos. Si la consola se cuelga o va lenta, prueba antes sin ellos: pulsa L + abajo + SELECT y desactiva el Plugin Loader."
+msgstr "プラグインが有効で、ゲームと一緒に読み込まれます。本体が固まったり遅くなったりする場合は、先にプラグインなしで試してください。L+下+SELECTを押し、Plugin Loaderをオフにします。"
+
 msgid "No terminó"
 msgstr "完了しませんでした"
 
@@ -568,6 +577,9 @@ msgstr "この本体"
 msgid "Nombre e imagen"
 msgstr "名前と絵"
 
+msgid "Probar la conexión"
+msgstr "接続をテストする"
+
 msgid "Arranque automático"
 msgstr "自動起動"
 
@@ -591,6 +603,15 @@ msgstr "遊んでいる間にアップロード"
 
 msgid "Y al cerrar la tapa"
 msgstr "本体を閉じたときも"
+
+msgid "Módulo de sincronización"
+msgstr "同期モジュール"
+
+msgid "Funcionando"
+msgstr "動作中"
+
+msgid "Parado. Pulsa A para arrancarlo"
+msgstr "停止中。Aで起動します"
 
 msgid "Reloj"
 msgstr "時計"
@@ -619,20 +640,14 @@ msgstr "効果音なし"
 msgid "Al pulsar botones"
 msgstr "ボタンを押したとき"
 
+msgid "Luz"
+msgstr "ランプ"
+
+msgid "Sin luz"
+msgstr "光らない"
+
 msgid "Idioma"
 msgstr "言語"
-
-msgid "Probar la conexión"
-msgstr "接続をテストする"
-
-msgid "Módulo de sincronización"
-msgstr "同期モジュール"
-
-msgid "Funcionando"
-msgstr "動作中"
-
-msgid "Parado. Pulsa A para arrancarlo"
-msgstr "停止中。Aで起動します"
 
 msgid "Actualizar Resume"
 msgstr "Resumeを更新する"
@@ -651,6 +666,36 @@ msgstr "本体と同じ"
 
 msgid "Elegido"
 msgstr "選択中"
+
+msgid "Morado"
+msgstr "むらさき"
+
+msgid "Rosa"
+msgstr "ピンク"
+
+msgid "Rojo"
+msgstr "赤"
+
+msgid "Naranja"
+msgstr "オレンジ"
+
+msgid "Amarillo"
+msgstr "黄色"
+
+msgid "Turquesa"
+msgstr "ターコイズ"
+
+msgid "Celeste"
+msgstr "水色"
+
+msgid "Blanco"
+msgstr "白"
+
+msgid "Respiración"
+msgstr "ゆっくり明滅"
+
+msgid "Doble parpadeo"
+msgstr "2回点滅"
 
 msgid "Ajustar la hora al encender"
 msgstr "起動時に時刻を合わせる"
@@ -1102,14 +1147,14 @@ msgstr "前回(%s)から変わったことはありません。"
 msgid "Novedades"
 msgstr "お知らせ"
 
+msgid "Terminando..."
+msgstr "仕上げ中..."
+
 msgid "Buscando cambios..."
 msgstr "変更を確認中..."
 
 msgid "Comprobando..."
 msgstr "確認中..."
-
-msgid "Terminando..."
-msgstr "仕上げ中..."
 
 msgid "Subiendo"
 msgstr "アップロード中"
@@ -1134,6 +1179,9 @@ msgstr "初回はすべてアップロードするため、時間がかかりま
 
 msgid "Puedes cancelar cuando quieras: no se pierde nada."
 msgstr "いつでもキャンセルできます。データは失われません。"
+
+msgid "Se enciende mientras se sube o se descarga una partida, para que no apagues la consola."
+msgstr "セーブデータの送受信中に光ります。その間は電源を切らないでください。"
 
 msgid "\uE000 Abrir   \uE002 Marcar   \uE003 Sincronizar   SELECT Más"
 msgstr "\uE000 開く   \uE002 選択   \uE003 同期   SELECT その他"
@@ -1167,6 +1215,9 @@ msgstr "\uE001 やめる"
 
 msgid "\uE000 Elegir   \uE001 Atrás"
 msgstr "\uE000 選ぶ   \uE001 もどる"
+
+msgid "Leyendo tus juegos..."
+msgstr "ゲームを読みこみ中..."
 
 msgid "Ajustes"
 msgstr "設定"
@@ -1333,9 +1384,6 @@ msgstr "PCのQRコードに向けてください"
 msgid "Usa la cámara exterior, a unos 40 cm. Se lee solo cuando cabe entero y se ve nítido."
 msgstr "外側カメラで、40cmほどはなしてください。全体がはっきり映ると、自動で読みとります。"
 
-msgid "Leyendo tus juegos..."
-msgstr "ゲームを読みこみ中..."
-
 msgid "correcto"
 msgstr "正常"
 
@@ -1383,9 +1431,6 @@ msgstr "アクアブルー"
 
 msgid "Roja"
 msgstr "レッド"
-
-msgid "Rosa"
-msgstr "ピンク"
 
 msgid "Morada"
 msgstr "パープル"

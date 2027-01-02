@@ -71,6 +71,24 @@ static bool saveState(uint64_t tid, const SsGameState *g)
 
 // ---- Writing a save to the console ----
 //
+// ---- The light ----
+//
+// On for as long as the console should not be turned off: something is being uploaded, downloaded or written. It is put
+// out at the end of the pass and not of each game, so that it doesn't flicker between one and the next.
+static bool s_lit, s_moved;
+static void lightOn(void)
+{
+    if (!s_lit) plLight(PL_LIGHT_BUSY);
+    s_lit = true;
+}
+static void moved(void) { s_moved = true; plMoved(); }
+static SsResult lightOut(SsResult r)
+{
+    if (s_lit) plLight(r == SS_OK && s_moved ? PL_LIGHT_DONE : PL_LIGHT_OFF);
+    s_lit = s_moved = false;
+    return r;
+}
+
 // restore.txt = "<TID> <package>\n". It exists from before the save is touched until it
 // has been verified. If the console loses power halfway, ssRecover() does it again.
 
@@ -111,6 +129,7 @@ SsResult ssRecover(void)
     }
     PlStatus st = plHold(tid);
     if (st != PL_OK) return SS_CANCELLED;
+    lightOn();
     // In case it was played in between with the module off: keep whatever is there.
     ssGamePath(cur, sizeof(cur), SS_BACKUP_DIR, tid, "-apagon.sspk");
     packCreate(tid, cur, &now);
@@ -164,6 +183,7 @@ static PlStatus restore(uint64_t tid, SsGameState *g, const char *pack, const ui
 {
     PlStatus st = plHold(tid);
     if (st != PL_OK) return st;
+    lightOn();
     if (create) st = plSaveCreate(tid, *create);
     // If power is lost right here an empty save remains: next time it is downloaded all the same.
     if (st == PL_OK) st = restoreHeld(tid, g, pack, want);
@@ -284,6 +304,15 @@ static SsResult syncList(void)
         if (!sink.end || sink.bad) return SS_ERR_PROTO;
     }
 
+    // By id, whatever the cloud's order is: that is how the app can tell which ones are behind (watchPass).
+    for (uint32_t i = 1; i < s_remoteCount; i++) {
+        static Remote one;
+        uint32_t k = i;
+        one = s_remote[i];
+        for (; k && s_remote[k - 1].tid > one.tid; k--) s_remote[k] = s_remote[k - 1];
+        if (k != i) s_remote[k] = one;
+    }
+
     // If the user changed the list in the meantime, don't overwrite it: it will be done later.
     uint32_t before = s_local.count;
     bool same = before == s_remoteCount;
@@ -370,6 +399,7 @@ static SsResult sendPack(uint64_t tid, SsGameState *g, uint32_t parent, const ch
     uint32_t since = plNow(), secs = sendSecs(size);
     s_sendEnds = secs ? since + secs : 0;
     doing(DOING_UP, size);
+    lightOn();
     SsResult r = ssRequest(&s_ses, &q, &status);
     sent(size, plNow() - since, r == SS_OK && status != 200 ? SS_ERR_SERVER : r);
     plClose(f);
@@ -381,7 +411,7 @@ static SsResult sendPack(uint64_t tid, SsGameState *g, uint32_t parent, const ch
     g->device[0] = '\0';
     memcpy(g->digest, info->digest, 32);
     g->status = ST_OK;
-    plLight();
+    moved();
     plLog("%s: subida la version %lu (%lu KB en %lu s)", t, (unsigned long)g->base, (unsigned long)(size / 1024), (unsigned long)(plNow() - since));
     return SS_OK;
 }
@@ -424,6 +454,7 @@ static SsResult download(uint64_t tid, SsGameState *g, const Remote *rem, const 
     if (!plOpenWrite(tmp, &sink.f)) return SS_ERR_IO;
     uint32_t since = plNow();
     doing(DOING_DOWN, rem->size);
+    lightOn();
     SsReq q = {.method = "GET", .path = path, .text = "", .maxReply = MAX_PACK, .sink = toFile, .ctx = &sink};
     SsResult r = ssRequest(&s_ses, &q, &status);
     uint32_t took = plNow() - since;
@@ -444,7 +475,7 @@ static SsResult download(uint64_t tid, SsGameState *g, const Remote *rem, const 
             g->status = ST_OK;
             plLog("%s: bajada la version %lu de %s (copia previa: %lu)", t, (unsigned long)rem->version,
                   rem->device[0] ? rem->device : "?", (unsigned long)g->backups);
-            plLight();
+            moved();
         }
     }
     // If restore.txt is still there, this package is still needed.
@@ -587,7 +618,7 @@ static SsResult syncGame(const Remote *rem)
     return r;
 }
 
-SsResult ssSync(uint64_t only, bool *pending)
+static SsResult syncAll(uint64_t only, bool *pending)
 {
     uint32_t len;
     *pending = true;
@@ -609,7 +640,10 @@ SsResult ssSync(uint64_t only, bool *pending)
     for (uint32_t i = 0; !stop && i < s_remoteCount; i++) {
         if (only && s_remote[i].tid != only) continue;
         if (!plTimeFor(0, true) && !plTimeFor(0, false)) { r = SS_CANCELLED; stop = true; break; } // a game has been opened
+        SsResult tired = only ? SS_OK : plTired(s_remote[i].tid, s_remote[i].version);
+        if (tired != SS_OK) { if (r == SS_OK) r = tired; left = true; continue; }
         SsResult one = syncGame(&s_remote[i]);
+        if (one != SS_CANCELLED && one != SS_ERR_NET && one != SS_ERR_AUTH) plOutcome(s_remote[i].tid, s_remote[i].version, one);
         if (g_ssNow.tid) { // there was something to look at
             SsGameState g;
             bool bad = one != SS_OK && one != SS_CANCELLED && one != SS_ERR_NET;
@@ -629,6 +663,8 @@ SsResult ssSync(uint64_t only, bool *pending)
     *pending = stop || left || s_later;
     return r;
 }
+
+SsResult ssSync(uint64_t only, bool *pending) { return lightOut(syncAll(only, pending)); }
 
 static SsResult sendLive(uint64_t tid, SsGameState *g, const char *tmp, const PackInfo *info, SsLive *what)
 {
@@ -654,7 +690,7 @@ static SsResult sendLive(uint64_t tid, SsGameState *g, const char *tmp, const Pa
     return r;
 }
 
-SsResult ssLive(uint64_t tid, bool paused, SsLive *what)
+static SsResult live(uint64_t tid, bool paused, SsLive *what)
 {
     char tmp[64];
     uint32_t len;
@@ -684,6 +720,8 @@ SsResult ssLive(uint64_t tid, bool paused, SsLive *what)
     if (plExists(tmp)) plDelete(tmp);
     return r;
 }
+
+SsResult ssLive(uint64_t tid, bool paused, SsLive *what) { return lightOut(live(tid, paused, what)); }
 
 #ifdef SS_PC
 SsResult ssPut(uint64_t tid, const char *pack)

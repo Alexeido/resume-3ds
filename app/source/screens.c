@@ -1,6 +1,7 @@
 #include "app.h"
 #include "folder.h"
 #include "ghapp.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -59,11 +60,13 @@ static u32 themeOf(Screen s)
     switch (s) {
     case S_NEWS: return COL_RUST;
     case S_PICK: case S_MERGE: case S_ALL: case S_DESIGN: case S_WHO: return COL_LEAF;
-    case S_SETTINGS: case S_CLOCK: case S_LANG: case S_SERVER: case S_SCAN: case S_GHCODE: case S_GHREPO: return COL_GRAPE;
+    case S_SETTINGS: case S_CLOCK: case S_LANG: case S_LIGHT: case S_SERVER: case S_SCAN: case S_GHCODE: case S_GHREPO: return COL_GRAPE;
     default: return COL_MAIN;
     }
 }
 
+static float s_enter = 9; // seconds since the app finished opening
+static float s_slide; // a new screen slides into place: 1 from the right, -1 from the left
 static void header(void)
 {
     char s[160];
@@ -119,7 +122,7 @@ static void cardGame(const Title *t)
         snprintf(s, sizeof(s), t->pick ? T("Se va a sincronizar") : T("No se sincroniza"));
     }
     uiRound(108, 120, 20, 20, 10, color);
-    uiIcon(icon, 111, 123, 14, COL_WHITE);
+    uiIcon(icon, 112, 124, 12, COL_WHITE);
     uiText(134, 122, 0.47f, color, LEFT, 244, s);
     if (!official && t->installed && t->save == SAVE_NO && !ssFolder(t->id)) { // many ports and emulators do this
         uiWrap(108, 88, 0.43f, COL_DIM, 270, T("Sin partida en la consola. Si la guarda en una carpeta de la SD, Resume no puede verla."));
@@ -322,7 +325,7 @@ static void cardNews(void)
 static void fact(float y, Icon icon, u32 color, const char *text)
 {
     uiRound(20, y, 20, 20, 10, color);
-    uiIcon(icon, 23, y + 3, 14, COL_WHITE);
+    uiIcon(icon, 24, y + 4, 12, COL_WHITE);
     uiText(48, y + 2, 0.5f, COL_INK, LEFT, 262, text);
 }
 
@@ -331,25 +334,27 @@ static void pill(float x, float y, float w, float h, float r, u32 color)
     if (r < 1.5f) uiRect(x, y, w, h, color); else uiRound(x, y, w, h, r, color);
 }
 
-// A section for each game, in the order of the grid. The one under way is wider, and fills up.
+// A section for each game, in the order they are synced, filled from left to right. The one under way is wider.
 static void passBar(float x, float y, float w, float h)
 {
     u32 n = g_app.pass.total;
     if (!n) return;
-    bool going = false;
-    for (u32 i = 0; i < g_count; i++) going |= g_titles[i].pass && (u32)g_titles[i].id == g_app.pass.tid && g_app.pass.tid;
-    float gap = n > 90 ? 0 : n > 45 ? 1 : 2, each = (w - gap * (n - 1)) / n, wide = going && each < 44 && n > 1 ? 44 : each;
-    if (n > 1 && going) each = (w - gap * (n - 1) - wide) / (n - 1);
-    for (u32 i = 0; i < g_count; i++) {
-        const Title *t = &g_titles[i];
-        if (!t->pass) continue;
-        bool now = (u32)t->id == g_app.pass.tid && g_app.pass.tid;
-        float k = now ? wide : each;
+    u32 at = (u32)g_app.pass.shown;
+    float gap = n > 90 ? 0 : n > 45 ? 1 : 2, each = (w - gap * (n - 1)) / n;
+    static float extra; // of the one under way
+    if (!g_app.pass.shown) extra = 0;
+    uiEase(&extra, at < n && each < 44 && n > 1 ? 44 - each : 0, 10);
+    each -= n > 1 ? extra / (n - 1) : 0;
+    for (u32 i = 0; i < n; i++) {
+        const Title *t = &g_titles[g_app.pass.order[i]];
+        bool now = i == at;
+        // As it moves on, the wide one narrows and the next one widens: at the same pace, so the total doesn't change.
+        float k = now && n > 1 ? each + extra * (n / (float)(n - 1)) : each;
         u32 color = t->st.status == ST_ERROR ? COL_BAD : ssIsConflict(t->st.status) ? COL_WARN : t->st.status == ST_UPLOAD || t->st.status == ST_DOWNLOAD ? COL_DIM : COL_LEAF;
         float r = k < 12 ? k / 2 : 6;
-        pill(x, y, k, h, r, now ? uiMix(COL_SOFT, COL_MAIN, 0.15f + 0.1f * uiWave(1.2f)) : t->pass == PASS_DONE ? color : COL_LINE);
-        if (now && g_app.pass.moved && g_app.pass.size)
-            pill(x, y, 2 * r + (k - 2 * r) * g_app.pass.moved / g_app.pass.size, h, r, g_app.pass.doing == DOING_DOWN ? COL_LEAF : COL_MAIN);
+        float part = g_app.pass.shown - i;
+        pill(x, y, k, h, r, now ? uiMix(COL_SOFT, COL_MAIN, 0.15f + 0.1f * uiWave(1.2f)) : i < at ? color : COL_LINE);
+        if (now && part > 0.01f) pill(x, y, 2 * r + (k - 2 * r) * part, h, r, i < g_app.pass.done ? color : g_app.pass.doing == DOING_DOWN ? COL_LEAF : COL_MAIN);
         x += k + gap;
     }
 }
@@ -362,12 +367,27 @@ static void cardPass(void)
     bool moving = t && size, up = g_app.pass.doing == DOING_UP;
     uiCard(12, 44, 376, 126, 10);
     uiRound(24, 54, 72, 72, 10, COL_SOFT);
-    if (t) gamesDrawIcon(t, 36, 66, 48, false); else uiSpinner(60, 90, 32, COL_MAIN);
-    uiText(108, 54, 0.62f, COL_INK, LEFT, 268, t ? t->name : T("Buscando cambios..."));
+    static u32 last;
+    static float in; // each game comes in from the right
+    if (last != g_app.pass.tid) { last = g_app.pass.tid; in = 1; }
+    uiEase(&in, 0, 12);
+    if (t) gamesDrawIcon(t, 36 + 5 * in, 66 + 5 * in, 48 - 10 * in, false);
+    else if (g_app.pass.ending) { // the circle grows, and then the stroke is drawn
+        static float disc, mark;
+        if (!g_app.pass.ended) { g_app.pass.ended = true; disc = mark = 0; }
+        uiEase(&disc, 1, 16);
+        if (disc > 0.8f) uiEase(&mark, 1, 9);
+        uiIcon(I_DOT, 60 - 25 * disc, 90 - 25 * disc, 50 * disc, COL_LEAF);
+        uiReveal(I_DONE, 35, 65, mark, COL_WHITE);
+    }
+    else uiSpinner(60, 90, 32, COL_MAIN);
+    uiShift(14 * in, 0);
+    uiText(108, 54, 0.62f, COL_INK, LEFT, 268, t ? t->name : g_app.pass.ending ? T("Terminando...") : T("Buscando cambios..."));
+    uiShift(0, 0);
     if (t) {
         u32 color = !moving ? COL_DIM : up ? COL_MAIN : COL_LEAF;
         uiRound(108, 79, 20, 20, 10, color);
-        uiIcon(!moving ? I_SYNC : up ? I_UP : I_DOWN, 111, 82, 14, COL_WHITE);
+        uiIcon(!moving ? I_SYNC : up ? I_UP : I_DOWN, 112, 83, 12, COL_WHITE);
         uiText(134, 81, 0.5f, color, LEFT, 130, !moving ? T("Comprobando...") : moved == size ? T("Terminando...") : up ? T("Subiendo") : T("Descargando"));
     }
     if (moving) {
@@ -382,9 +402,40 @@ static void cardPass(void)
         if (moved < size) uiText(376, 106, 0.5f, COL_DIM, RIGHT, 120, s);
     }
     passBar(24, 140, 352, 16);
+    if (g_app.pass.ending) return;
     if (g_app.pass.stuck) { uiIcon(I_WARN, 20, 184, 20, COL_WARN); uiWrap(48, 184, 0.5f, COL_WARN, 330, T("Lleva un rato sin avanzar. Comprueba la red wifi.")); }
     else if (g_app.pass.first) { uiIcon(I_CLOUD, 20, 184, 20, COL_MAIN); uiWrap(48, 180, 0.5f, COL_DIM, 330, T("La primera vez tarda más, porque se sube todo. Deja la consola cargando.")); }
     else { uiIcon(I_CLOUD, 20, 184, 20, COL_MAIN); uiWrap(48, 184, 0.5f, COL_DIM, 330, T("Puedes cancelar cuando quieras: no se pierde nada.")); }
+}
+
+// How bright the light is at each moment, between 0 and 1, like the real one: see showLight.
+static float lightNow(int mode)
+{
+    static Light was;
+    static float at;
+    static u64 last;
+    u64 now = osGetTime();
+    if (now - last > 200 || g_app.lightSeen.color != was.color || g_app.lightSeen.mode != was.mode) at = -0.25f;
+    else at += (now - last) / 1000.0f;
+    last = now;
+    was = g_app.lightSeen;
+    if (at < 0) return 0;
+    if (mode == LIGHT_BREATH) { float k = sinf(3.1416f * at / 4.1f); return k * k; }
+    float t = fmodf(at, 3.1f);
+    return mode == LIGHT_BLINK && (t < 0.19f || (t > 0.47f && t < 0.66f));
+}
+
+// This console, with its light behind: to see whether they go together.
+static void cardLight(void)
+{
+    Light l = g_app.lightSeen;
+    u32 ink = lightInk(l.color);
+    float k = lightNow(l.mode);
+    uiCard(12, 42, 376, 122, 10);
+    uiRound(12, 42, 376, 122, 10, uiMix(COL_CARD, ink, k * 0.6f));
+    if (myDesign() >= 0) uiConsoleBig(myDesign(), 84, 50);
+    else { uiRound(140, 92, 120, 22, 11, COL_SHADE); uiRound(142, 94, 116, 18, 9, uiMix(COL_LINE, ink, k)); }
+    if (!g_app.status[0]) uiWrap(20, 171, 0.45f, COL_DIM, 284, T("Se enciende mientras se sube o se descarga una partida, para que no apagues la consola."));
 }
 
 static void drawTop(void)
@@ -406,13 +457,23 @@ static void drawTop(void)
         N("\uE000 Elegir   \uE001 Atrás"),
         N("\uE000 Elegir   \uE001 Atrás"),
         N("\uE000 Elegir   \uE001 Volver"),
+        N("\uE000 Elegir   \uE001 Volver"),
     };
     const Title *t = cur();
     Screen s = g_app.screen;
     const Row *r = g_app.rowCount ? &g_rowsView[g_app.row] : NULL;
     if (s == S_SCAN) { drawScan(); return; }
     header();
+    if (g_app.boot.on) {
+        float w = 240 * g_app.boot.shown;
+        uiBuddy(164, 62, false);
+        uiText(200, 120, 0.6f, COL_INK, CENTER, 0, T("Leyendo tus juegos..."));
+        uiRound(80, 150, 240, 8, 4, COL_CARD);
+        uiRound(80, 150, w < 8 ? 8 : w, 8, 4, COL_LEAF);
+        return;
+    }
     if (g_app.syncing && g_app.pass.known) { cardPass(); return; }
+    uiShift(24 * s_slide, 0);
     if (s == S_SETTINGS) {
         cardText(T("Ajustes"), g_paired && g_cfg.repo[0] ? T("Las partidas se guardan en tu repositorio privado de GitHub. En la web puedes ver cada cambio.") :
                  g_paired ? T("Puedes cambiar la dirección del servidor sin volver a emparejar: por ejemplo, de la de casa a la del túnel.") :
@@ -433,6 +494,7 @@ static void drawTop(void)
     else if (s == S_DESIGN) cardDesign();
     else if (s == S_CLOCK) cardClock();
     else if (s == S_LANG) cardText(T("Idioma"), T("También para los avisos del menú HOME. Si ves algo que mejorar, se corrige en GitHub."));
+    else if (s == S_LIGHT) cardLight();
     else if (s == S_NEWS) cardNews();
     else if (s == S_MERGE && r && r->game) { cardChoice(r->game, r->game->keep); }
     else if (s == S_GAME && t && gamesChosen(t) && ssIsConflict(t->st.status)) {
@@ -484,9 +546,14 @@ static void drawTop(void)
         uiBuddy(312, 157, g_app.offline);
     }
     else if (s != S_DESIGN && s != S_WHO && s != S_MERGE && !(s == S_GAME && t && gamesChosen(t) && ssIsConflict(t->st.status))) uiBuddy(312, 157, false);
+    uiShift(0, 0);
     uiRect(0, 214, 400, 26, COL_CARD);
     uiRect(0, 214, 400, 1, COL_SHADE);
-    uiText(200, 219, 0.45f, COL_DIM, CENTER, 390, g_app.ask.open ? g_app.ask.run ? T("\uE000 Elegir   \uE001 Cancelar") : T("\uE000 Entendido") : T(hints[s]));
+    bool tabs = uiNew3DS() && !g_app.ask.open && (s == S_HOME || s == S_NEWS || s == S_SETTINGS); // they change tabs
+    for (int i = 0; tabs && i < 2; i++) {
+        uiKey(i ? I_ZR : I_ZL, i ? 373 : 8, 220, COL_DIM);
+    }
+    uiText(200, 219, 0.45f, COL_DIM, CENTER, tabs ? 340 : 390, g_app.ask.open ? g_app.ask.run ? T("\uE000 Elegir   \uE001 Cancelar") : T("\uE000 Entendido") : T(hints[s]));
 }
 
 // ---- Bottom screen ----
@@ -496,13 +563,18 @@ static void nav(void)
     static const struct { Icon icon; const char *text; Screen s; } tabs[] = {
         {I_GAME, N("Juegos"), S_HOME}, {I_BELL, N("Novedades"), S_NEWS}, {I_SYNC, N("Sincronizar"), S_MERGE}, {I_GEAR, N("Ajustes"), S_SETTINGS}};
     char n[12];
+    uiShift(0, 0);
     uiRect(0, NAV_Y, 320, 240 - NAV_Y, COL_CARD);
     uiRect(0, NAV_Y, 320, 1, COL_SHADE);
+    static float at = -1; // the coloured tab slides to the new one
+    int now = g_app.screen == S_NEWS ? 1 : g_app.screen == S_SETTINGS ? 3 : 0;
+    if (at < 0) at = now;
+    uiEase(&at, now, 18);
+    uiRound(at * 80 + 4, NAV_Y + 3, 72, 31, 9, themeOf(g_app.screen));
     for (int i = 0; i < 4; i++) {
-        bool on = tabs[i].s == g_app.screen;
+        bool on = tabs[i].s == g_app.screen && at > i - 0.5f && at < i + 0.5f;
         float x = i * 80;
         u32 theme = i == 2 ? COL_LEAF : themeOf(tabs[i].s);
-        if (on) uiRound(x + 4, NAV_Y + 3, 72, 31, 9, theme);
         uiIcon(tabs[i].icon, x + 32, NAV_Y + 4, 16, on ? COL_WHITE : theme);
         uiText(x + 40, NAV_Y + 20, 0.4f, on ? COL_WHITE : COL_DIM, CENTER, 76, T(tabs[i].text));
         if (i == 1 && g_newsCount && !g_app.newsSeen) {
@@ -515,27 +587,64 @@ static void nav(void)
 
 static void bigButton(const char *text)
 {
+    uiShift(0, 0);
     uiButton(8, NAV_Y + 1, 304, 30, COL_LEAF, text);
 }
 
-static void scrollbar(float y, float h, u32 top, u32 vis, u32 total)
+static void scrollbar(float y, float h, float top, u32 vis, u32 total)
 {
     if (total <= vis) return;
     float k = h * vis / total;
     if (k < 14) k = 14;
+    if (top < 0) top = 0;
+    if (top > total - vis) top = total - vis;
     uiRound(313, y + (h - k) * top / (total - vis), 4, k, 2, COL_DIM);
 }
 
 static u32 glow(u32 color) { return uiMix(color, COL_WHITE, 0.18f * uiWave(1.6f)); } // around what is chosen
 
-static void cell(u32 i, u32 top, bool on, int y0, int h, float *x, float *y)
+static u32 cardColor(float x, float y, float w, float h) // darker while it is being touched
+{
+    bool in = g_app.press.on && g_app.press.x >= x && g_app.press.x < x + w && g_app.press.y >= y && g_app.press.y < y + h;
+    return in ? uiMix(COL_CARD, COL_LINE, 0.6f) : COL_CARD;
+}
+
+static void cell(u32 i, float top, int y0, int h, float *x, float *y)
 {
     *x = 8 + (i % COLS) * 61;
     *y = y0 + (i / COLS - top) * h;
     h = h > 60 ? 58 : 56;
-    if (on) uiRound(*x - 3, *y - 3, 62, h + 6, 9, glow(COL_MAIN));
-    else uiRound(*x, *y + 1, 56, h, 7, COL_SHADE);
-    uiRound(*x, *y, 56, h, 7, COL_CARD);
+    uiRound(*x, *y + 1, 56, h, 7, COL_SHADE);
+    uiRound(*x, *y, 56, h, 7, cardColor(*x, *y, 56, h));
+}
+
+static bool s_fresh; // the first frame of a screen: everything in its place, nothing comes from the last one
+
+// What the grids and the lists have in common: they scroll smoothly, and the frame around what is chosen slides to it.
+typedef struct { float top, x, y; } Glide;
+static void glide(Glide *g, float top, u32 vis, float x, float y)
+{
+    if (s_fresh) { *g = (Glide){top, x, y}; return; }
+    if (g_app.pan.on) g->top = g_app.pan.top; else uiEase(&g->top, top, 24);
+    if (g_app.tapped) { g->x = x; g->y = y; }
+    uiEase(&g->x, x, 30);
+    uiEase(&g->y, y, 30);
+    if (g_app.pan.on) return; // the frame goes with its row, even out of sight
+    if (g->y < g->top) g->y = g->top; // when going fast, it doesn't leave the screen
+    if (g->y > g->top + vis - 1) g->y = g->top + vis - 1;
+}
+
+static u32 firstRow(const Glide *g) { return g->top > 0 ? (u32)g->top : 0; }
+
+static void gridBegin(Glide *g, u32 at, u32 top, int y0, int h)
+{
+    glide(g, top, GRID_VIS, at % COLS, at / COLS);
+    uiClip(y0 - 4, GRID_VIS * h + 4);
+}
+// Above the cells: under them, it looked like something moving behind.
+static void gridFrame(const Glide *g, int y0, int h)
+{
+    uiOutline(5 + g->x * 61, y0 + (g->y - g->top) * h - 3, 62, (h > 60 ? 58 : 56) + 6, 9, 3, glow(COL_MAIN));
 }
 
 static void tab(float x, bool on, u32 color, const char *name, u32 count)
@@ -546,6 +655,29 @@ static void tab(float x, bool on, u32 color, const char *name, u32 count)
     uiText(x + 67, 5, 0.43f, on ? COL_WHITE : COL_DIM, CENTER, 126, s);
 }
 
+// While the games are being read: their places, with a wave of light going through them.
+static void gridEmpty(void)
+{
+    static float at;
+    at += uiFrame();
+    for (int i = 0; i < 2; i++) uiRound(24 + 138 * i, 2, 134, 20, 8, COL_LINE);
+    for (int i = 0; i < COLS * GRID_VIS; i++) {
+        float k = 0.5f + 0.5f * sinf(5 * at - 0.7f * (i % COLS + i / COLS));
+        uiRound(8 + (i % COLS) * 61, GAMES_Y + (i / COLS) * GAMES_H, 56, 56, 7, uiMix(RGB(0xF8FBFE), COL_SOFT, k));
+    }
+}
+
+// On opening the app, the games come up one after another. True if this one is there already, or on its way.
+static bool popIn(u32 i, float x, float y)
+{
+    float k = (s_enter - 0.03f * (i % COLS + i / COLS)) / 0.22f;
+    if (s_enter > 1) return true;
+    uiShift(0, 0);
+    if (k <= 0) return false;
+    if (k < 1) uiZoom(x + 28, y + 28, k * (1 + 0.35f * sinf(3.1416f * k))); // a bit bigger on the way
+    return true;
+}
+
 static void gridGames(void)
 {
     char s[8];
@@ -553,45 +685,67 @@ static void gridGames(void)
     u32 color;
     float x, y;
     u32 from = sectionStart(), n = sectionCount();
-    uiText(5, 4, 0.5f, COL_DIM, LEFT, 20, "\uE004");
+    uiKey(I_L, 5, 6, COL_DIM);
     tab(24, !g_app.homebrew, COL_MAIN, T("Oficiales"), g_official);
     tab(162, g_app.homebrew, COL_MAIN, T("Homebrew y otros"), g_count - g_official);
-    uiText(315, 4, 0.5f, COL_DIM, RIGHT, 20, "\uE005");
+    uiKey(I_R, 300, 6, COL_DIM);
     if (!n) { uiBuddy(124, 74, false); uiText(160, 132, 0.5f, COL_DIM, CENTER, 300, T("Aquí no hay nada")); }
-    for (u32 i = g_app.gridTop * COLS; n && i < (g_app.gridTop + GRID_VIS) * COLS; i++) // empty places, as in the HOME menu
-        if (i >= n) uiRound(8 + (i % COLS) * 61, GAMES_Y + (i / COLS - g_app.gridTop) * GAMES_H, 56, 56, 7, RGB(0xF8FBFE));
-    for (u32 i = g_app.gridTop * COLS; i < n && i < (g_app.gridTop + GRID_VIS) * COLS; i++) {
+    static Glide g;
+    static bool homebrew;
+    s_fresh |= homebrew != g_app.homebrew;
+    homebrew = g_app.homebrew;
+    if (n) gridBegin(&g, g_app.cursor - from, g_app.gridTop, GAMES_Y, GAMES_H);
+    u32 first = firstRow(&g) * COLS, end = first + (GRID_VIS + 1) * COLS;
+    for (u32 i = first; n && i < end; i++) // empty places, as in the HOME menu
+        if ((i >= n || s_enter < 1) && i < (firstRow(&g) + GRID_VIS + (g_app.pan.on ? 1 : 0)) * COLS) uiRound(8 + (i % COLS) * 61, GAMES_Y + (i / COLS - g.top) * GAMES_H, 56, 56, 7, RGB(0xF8FBFE));
+    for (u32 i = first; i < n && i < end; i++) {
         const Title *t = &g_titles[from + i];
-        cell(i, g_app.gridTop, from + i == g_app.cursor, GAMES_Y, GAMES_H, &x, &y);
+        if (!popIn(i, 8 + (i % COLS) * 61, GAMES_Y + (i / COLS - g.top) * GAMES_H)) continue;
+        cell(i, g.top, GAMES_Y, GAMES_H, &x, &y);
+        bool on = g_app.screen == S_PICK ? t->pick : stateLook(t, &icon, &color, s, sizeof(s));
+        gamesDrawIcon(t, x + 4, y + 4, 48, !on);
+    }
+    if (s_enter <= 1) uiShift(0, 0);
+    if (n && s_enter > 0.25f) gridFrame(&g, GAMES_Y, GAMES_H);
+    for (u32 i = first; i < n && i < end; i++) { // the marks, above the frame
+        const Title *t = &g_titles[from + i];
+        x = 8 + (i % COLS) * 61;
+        y = GAMES_Y + (i / COLS - g.top) * GAMES_H;
+        if (!popIn(i, x, y)) continue;
         bool on = stateLook(t, &icon, &color, s, sizeof(s));
         if (g_app.screen == S_PICK) { on = t->pick; icon = I_CHECK; color = COL_OK; }
-        gamesDrawIcon(t, x + 4, y + 4, 48, !on);
         if (!t->installed) { // only on other consoles
             uiRound(x + 1, y + 1, 20, 18, 7, COL_CARD);
             uiIcon(I_CLOUD, x + 3, y + 2, 16, COL_DIM);
         }
         if (!on || (!t->installed && g_app.screen != S_PICK)) continue;
         uiRound(x + 37, y + 36, 22, 22, 11, COL_CARD);
-        uiRound(x + 39, y + 38, 18, 18, 9, color);
-        uiIcon(icon, x + 41, y + 40, 14, COL_WHITE);
+        uiRound(x + 38, y + 37, 20, 20, 10, color);
+        uiIcon(icon, x + 42, y + 41, 12, COL_WHITE);
     }
-    scrollbar(GAMES_Y, 172, g_app.gridTop, GRID_VIS, (n + COLS - 1) / COLS);
+    if (s_enter <= 1) uiShift(0, 0);
+    uiClip(0, 0);
+    scrollbar(GAMES_Y, 172, g.top, GRID_VIS, (n + COLS - 1) / COLS);
 }
 
 static void gridDesigns(void)
 {
     float x, y;
-    for (u32 i = g_app.dtop * COLS; i < g_app.designCount && i < (g_app.dtop + GRID_VIS) * COLS; i++) {
-        cell(i, g_app.dtop, i == g_app.dcursor, PICS_Y, PICS_H, &x, &y);
+    static Glide g;
+    gridBegin(&g, g_app.dcursor, g_app.dtop, PICS_Y, PICS_H);
+    for (u32 i = firstRow(&g) * COLS; i < g_app.designCount && i < (firstRow(&g) + GRID_VIS + 1) * COLS; i++) {
+        cell(i, g.top, PICS_Y, PICS_H, &x, &y);
         uiRound(x + 2, y + 2, 52, 54, 6, COL_SOFT);
         uiConsole(g_app.designs[i], x + 4, y + 5, 48);
     }
-    scrollbar(8, 188, g_app.dtop, GRID_VIS, (g_app.designCount + COLS - 1) / COLS);
+    gridFrame(&g, PICS_Y, PICS_H);
+    uiClip(0, 0);
+    scrollbar(8, 188, g.top, GRID_VIS, (g_app.designCount + COLS - 1) / COLS);
 }
 
 static void drawRows(void)
 {
-    static const char *const titles[] = {"", N("Juego"), N("Historial de partidas"), "", "", "", N("Reloj"), "", N("¿Qué partida conservas?"), N("Elige cómo"), N("¿Los sincronizamos?"), "", "", N("Repositorio"), N("¿Qué consola es esta?"), N("Idioma")};
+    static const char *const titles[] = {"", N("Juego"), N("Historial de partidas"), "", "", "", N("Reloj"), "", N("¿Qué partida conservas?"), N("Elige cómo"), N("¿Los sincronizamos?"), "", "", N("Repositorio"), N("¿Qué consola es esta?"), N("Idioma"), N("Luz")};
     float y0 = rowsY();
     u32 vis = visibleRows();
     if (titles[g_app.screen][0]) {
@@ -602,35 +756,47 @@ static void drawRows(void)
         uiBuddy(124, 62, false);
         uiText(160, 118, 0.55f, COL_DIM, CENTER, 280, T("No hay novedades"));
     }
-    for (u32 i = g_app.rowTop; i < g_app.rowCount && i < g_app.rowTop + vis; i++) {
+    static Glide g;
+    static struct { int act; float on; } sw[32];
+    glide(&g, g_app.rowTop, vis, 0, g_app.row);
+    uiClip(y0, vis * (ROW_H + 1));
+    for (u32 i = firstRow(&g); i < g_app.rowCount && i < firstRow(&g) + vis + 1; i++) {
         const Row *r = &g_rowsView[i];
-        float y = y0 + (i - g_app.rowTop) * (ROW_H + 1), tx = 48;
-        if (i == g_app.row) uiRound(6, y, 302, ROW_H - 1, 9, glow(themeOf(g_app.screen)));
-        else uiRound(8, y + 3, 298, ROW_H - 5, 7, COL_SHADE);
-        uiRound(8, y + 2, 298, ROW_H - 5, 7, COL_CARD);
+        float y = y0 + (i - g.top) * (ROW_H + 1), tx = 48;
+        uiRound(8, y + 3, 298, ROW_H - 5, 7, COL_SHADE);
+        uiRound(8, y + 2, 298, ROW_H - 5, 7, cardColor(0, y, 320, ROW_H + 1));
         if (r->game) { gamesDrawIcon(r->game, 13, y + 5, 28, false); }
-        else if (r->design > -2) { uiConsole(r->design, 13, y + 5, 28); }
-        else { uiRound(14, y + 7, 24, 24, 12, r->color); uiIcon(r->icon, 19, y + 12, 14, COL_WHITE); }
-        float right = r->sw ? 252 : r->pill ? 236 : 296;
+        else if (r->design > -2 && r->act != A_CONSOLE) { uiConsole(r->design, 13, y + 5, 28); }
+        else { uiIcon(I_DOT, 14, y + 6, 26, r->color); uiIcon(r->icon, 19, y + 11, 16, COL_WHITE); }
+        bool aside = r->act == A_CONSOLE && r->design > -2; // in the settings, its picture goes on the other side
+        if (aside) uiConsole(r->design, 268, y + 5, 28);
+        float right = r->sw ? 252 : r->pill ? 236 : aside ? 260 : 296;
         if (r->star) { uiIcon(I_STAR, right - 18, y + 9, 18, COL_WARN); right -= 22; }
         uiText(tx, y + (r->sub[0] ? 4 : 11), 0.5f, COL_INK, LEFT, right - tx, r->title);
         if (r->sub[0]) uiText(tx, y + 19, 0.42f, COL_DIM, LEFT, right - tx, r->sub);
         if (r->sw) {
-            uiRound(260, y + 9, 36, 20, 10, r->sw == SW_ON ? COL_OK : COL_LINE);
-            uiRound(r->sw == SW_ON ? 278 : 262, y + 11, 16, 16, 8, COL_CARD);
+            float to = r->sw == SW_ON, *on = &sw[i % 32].on;
+            if (s_fresh || sw[i % 32].act != (int)r->act) { *on = to; sw[i % 32].act = r->act; }
+            uiEase(on, to, 24);
+            uiRound(260, y + 9, 36, 20, 10, uiMix(COL_LINE, COL_OK, *on));
+            uiRound(262 + 16 * *on, y + 11, 16, 16, 8, COL_CARD);
         }
         if (r->pill) {
             uiRound(240, y + 9, 60, 20, 10, r->todo ? COL_PEACH : COL_SOFT);
             uiText(270, y + 12, 0.42f, r->todo ? COL_RUST : COL_MAIN, CENTER, 58, r->pill);
         }
     }
-    scrollbar(y0, vis * (ROW_H + 1), g_app.rowTop, vis, g_app.rowCount);
+    if (g_app.rowCount) uiOutline(6, y0 + (g.y - g.top) * (ROW_H + 1), 302, ROW_H - 1, 9, 2, glow(themeOf(g_app.screen)));
+    uiClip(0, 0);
+    scrollbar(y0, vis * (ROW_H + 1), g.top, vis, g_app.rowCount);
 }
 
+static float s_ask; // how far the question has come out
 static void drawAsk(void)
 {
     const Ask *a = &g_app.ask;
-    uiRect(0, 0, 320, 240, C2D_Color32(0x10, 0x1C, 0x2C, 0x99));
+    uiRect(0, 0, 320, 240, C2D_Color32(0x10, 0x1C, 0x2C, (u8)(0x99 * s_ask)));
+    uiZoom(160, 120, 0.9f + 0.1f * s_ask);
     uiRound(16, 24, 288, 192, 12, COL_CARD);
     uiText(32, 36, 0.62f, COL_INK, LEFT, 256, a->title);
     uiWrap(32, 64, 0.5f, COL_DIM, 256, a->text);
@@ -663,60 +829,96 @@ static void cancelButton(void)
     float x = 174 - uiText(174, y + 7, 0.52f, COL_WHITE, CENTER, 250, T("Mantén para cancelar")) / 2 - 20;
     uiRing(x, y + 15, 11.5f, 3, 1, uiMix(color, COL_WHITE, 0.25f));
     uiRing(x, y + 15, 11.5f, 3, hold, COL_WHITE);
-    uiText(x, y + 7, 0.52f, COL_WHITE, CENTER, 0, "\uE001");
+    uiKey(I_B, x - 6.5f, y + 8.5f, COL_WHITE);
 }
 
 #define TINY 8 // small icons per row
 static void gridPass(void)
 {
-    static u32 top;
+    static float scroll;
     char s[64];
-    u32 n = 0, at = 0, k = 0, rows = (g_app.pass.total + TINY - 1) / TINY;
-    for (u32 i = 0; i < g_count; i++) {
-        if (!g_titles[i].pass) continue;
-        if (g_app.pass.tid && (u32)g_titles[i].id == g_app.pass.tid) at = n + 1;
-        n++;
-    }
-    if (at) { u32 row = (at - 1) / TINY; if (row < top) top = row; if (row >= top + 4) top = row - 3; }
+    u32 n = g_app.pass.total, at = (u32)g_app.pass.shown, rows = (n + TINY - 1) / TINY;
+    // The row under way, second from the top: what is done goes out of the way.
+    u32 top = at / TINY ? at / TINY - 1 : 0;
     if (top + 4 > rows) top = rows > 4 ? rows - 4 : 0;
-    u32 now = g_app.pass.done + (at != 0);
-    snprintf(s, sizeof(s), T("Juego %lu de %lu"), now ? now : 1, g_app.pass.total);
+    if (!g_app.pass.shown) scroll = 0;
+    uiEase(&scroll, top, 9);
+    snprintf(s, sizeof(s), T("Juego %lu de %lu"), at < n ? at + 1 : n, n);
     uiText(160, 6, 0.55f, COL_INK, CENTER, 300, g_app.pass.total ? s : T("Sincronizando..."));
-    for (u32 i = 0; i < g_count; i++) {
-        const Title *t = &g_titles[i];
-        if (!t->pass) continue;
-        u32 j = k++;
-        if (j / TINY < top || j / TINY >= top + 4) continue;
-        float x = 11 + (j % TINY) * 38, y = 32 + (j / TINY - top) * 42;
-        bool cur = at == j + 1;
+    uiClip(27, 174);
+    for (u32 i = (u32)scroll * TINY; i < n && i < ((u32)scroll + 5) * TINY; i++) {
+        Title *t = &g_titles[g_app.pass.order[i]];
+        float x = 11 + (i % TINY) * 38, y = 32 + (i / TINY - scroll) * 42;
+        bool cur = at == i, done = i < at;
         if (cur) { uiRound(x - 3, y - 3, 38, 38, 7, glow(COL_MAIN)); uiRound(x - 1, y - 1, 34, 34, 5, COL_CARD); }
-        gamesDrawIcon(t, x, y, 32, t->pass == PASS_WAIT && !cur);
+        gamesDrawIcon(t, x, y, 32, !done && !cur);
         Icon icon;
         u32 color;
         char text[200];
-        if (cur && g_app.pass.size) { icon = g_app.pass.doing == DOING_DOWN ? I_DOWN : I_UP; color = g_app.pass.doing == DOING_DOWN ? COL_LEAF : COL_MAIN; }
-        else if (t->pass != PASS_DONE) continue;
+        if (cur && g_app.pass.size && i == g_app.pass.done) { icon = g_app.pass.doing == DOING_DOWN ? I_DOWN : I_UP; color = g_app.pass.doing == DOING_DOWN ? COL_LEAF : COL_MAIN; }
+        else if (!done) continue;
         else if (t->st.status == ST_NONE) { icon = I_CHECK; color = COL_DIM; }
         else stateLook(t, &icon, &color, text, sizeof(text));
-        uiRound(x + 19, y + 19, 16, 16, 8, COL_CARD);
-        uiRound(x + 20, y + 20, 14, 14, 7, color);
-        uiIcon(icon, x + 22, y + 22, 10, COL_WHITE);
+        uiEase(&t->pop, 1, 14);
+        float k = t->pop * (1 + 0.5f * sinf(3.1416f * t->pop)); // a bit bigger on the way
+        uiIcon(I_DOT, x + 27 - 8 * k, y + 27 - 8 * k, 16 * k, COL_CARD);
+        uiIcon(I_DOT, x + 27 - 7 * k, y + 27 - 7 * k, 14 * k, color);
+        uiIcon(icon, x + 27 - 6 * k, y + 27 - 6 * k, 12 * k, COL_WHITE);
     }
-    scrollbar(32, 168, top, 4, rows);
-    cancelButton();
+    uiClip(0, 0);
+    scrollbar(32, 168, scroll, 4, rows);
+    if (!g_app.pass.ending) cancelButton();
+}
+
+static void gridLight(void)
+{
+    static float fx, fy, fw, fh;
+    int x, y, w, h;
+    float now = osGetTime() % 100000 / 1000.0f;
+    u32 ink = lightInk(g_app.lightSeen.color);
+    uiRound(12, 9, 4, 14, 2, themeOf(S_LIGHT));
+    uiText(22, 7, 0.55f, COL_INK, LEFT, 284, T("Luz"));
+    for (u32 i = 0; i < g_app.rowCount; i++) {
+        const Row *r = &g_rowsView[i];
+        bool mode = r->act == A_LIGHTMODE, on = r->value == (mode ? g_app.light.mode : g_app.light.color);
+        lightCell(i, &x, &y, &w, &h);
+        uiCard(x, y, w, h - 2, 8);
+        if (mode) { // each one doing its own, all the time
+            float k = sinf(3.1416f * now / 4), t = fmodf(now, 2);
+            k = r->value == LIGHT_BREATH ? k * k : r->value == LIGHT_BLINK && (t < 0.19f || (t > 0.47f && t < 0.66f));
+            if (k > 0) uiRound(x + w / 2 - 25, y + 12, 50, 18, 9, uiMix(COL_CARD, ink, 0.3f * k));
+            uiRound(x + w / 2 - 21, y + 16, 42, 10, 5, uiMix(COL_LINE, ink, k));
+        } else {
+            uiRound(x + 5, y + 5, w - 10, h - 27, 5, r->color);
+        }
+        uiText(x + w / 2, y + h - 19, 0.42f, on ? COL_INK : COL_DIM, CENTER, w - 6, r->title);
+        if (on) {
+            int cx = x + w - 12, cy = y + 12;
+            uiIcon(I_DOT, cx - 10, cy - 10, 20, COL_CARD);
+            uiIcon(I_DOT, cx - 8, cy - 8, 16, COL_OK);
+            uiIcon(I_CHECK, cx - 6, cy - 6, 12, COL_WHITE);
+        }
+    }
+    if (g_app.row >= g_app.rowCount) return;
+    lightCell(g_app.row, &x, &y, &w, &h);
+    if (s_fresh) { fx = x; fy = y; fw = w; fh = h; }
+    if (g_app.tapped) { fx = x - 5; fy = y - 5; fw = w + 10; fh = h + 10; } // and closes in on it
+    uiEase(&fx, x, 24); uiEase(&fy, y, 24); uiEase(&fw, w, 24); uiEase(&fh, h, 24);
+    uiOutline(fx - 2, fy - 2, fw + 4, fh + 2, 10, 3, glow(themeOf(S_LIGHT)));
 }
 
 static void drawBottom(void)
 {
     char s[128];
     u32 n = 0;
+    if (g_app.boot.on) { if (g_app.boot.home) { gridEmpty(); nav(); } return; }
     if (g_app.syncing) {
         if (g_app.pass.known) gridPass();
         else {
             drawWait(T("Sincronizando..."), T("No apagues la consola"));
             cancelButton();
         }
-        if (g_app.ask.open) drawAsk();
+        if (g_app.ask.open) { drawAsk(); uiShift(0, 0); }
         return;
     }
     if (g_app.busy) {
@@ -724,6 +926,7 @@ static void drawBottom(void)
         drawWait(g_app.busy, g_upDone ? s : NULL);
         return;
     }
+    if (g_app.screen != S_HOME || s_enter > 1) uiShift(32 * s_slide, 0);
     switch (g_app.screen) {
     case S_HOME: gridGames(); nav(); break;
     case S_PICK:
@@ -732,6 +935,7 @@ static void drawBottom(void)
         gridGames();
         bigButton(s);
         break;
+    case S_LIGHT: gridLight(); break;
     case S_DESIGN: gridDesigns(); bigButton(T("Esta es mi consola")); break;
     case S_MERGE: drawRows(); bigButton(T("Empezar")); break;
     case S_NEWS:
@@ -753,27 +957,55 @@ static void drawBottom(void)
         break;
     default: drawRows();
     }
-    if (g_app.ask.open) drawAsk();
+    uiShift(0, 0);
+    if (g_app.ask.open) { drawAsk(); uiShift(0, 0); }
+}
+
+// How deep each screen is: going in, the new one comes from the right; going back, from the left.
+static int depth(Screen s)
+{
+    return s == S_HOME ? 0 : s == S_NEWS ? 1 : s == S_SETTINGS ? 2 : s == S_HISTORY || s == S_DESIGN || s == S_SCAN || s == S_GHCODE || s == S_GHREPO ? 5 : 4;
 }
 
 void draw(void)
 {
+    static int last = -1;
+    int now = g_app.boot.on ? 102 : g_app.syncing ? 100 : g_app.busy ? 101 : (int)g_app.screen;
+    s_fresh = now != last;
+    if (s_fresh && last == 102) { s_slide = 1; s_enter = 0; }
+    else if (s_fresh && last >= 0) s_slide = now >= 100 || last >= 100 ? 0 : depth(now) > depth(last) ? 1 : -1;
+    last = now;
+    uiEase(&s_slide, 0, 16);
+    s_enter += uiFrame();
+    uiEase(&g_app.boot.shown, g_app.boot.goal, 9);
+    if (!g_app.ask.open || g_app.boot.on) s_ask = 0;
+    uiEase(&s_ask, g_app.ask.open, 18);
+#ifdef SS_FPS // how smooth each screen has been, in /3ds/SaveSync/fps.txt
+    static u32 frames, late;
+    static u64 since, before;
+    static float cpu;
+    static int of;
+    u64 t = svcGetSystemTick();
+    if (before && t - before > SYSCLOCK_ARM11 / 45) late++;
+    before = t;
+    cpu += C3D_GetProcessingTime();
+    if (s_fresh) {
+        FILE *f = frames > 20 ? fopen(SD("/3ds/SaveSync/fps.txt"), "a") : NULL;
+        if (f) {
+            fprintf(f, "screen %d: %.1f fps, %lu of %lu late, %.1f ms of CPU\n", of, (float)frames * SYSCLOCK_ARM11 / (t - since), late, frames, cpu / frames);
+            fclose(f);
+        }
+        frames = late = 0;
+        cpu = 0;
+        of = now;
+        since = before = svcGetSystemTick();
+    }
+    frames++;
+#endif
     uiBegin();
     drawTop();
+    uiShift(0, 0);
     uiBottom();
     drawBottom();
-    uiEnd();
-}
-
-void drawLoading(u32 done, u32 total)
-{
-    uiBegin();
-    header();
-    uiBuddy(164, 62, false);
-    uiText(200, 120, 0.6f, COL_INK, CENTER, 0, T("Leyendo tus juegos..."));
-    uiRound(80, 150, 240, 8, 4, COL_CARD);
-    float w = total ? 240.0f * done / total : 0;
-    if (w > 8) uiRound(80, 150, w, 8, 4, COL_LEAF);
-    uiBottom();
     uiEnd();
 }

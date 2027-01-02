@@ -21,6 +21,7 @@ SsConfig g_cfg;
 bool g_paired;
 Device g_devices[MAX_DEVICES];
 u32 g_deviceCount;
+volatile bool g_closing;
 int g_me = -1;
 News g_news[40];
 u32 g_newsCount, g_newsSince;
@@ -170,7 +171,7 @@ void gamesLoad(void (*progress)(u32, u32))
     if (!ids || !g_titles || R_FAILED(AM_GetTitleList(&got, MEDIATYPE_SD, total, ids))) { free(ids); return; }
     CFGU_GetSystemLanguage(&lang);
 
-    for (u32 i = 0; i < got; i++) {
+    for (u32 i = 0; i < got && !g_closing; i++) {
         if ((i & 3) == 0) progress(i, got);
         if (!ssIsGameTitle(ids[i])) continue;
         Title *t = &g_titles[g_count];
@@ -188,6 +189,7 @@ void gamesLoad(void (*progress)(u32, u32))
         g_count++;
     }
     free(ids);
+    if (g_closing) return;
     datesFromHistory();
     gamesSort();
 }
@@ -204,8 +206,12 @@ Title *gamesFind(u64 tid)
     return NULL;
 }
 
+static struct { Thread t; volatile bool done; bool ok; u64 tid; u16 px[48 * 48]; } s_look; // gamesNextIcon
+
 void gamesFree(void)
 {
+    gamesWait();
+    if (s_look.t) { threadJoin(s_look.t, U64_MAX); threadFree(s_look.t); s_look.t = NULL; }
     for (u32 i = 0; i < g_count; i++) if (g_titles[i].icon) C3D_TexDelete(&g_titles[i].tex);
     free(g_titles);
     g_titles = NULL;
@@ -259,7 +265,9 @@ bool gamesSaveSelection(void)
     return writeAtomic(SD(SS_GAMES_FILE), buf, n);
 }
 
-bool gamesAllOfficial(void) { return access(SD(SS_ALL_FILE), F_OK) == 0; }
+static int s_all = -1; // remembered: the settings ask on every frame, and the SD card is slow
+bool gamesAllOfficial(void) { return s_all >= 0 ? s_all : (s_all = access(SD(SS_ALL_FILE), F_OK) == 0); }
+bool gamesNotAll(void) { s_all = -1; return remove(SD(SS_ALL_FILE)) == 0; }
 
 int gamesDropOfficial(void)
 {
@@ -272,7 +280,7 @@ int gamesDropOfficial(void)
         else ssListRemove(&g_sel, t->id);
     }
     if (!gamesSaveSelection()) { gamesLoadSelection(); return -1; }
-    remove(SD(SS_ALL_FILE));
+    gamesNotAll();
     remove(SD(SS_FIRST_FILE));
     return (int)left;
 }
@@ -312,6 +320,7 @@ int gamesSelectOfficial(bool start)
     if (!start && seen.count == before) return 0;
     if (added && !gamesSaveSelection()) { gamesLoadSelection(); return -1; }
     if (start && added) writeAtomic(SD(SS_FIRST_FILE), "1", 1);
+    s_all = -1;
     return writeAtomic(SD(SS_ALL_FILE), buf, ssListFormat(&seen, buf, sizeof(buf))) ? added : -1;
 }
 
@@ -329,20 +338,53 @@ bool gamesToggle(Title *t, const char **error)
     return false;
 }
 
-void gamesLoadStates(void)
+static void readState(u64 tid, SsGameState *st)
 {
     char path[80], buf[256];
-    for (u32 i = 0; i < g_count; i++) {
-        memset(&g_titles[i].st, 0, sizeof(SsGameState));
-        g_titles[i].st.status = ST_NONE;
-        if (!gamesChosen(&g_titles[i])) continue;
-        ssGamePath(path, sizeof(path), SD(SS_STATE_DIR), g_titles[i].id, ".txt");
-        FILE *f = fopen(path, "rb");
-        if (!f) continue;
-        size_t n = fread(buf, 1, sizeof(buf), f);
-        fclose(f);
-        ssStateParse(&g_titles[i].st, g_paired ? g_cfg.acct : "", buf, n);
+    memset(st, 0, sizeof(*st));
+    st->status = ST_NONE;
+    ssGamePath(path, sizeof(path), SD(SS_STATE_DIR), tid, ".txt");
+    FILE *f = fopen(path, "rb");
+    if (!f) return;
+    size_t n = fread(buf, 1, sizeof(buf), f);
+    fclose(f);
+    ssStateParse(st, g_paired ? g_cfg.acct : "", buf, n);
+}
+
+void gamesLoadState(Title *t)
+{
+    if (gamesChosen(t)) readState(t->id, &t->st);
+    else { memset(&t->st, 0, sizeof(t->st)); t->st.status = ST_NONE; }
+}
+
+// One file per game: many, for the thread that draws.
+static struct { u64 tid; SsGameState st; } s_read[SS_MAX_GAMES];
+static u32 s_readCount;
+void gamesReadStates(void)
+{
+    s_readCount = 0;
+    for (u32 i = 0; i < g_sel.count && i < SS_MAX_GAMES; i++) {
+        s_read[i].tid = g_sel.ids[i];
+        readState(s_read[i].tid, &s_read[i].st);
+        s_readCount = i + 1;
     }
+}
+
+void gamesUseStates(void)
+{
+    for (u32 i = 0; i < g_count; i++) {
+        Title *t = &g_titles[i];
+        u32 k = 0;
+        while (k < s_readCount && s_read[k].tid != t->id) k++;
+        if (k < s_readCount && gamesChosen(t)) t->st = s_read[k].st;
+        else gamesLoadState(t); // marked in the meantime
+    }
+    s_readCount = 0;
+}
+
+void gamesLoadStates(void)
+{
+    for (u32 i = 0; i < g_count && !g_closing; i++) gamesLoadState(&g_titles[i]);
 }
 
 void configLoad(void)
@@ -398,15 +440,20 @@ static Title *addTitle(u64 tid)
     return t;
 }
 
+static bool readCachedIcon(u64 tid, u16 *px)
+{
+    char path[80];
+    ssGamePath(path, sizeof(path), SD(SS_ICON_DIR), tid, ".bin");
+    FILE *f = fopen(path, "rb");
+    bool ok = f && fread(px, 1, ICON_BYTES, f) == ICON_BYTES;
+    if (f) fclose(f);
+    return ok;
+}
+
 static void loadCachedIcon(Title *t)
 {
     static u16 px[48 * 48];
-    char path[80];
-    ssGamePath(path, sizeof(path), SD(SS_ICON_DIR), t->id, ".bin");
-    FILE *f = fopen(path, "rb");
-    if (!f) return;
-    if (fread(px, 1, ICON_BYTES, f) == ICON_BYTES) loadIcon(t, px, true);
-    fclose(f);
+    if (readCachedIcon(t->id, px)) loadIcon(t, px, true);
 }
 
 // Ours that the cloud doesn't have, or others' that are not here yet.
@@ -419,6 +466,46 @@ bool gamesIconsMissing(void)
         if (t->installed ? t->icon && !t->cloud.icon && (!open || iconCheckDue()) : !t->icon && (t->cloud.icon || open)) return true;
     }
     return false;
+}
+
+static Title *nextIcon(void)
+{
+    for (u32 i = 0; i < g_count && !g_closing; i++) {
+        Title *t = &g_titles[i];
+        if (t->icon || t->installed || t->looked) continue;
+        t->looked = true;
+        return t;
+    }
+    return NULL;
+}
+void gamesLoadIcons(void) { for (Title *t; (t = nextIcon());) loadCachedIcon(t); }
+
+// With the list on the screen, they are read one at a time in another thread.
+static void lookThread(void *arg)
+{
+    (void)arg;
+    s_look.ok = readCachedIcon(s_look.tid, s_look.px);
+    s_look.done = true;
+}
+bool gamesNextIcon(void)
+{
+    if (s_look.t) {
+        if (!s_look.done) return true;
+        threadJoin(s_look.t, U64_MAX);
+        threadFree(s_look.t);
+        s_look.t = NULL;
+        Title *t = gamesFind(s_look.tid);
+        if (s_look.ok && t && !t->icon && !t->installed) loadIcon(t, s_look.px, true);
+    }
+    Title *t = nextIcon();
+    s32 prio = 0x30;
+    if (!t) return false;
+    s_look.tid = t->id;
+    s_look.done = false;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    s_look.t = threadCreate(lookThread, NULL, 0x4000, prio + 1, -2, false);
+    if (!s_look.t) loadCachedIcon(t);
+    return true;
 }
 
 void gamesIconHere(u64 tid)
@@ -493,7 +580,6 @@ bool gamesMerge(const char *text, size_t len)
     for (u32 i = 0; i < g_count;) {
         Title *t = &g_titles[i];
         if (t->installed || t->cloud.known || gamesChosen(t)) {
-            if (!t->icon && !t->installed) loadCachedIcon(t);
             i++;
             continue;
         }
@@ -547,8 +633,27 @@ static void addNews(u64 tid, int device)
     if (g_newsCount < sizeof(g_news) / sizeof(*g_news)) g_news[g_newsCount++] = (News){tid, device};
 }
 
+// Writing takes the SD card a while, and this happens with the list of games already on the screen.
+static Thread s_writer;
+static struct { char *data; size_t len; } s_seen;
+static void writeSeen(void *arg)
+{
+    (void)arg;
+    writeAtomic(SD(SS_SEEN_FILE), s_seen.data, s_seen.len);
+    free(s_seen.data);
+}
+void gamesWait(void)
+{
+    if (!s_writer) return;
+    threadJoin(s_writer, U64_MAX);
+    threadFree(s_writer);
+    s_writer = NULL;
+}
+
 static void newsSave(void)
 {
+    s32 prio = 0x30;
+    gamesWait();
     char *b = malloc(g_count * 40 + g_deviceCount * 24 + 40), *o = b, tid[17];
     if (!b) return;
     o += sprintf(o, "t %lu\n", localNow());
@@ -558,8 +663,11 @@ static void newsSave(void)
         o += sprintf(o, "g %s %lu\n", tid, g_titles[i].cloud.version);
     }
     for (u32 i = 0; i < g_deviceCount; i++) o += sprintf(o, "d %s\n", g_devices[i].id);
-    writeAtomic(SD(SS_SEEN_FILE), b, o - b);
-    free(b);
+    s_seen.data = b;
+    s_seen.len = o - b;
+    svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
+    s_writer = threadCreate(writeSeen, NULL, 0x4000, prio + 1, -2, false);
+    if (!s_writer) writeSeen(NULL);
 }
 
 void newsUpdate(void)

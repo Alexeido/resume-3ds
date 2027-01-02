@@ -27,9 +27,11 @@
 // Same order as UI_ART in the Makefile.
 typedef enum { I_DOT, I_CLOUD, I_CHECK, I_WARN, I_UP, I_DOWN, I_STAR, I_CLOCK, I_GEAR, I_SYNC, I_UNDO, I_SERVER,
                I_LINK, I_POWER, I_GAME, I_SPIN, I_BELL, I_CONSOLE, I_PIN, I_CALENDAR, I_QR, I_PEN, I_LOGO,
-               I_NOTE, I_PUFF, I_BUDDY, I_BUDDY2, I_BUDDY3, I_GLOBE, I_SOUND, I_COUNT } Icon;
+               I_NOTE, I_PUFF, I_BUDDY, I_BUDDY2, I_BUDDY3, I_GLOBE, I_SOUND, I_LIGHT, I_DONE,
+               I_A, I_B, I_X, I_Y, I_L, I_R, I_ZL, I_ZR, I_COUNT } Icon;
 
 bool uiInit(void);
+bool uiNew3DS(void);
 void uiExit(void);
 void uiBegin(void);  // sets up the top screen
 void uiBottom(void); // moves on to the bottom one
@@ -42,11 +44,19 @@ void uiCard(float x, float y, float w, float h, float r); // white, with a shado
 void uiButton(float x, float y, float w, float h, u32 color, const char *text);
 u32 uiMix(u32 a, u32 b, float t);
 float uiWave(float seconds); // comes and goes between 0 and 1
+bool uiEase(float *v, float to, float speed); // takes `v` closer on each frame, slowing down; true when it arrives
+float uiFrame(void);            // how long the last frame took, in seconds
+void uiShift(float x, float y); // what is drawn from here on is moved; 0, 0 puts it back
+void uiZoom(float cx, float cy, float k); // the same, but bigger or smaller around a point; 1 puts it back
+void uiClip(float y, float h);  // bottom screen: nothing is drawn outside these lines; h 0 takes it off
 void uiSky(void);            // the background of the top screen
 void uiBuddy(float x, float y, bool worried); // the cloud with a face, 72x50
+void uiKey(Icon i, float x, float y, u32 color); // I_A to I_ZR, at their own size: 13 high
 void uiIcon(Icon i, float x, float y, float size, u32 color);
 void uiLogo(float x, float y); // white, at its own size: 113x22
 void uiSpinner(float cx, float cy, float size, u32 color);
+void uiOutline(float x, float y, float w, float h, float r, float thick, u32 color); // rounded, and empty inside
+void uiReveal(Icon i, float x, float y, float part, u32 color); // at its own size, from the left up to `part`
 void uiRing(float cx, float cy, float r, float thick, float part, u32 color); // clockwise from the top; part: 0 to 1
 
 // Console pictures (designs.h), or the one of a PC. -1: no picture, an icon is shown.

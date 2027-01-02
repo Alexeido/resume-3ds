@@ -29,6 +29,8 @@ typedef struct {
     bool icon;
     bool pick;                        // first-time setup: selected
     u8 keep;                          // and which save stays: KEEP_*
+    float pop;                        // how far its mark has come out on the progress screen, 0 to 1
+    bool looked;             // its icon has been looked for on the SD card
     u8 pass;                          // in the pass under way: PASS_*
 } Title;
 enum { KEEP_NONE, KEEP_LOCAL, KEEP_CLOUD };
@@ -45,11 +47,17 @@ extern SsConfig g_cfg;
 extern bool g_paired;
 extern Device g_devices[MAX_DEVICES];
 extern u32 g_deviceCount;
+extern volatile bool g_closing;        // the app has been closed while it was still reading: leave it there
 extern int g_me;                      // index of this console, -1 if unknown
 extern News g_news[40];
 extern u32 g_newsCount, g_newsSince;  // since 0: it is the first time
 
-void gamesLoad(void (*progress)(u32 done, u32 total));
+void gamesLoad(void (*progress)(u32 done, u32 total)); // can go in another thread
+void gamesReadStates(void);  // the SD part of gamesLoadStates, for another thread
+void gamesUseStates(void);   // and the rest
+void gamesLoadIcons(void);   // from the SD card, those of games that are not here
+bool gamesNextIcon(void);    // the same little by little: once per frame, until it returns false
+void gamesWait(void);        // for what is still being written
 void gamesFree(void);
 void gamesSort(void);
 Title *gamesFind(u64 tid);
@@ -60,12 +68,14 @@ bool gamesSaveSelection(void);
 // by hand stays that way. `start`: turns it on, and takes them all. Returns how many, or -1 on error.
 int gamesSelectOfficial(bool start);
 bool gamesAllOfficial(void);
+bool gamesNotAll(void);      // new ones are no longer selected on their own
 // The first upload of all of them has been cancelled: the option goes off, and only those that already have
 // something in the cloud stay selected. Returns how many; -1 on error.
 int gamesDropOfficial(void);
 u32 gamesOfficialHere(void); // how many are installed
 bool gamesToggle(Title *t, const char **error);
 void gamesLoadStates(void);
+void gamesLoadState(Title *t); // only one: each is a file on the SD card
 char *gamesLibrary(void);             // what is installed, for the server. Must be freed
 bool gamesMerge(const char *text, size_t len); // response of /v1/overview
 void gamesLoadCloudFile(void);

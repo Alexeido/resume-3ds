@@ -124,10 +124,12 @@ AccessControlInfo:
     - fs:USER
     - gsp::Gpu
     - hid:USER
+    - ir:rst
     - ndm:u
     - ps:ps
     - ptm:u
     - ptm:play
+    - ptm:sysm
     - soc:U
 
 SystemControlInfo:

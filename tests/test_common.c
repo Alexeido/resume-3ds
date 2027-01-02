@@ -1,4 +1,5 @@
 #include "../common/folder.h"
+#include "../common/light.h"
 #include "../common/savesync.h"
 #include "../common/proto.h"
 #include "../common/sha256.h"
@@ -45,6 +46,35 @@ static void folders(void)
     assert(kind(0x000400000D051000ULL, "/eur/CARD A/01-gz2p-GCZELDA2.GCI", back) == 'f' && !strcmp(back, "/EUR/Card A/01-GZ2P-gczelda2.gci"));
     assert(kind(0x0004000005A22D00ULL, "/TMC_Ana.SAV", back) == 'f' && !strcmp(back, "/tmc_Ana.sav"));
     assert(!ssFolder(0x0004000000125600ULL) && !ssFolder(0));
+}
+
+// A wrong table could harm the console: all of them are looked at.
+static void lightTable(const uint8_t *t, bool once, int top)
+{
+    int max = 0;
+    assert(t && t[0] >= 0x10 && t[0] <= 0x50 && t[1] >= 0x10 && t[1] <= 0x50 && t[2] == (once ? 0xFF : 0) && t[3] == 0);
+    for (int i = 4; i < 100; i++) if (t[i] > max) max = t[i];
+    assert(max <= top && max >= top / 2);
+    for (int c = 0; c < 3; c++) assert(t[4 + 32 * c + 31] <= 1); // it ends dark: nothing stays on
+}
+
+static void lights(void)
+{
+    char b[32];
+    for (int c = 0; c < LIGHT_COLORS; c++) for (int m = 0; m < LIGHT_MODES; m++) {
+        Light l = {(uint8_t)c, (uint8_t)m}, back = lightParse(b, lightFormat(l, b, sizeof(b)));
+        assert(back.color == c && back.mode == m);
+        if (m == LIGHT_NONE) { assert(!lightOn(l) && !lightRound(l) && !lightDone(l)); continue; }
+        lightTable(lightOn(l), false, 32);
+        lightTable(lightRound(l), true, 32);
+        lightTable(lightDone(l), true, 72);
+        assert(memcmp(lightOn(l) + 4, lightRound(l) + 4, 96) == 0);
+        for (int o = 0; o < c; o++) assert(memcmp(lightOn(l), lightOn((Light){(uint8_t)o, (uint8_t)m}), 100) != 0);
+    }
+    lightTable(lightOff(), true, 0);
+    static const char *const bad[] = {"", "\n", "purple", "green breath", "red loud", "red breath_and_something_long", " "};
+    for (size_t i = 0; i < sizeof(bad) / sizeof(*bad); i++) { Light l = lightParse(bad[i], strlen(bad[i])); assert(l.color == 0 && l.mode == LIGHT_BREATH); }
+    assert(!lightOn((Light){LIGHT_COLORS, 0}) && !lightOn((Light){0, 9}) && !lightDone((Light){200, 0}));
 }
 
 int main(int argc, char **argv)
@@ -131,6 +161,7 @@ int main(int argc, char **argv)
     assert(!ssParseAddress("", &junk) && !ssParseAddress("https://", &junk) && !ssParseAddress("a:0", &junk) &&
            !ssParseAddress("a:99999", &junk) && !ssParseAddress("a\r\nX: y", &junk) && !ssParseAddress("a/../b?c d", &junk) == 0);
     folders();
+    lights();
     puts("common: OK");
     return 0;
 }

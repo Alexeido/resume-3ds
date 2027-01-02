@@ -22,6 +22,8 @@ void gateDrop(void) { s_taken--; }
 bool gateCancelled(void) { return false; }
 bool gateTimeFor(u32 secs, bool up) { (void)secs; (void)up; return true; }
 void gateServerAlive(void) {}
+SsResult gateTired(u64 tid, u32 version) { (void)tid; (void)version; return SS_OK; }
+void gateOutcome(u64 tid, u32 version, SsResult r) { (void)tid; (void)version; (void)r; }
 u32 gateEpoch(void) { return 0; }
 u32 gatePlayed(u64 tid) { (void)tid; return 0; }
 void logV(const char *fmt, va_list ap) { vfprintf(s_out, fmt, ap); fputc('\n', s_out); }

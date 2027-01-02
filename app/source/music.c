@@ -18,6 +18,8 @@ static LightEvent s_event;
 static volatile bool s_stop;
 static bool s_noDsp;
 static s16 *s_pcm;
+static float s_gain = 1;          // what it sounds like now
+static volatile float s_goal = 1; // and what it is heading for: 0 is paused
 
 static void onFrame(void *arg) { (void)arg; LightEvent_Signal(&s_event); }
 
@@ -72,6 +74,15 @@ static void play(void *arg)
             ndspChnWaveBufAdd(0, &buf[i]);
         }
         LightEvent_WaitTimeout(&s_event, 200 * 1000 * 1000LL);
+        // The volume goes up and down here, about every 5 ms, so that nobody has to wait for it.
+        float goal = s_goal;
+        if (s_gain == goal || s_stop) continue;
+        if (!s_gain) ndspChnSetPaused(0, false);
+        s_gain += goal > s_gain ? 1 / 30.0f : -1 / 30.0f;
+        if (s_gain < 0.01f) s_gain = 0;
+        if (s_gain > 0.99f) s_gain = 1;
+        volume(VOLUME * s_gain);
+        if (!s_gain) ndspChnSetPaused(0, true);
     }
     if (open) ov_clear(&ogg);
 }
@@ -89,6 +100,7 @@ void musicStart(void)
     ndspChnSetRate(0, RATE);
     ndspChnSetFormat(0, NDSP_FORMAT_STEREO_PCM16);
     volume(VOLUME);
+    s_gain = s_goal = 1;
     LightEvent_Init(&s_event, RESET_ONESHOT);
     ndspSetCallback(onFrame, NULL);
     s_stop = false;
@@ -120,16 +132,17 @@ void musicStop(void)
     s_pcm = NULL;
 }
 
-bool musicOn(void) { return access(OFF_FILE, F_OK) != 0; }
+static int s_on = -1; // remembered: the settings ask on every frame, and the SD card is slow
+bool musicOn(void) { return s_on >= 0 ? s_on : (s_on = access(OFF_FILE, F_OK) != 0); }
 bool musicNoDsp(void) { return s_noDsp; }
 
 bool musicSet(bool on)
 {
     if (on == musicOn()) return true;
     if (!(on ? remove(OFF_FILE) == 0 : writeAtomic(OFF_FILE, "1", 1))) return false;
+    s_on = on;
     // Paused, not stopped: the song goes on where it was.
     if (!s_thread) { if (on) musicStart(); }
-    else if (on) { volume(VOLUME); ndspChnSetPaused(0, false); }
-    else { fadeOut(); ndspChnSetPaused(0, true); }
+    else s_goal = on;
     return true;
 }

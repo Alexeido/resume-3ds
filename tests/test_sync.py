@@ -34,9 +34,13 @@ class Console:
 
     def run(self, *args, **env):
         e = {"SIM_ROOT": str(self.root), "PATH": os.environ["PATH"], **{k: str(v) for k, v in env.items()}}
+        if "SIM_FAIL" in env: e["SIM_TRACE"] = "1"
         r = subprocess.run([SIM, *args], env=e, capture_output=True, text=True, timeout=60)
         self.out = r.stdout + r.stderr
         assert "Sanitizer" not in self.out and "runtime error" not in self.out, self.out
+        glow = [l for l in r.stdout.split("\n") if l.startswith("GLOW")]
+        if glow and r.returncode in range(77) and args[0] != "recover": # it got to the end
+            assert glow[-1] != "GLOW 1", f"the light stays on: {args} {env} {self.out}"
         return r.returncode
 
     def sync(self, *a, **env):
@@ -501,11 +505,19 @@ def account(srv, data, a, b):
     eq(b.read(M), {"main": b"tres dias"}); assert "LIGHT" in b.out and "NEWS" not in b.out, b.out
     b.write(M, {"main": b"principal"}); eq(b.sync(), OK); eq(a.sync(), OK, a.out); eq(a.read(M), {"main": b"principal"})
     # Upload and download: light and no notification. No changes, nothing. Conflict: one notification, only once.
-    def seen(c): eq(c.sync(SIM_TRACE=1), OK, c.out); return [l for l in c.out.split("\n") if l.startswith(("LIGHT", "NEWS"))]
+    def glow(c): return [l for l in c.out.split("\n") if l.startswith("GLOW")]
+    def seen(c):
+        eq(c.sync(SIM_TRACE=1), OK, c.out)
+        eq(glow(c), ["GLOW 1", "GLOW 2"] if "LIGHT" in c.out else []) # on while it lasts, and a pulse at the end
+        return [l for l in c.out.split("\n") if l.startswith(("LIGHT", "NEWS"))]
     a.write(M, {"main": b"luz"}); eq(seen(a), ["LIGHT"]); eq(seen(a), []); eq(seen(b), ["LIGHT"]); eq(seen(b), [])
     a.write(M, {"main": b"una"}); b.write(M, {"main": b"otra"}); eq(seen(a), ["LIGHT"])
     eq(seen(b), ["NEWS 0"]); eq(b.state(M)[0], "C"); eq(seen(b), [])
     b.ask(M, f"cloud {b.state(M)[2]}"); eq(seen(b), ["LIGHT"]); eq(b.read(M), {"main": b"una"})
+    # One that keeps failing is skipped while nothing changes: it stays pending, and nothing of it goes up. Asked for by name, it does.
+    v = api(b, "GET", "/v1/overview")[1].decode(); v = [l.split() for l in v.split("\n") if l.startswith("g " + M)][0][4]
+    a.write(M, {"main": b"cansada"}); eq(a.sync(SIM_TRACE=1, SIM_TIRED=f"{M}:{v}") >= 100, True, a.out); eq((glow(a), a.state(M)[0] != "C"), ([], True), a.out)
+    eq(seen(a), ["LIGHT"]); eq(seen(b), ["LIGHT"]); eq(b.read(M), {"main": b"cansada"})
     # Each console on whatever date it likes: what is stored is when it really happened, and each one
     # sees it in its own time. A console from before 0.3 doesn't say what time it has: the server's zone.
     def dates(clock):

@@ -3,6 +3,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include "light.h"
 #include "folder.h"
 #include "gate.h"
 #include "luma.h"
@@ -283,12 +284,15 @@ bool plTitleName(uint64_t tid, char *out, uint32_t cap)
     return true;
 }
 
-// Sockets need 384 KB on loan. They are only requested while syncing.
+// Memory on loan for the sockets, only while syncing. All the background modules share what there is, and on an
+// Old 3DS it is little. On a real console 384 KB were no faster than this.
 #ifndef SOC_ADDR // tests/emu_engine.c changes it: that area is the heap there
 #define SOC_ADDR 0x08000000
 #endif
-#define SOC_SIZE 0x60000
-static bool s_mem, s_soc;
+#define SOC_SIZE 0x20000
+#define SOC_LEAST 0x10000 // slower, but it works; 32 KB are refused
+static u32 s_mem; // how much there is
+static bool s_soc;
 
 static bool registered(const char *name)
 {
@@ -340,11 +344,25 @@ void plNetHold(void)
     logLine("wifi con la tapa: estado %lu/%lu, fijar 0x%08lX, conectar 0x%08lX", st, wifi, (u32)lock, (u32)con);
 }
 
+static bool settling(ndmState s)
+{
+    return s == NDM_STATE_INFRASTRUCTURE_CONNECTING || (s >= NDM_STATE_INFRASTRUCTURE_SUSPENDING && s <= NDM_STATE_INFRASTRUCTURE_FORCE_DISCONNECTING) ||
+           s == NDM_STATE_CEC_FORCE_SUSPENDING || s == NDM_STATE_CEC_SUSPENDING;
+}
+
 void plNetLetGo(void)
 {
     if (s_acDone) svcCloseHandle(s_acDone);
     if (s_ac) acExit();
-    if (s_ndm) { NDMU_UnlockState(); NDMU_LeaveExclusiveState(); ndmuExit(); }
+    if (s_ndm) {
+        NDMU_UnlockState();
+        NDMU_LeaveExclusiveState();
+        // The console is about to sleep: better not in the middle of connecting or disconnecting. It takes a moment.
+        ndmState st = NDM_STATE_INITIAL;
+        for (int i = 0; i < 20 && R_SUCCEEDED(NDMU_GetCurrentState(&st)) && settling(st); i++) svcSleepThread(50 * 1000 * 1000LL);
+        if (settling(st)) logLine("wifi con la tapa: sin asentarse (%d)", (int)st);
+        ndmuExit();
+    }
     s_acDone = 0;
     s_ac = s_ndm = false;
 }
@@ -376,27 +394,38 @@ bool plNetUp(void)
     if (R_SUCCEEDED(res)) res = ACU_GetWifiStatus(&wifi);
     acExit();
     if (R_FAILED(res) || !wifi || st == 1) return false; // the way Rosalina checks it
-    res = svcControlMemory(&tmp, SOC_ADDR, 0, SOC_SIZE, MEMOP_ALLOC, MEMPERM_READ | MEMPERM_WRITE);
-    if (R_FAILED(res)) { logLine("sin memoria para la red: 0x%08lX", (u32)res); return false; }
-    s_mem = true;
-    res = socInit((u32 *)SOC_ADDR, SOC_SIZE);
-    if (R_FAILED(res)) { logLine("no arranca la red: 0x%08lX", (u32)res); return false; }
-    s_soc = true;
-    return true;
+    for (u32 size = SOC_SIZE; size >= SOC_LEAST && !s_soc; size /= 2) { // if there isn't enough for all of it, half will do
+        res = svcControlMemory(&tmp, SOC_ADDR, 0, size, MEMOP_ALLOC, MEMPERM_READ | MEMPERM_WRITE);
+        if (R_FAILED(res)) continue;
+        s_mem = size;
+        res = socInit((u32 *)SOC_ADDR, size);
+        s_soc = R_SUCCEEDED(res);
+        if (!s_soc) plNetDown();
+    }
+    static Result last; // only when it changes: on opening the lid it asks every 3 s
+    static u32 had = SOC_SIZE;
+    if (s_soc ? s_mem != had : res != last)
+        logLine("memoria para la red: %luK, 0x%08lX, libre BASE=%luK", s_mem / 1024, (u32)res, osGetMemRegionFree(MEMREGION_BASE) / 1024);
+    last = res;
+    if (s_soc) had = s_mem;
+    return s_soc;
 }
 
 void plNetDown(void)
 {
     u32 tmp;
     if (s_soc) socExit();
-    if (s_mem) svcControlMemory(&tmp, SOC_ADDR, 0, SOC_SIZE, MEMOP_FREE, 0);
-    s_soc = s_mem = false;
+    if (s_mem) svcControlMemory(&tmp, SOC_ADDR, 0, s_mem, MEMOP_FREE, 0);
+    s_soc = false;
+    s_mem = 0;
 }
 
 bool plTimeFor(uint32_t secs, bool up) { return gateTimeFor(secs, up); }
 bool plCancelled(void) { return gateCancelled(); }
 
 void plServerAlive(void) { gateServerAlive(); }
+SsResult plTired(uint64_t tid, uint32_t version) { return gateTired(tid, version); }
+void plOutcome(uint64_t tid, uint32_t version, SsResult r) { gateOutcome(tid, version, r); }
 uint32_t plAppEpoch(void) { return gateEpoch(); }
 uint32_t plPlayed(uint64_t tid) { return gatePlayed(tid); }
 
@@ -520,30 +549,24 @@ void newsPost(bool show)
 
 // ---- Notification light ----
 //
-// Three purple pulses, 5 seconds, only once. NEVER send computed data here, or data read from
-// a file: 3dbrew warns that an invalid pattern can leave the console unable to boot.
-// The time per step can't be 0. The first four values are the usual ones for regular
-// notifications (CtrRGBPAT2): step, transition, repeat the last one forever, padding.
-#define LED_STEP 0x50
-_Static_assert(LED_STEP > 0 && LED_STEP < 0x100, "un paso de 0 puede estropear la consola");
-#define BEAT(v) 0, (v) / 4, (v) / 2, (v), (v), (v) / 2, (v) / 4, 0
-static const u8 s_purple[100] = {
-    LED_STEP, LED_STEP, 0xFF, 0x00,
-    BEAT(0x90), BEAT(0x90), BEAT(0x90), 0, 0, 0, 0, 0, 0, 0, 0, // red
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, // green
-    BEAT(0xFF), BEAT(0xFF), BEAT(0xFF), 0, 0, 0, 0, 0, 0, 0, 0, // blue
-};
-
-void plLight(void)
+// What it looks like is in light.c, and which one this console wants, in a file that the app writes.
+void plLight(PlLight what)
 {
-    Handle ptm;
-    if (!registered("ptm:sysm") || R_FAILED(srvGetServiceHandle(&ptm, "ptm:sysm"))) return;
-    u32 *cmd = getThreadCommandBuffer();
-    cmd[0] = IPC_MakeHeader(0x801, 25, 0);
-    memcpy(cmd + 1, s_purple, sizeof(s_purple));
-    svcSendSyncRequest(ptm);
-    svcCloseHandle(ptm);
+    static Light s_light; // the one that was put on, even if it is changed in the meantime
+    if (what == PL_LIGHT_BUSY) {
+        char text[32];
+        u32 size;
+        PlFile f;
+        s_light = (Light){0};
+        if (plOpenRead(SS_LIGHT_FILE, &f, &size)) {
+            if (size <= sizeof(text) && plRead(f, 0, text, size)) s_light = lightParse(text, size);
+            plClose(f);
+        }
+    }
+    if (s_light.mode == LIGHT_NONE || !registered("ptm:sysm")) return;
+    lightSend(what == PL_LIGHT_BUSY ? lightOn(s_light) : what == PL_LIGHT_DONE ? lightDone(s_light) : lightOff());
 }
+void plMoved(void) {}
 
 int plBattery(void)
 {
@@ -567,13 +590,13 @@ bool plLidOpen(void)
     return open;
 }
 
-bool plSleepReply(void)
+bool plSleepReply(bool stay)
 {
     Handle ptm;
     if (R_FAILED(srvGetServiceHandle(&ptm, "ptm:sysm"))) return false;
     u32 *cmd = getThreadCommandBuffer();
-    cmd[0] = IPC_MakeHeader(0x402, 1, 2); // ReplyToSleepQuery: don't refuse it
-    cmd[1] = 0;
+    cmd[0] = IPC_MakeHeader(0x402, 1, 2); // ReplyToSleepQuery
+    cmd[1] = stay;
     cmd[2] = IPC_Desc_CurProcessId();
     bool sent = R_SUCCEEDED(svcSendSyncRequest(ptm)); // if ptm says it is no longer waiting, fine too
     svcCloseHandle(ptm);

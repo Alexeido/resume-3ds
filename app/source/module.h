@@ -32,3 +32,4 @@ int clockCity(void);                               // index in tzCities; -1: dis
 bool clockSet(int city, char *msg, size_t cap);    // -1 removes it
 bool clockNow(char *msg, size_t cap);              // starts it; check the result with clockLast
 bool clockLast(u32 *when, s32 *off, bool *ok);     // off: how many seconds it was behind
+bool lumaPlugins(char *which, size_t cap); // are there plugins, and turned on? For the report: which games they are for

@@ -3,6 +3,7 @@
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
+#include "proto.h"
 
 typedef uintptr_t PlFile;
 typedef uint64_t PlSave;
@@ -69,11 +70,17 @@ uint32_t plPlayed(uint64_t tid);                               // when the game 
 // Things only the user can sort out: shown as a notification in the HOME menu.
 typedef enum { PL_NEWS_CHOOSE, PL_NEWS_OPEN, PL_NEWS_PAIR, PL_NEWS_LUMA /* tid: which version */ } PlNewsKind;
 void plNews(uint64_t tid, PlNewsKind kind);
-void plLight(void);                                            // a save has been uploaded or downloaded: purple light
+void plMoved(void);                                            // a save has been uploaded or downloaded
+// The notification light. BUSY stays on by itself: after it there is always one of the others.
+typedef enum { PL_LIGHT_OFF, PL_LIGHT_BUSY, PL_LIGHT_DONE } PlLight;
+void plLight(PlLight what);
 bool plTitleName(uint64_t tid, char *out, uint32_t cap);       // UTF-8; false if not installed
 bool plNetUp(void);                                            // false if there is no connection
 void plNetDown(void);
 void plServerAlive(void);                                      // the server has answered: it is worth waiting for
+// A game that failed a while ago and where nothing has changed: its error, and it is skipped. SS_OK: go ahead.
+SsResult plTired(uint64_t tid, uint32_t version);
+void plOutcome(uint64_t tid, uint32_t version, SsResult r);    // how it went: SS_OK, or an error of that game alone
 uint32_t plAppEpoch(void);                                     // changes every time an application is opened
 // Is this a good moment for an upload, or a download, of about `secs` (0: unknown)? false: it is left for later.
 bool plTimeFor(uint32_t secs, bool up);

@@ -13,8 +13,40 @@ static C2D_TextBuf s_buf;
 static C2D_SpriteSheet s_art, s_consoles, s_pcs, s_big;
 static int s_bigFor = -1;
 
+static float s_frame; // how long the last frame took, in seconds
+
+static bool s_new;
+bool uiNew3DS(void) { return s_new; }
+
+// Some icons are also drawn at the sizes they are seen: shrinking or stretching blurs them. They go after the others in
+// the sheet, in this order (UI_ART in the Makefile).
+static const struct { u8 icon, size; } s_sized[] = {
+    {I_DOT, 6}, {I_DOT, 16}, {I_DOT, 20}, {I_DOT, 26}, {I_CLOCK, 36}, {I_QR, 64},
+    {I_CLOUD, 16}, {I_CHECK, 16}, {I_WARN, 16}, {I_UP, 16}, {I_DOWN, 16}, {I_STAR, 16},
+    {I_CLOCK, 16}, {I_GEAR, 16}, {I_SYNC, 16}, {I_UNDO, 16}, {I_SERVER, 16}, {I_LINK, 16},
+    {I_POWER, 16}, {I_GAME, 16}, {I_BELL, 16}, {I_CONSOLE, 16}, {I_PIN, 16}, {I_CALENDAR, 16},
+    {I_QR, 16}, {I_PEN, 16}, {I_NOTE, 16}, {I_GLOBE, 16}, {I_SOUND, 16}, {I_LIGHT, 16},
+    {I_CLOUD, 12}, {I_CHECK, 12}, {I_WARN, 12}, {I_UP, 12}, {I_DOWN, 12}, {I_SYNC, 12},
+    {I_POWER, 12},
+};
+#define SIZED (int)(sizeof(s_sized) / sizeof(*s_sized))
+
+// The closest one at least as large, or the largest there is.
+static int sheetIndex(Icon i, float size)
+{
+    int best = i, had = i == I_DOT ? 48 : 24;
+    for (int k = 0; k < SIZED; k++) {
+        int n = s_sized[k].size;
+        if (s_sized[k].icon != i || n == had) continue;
+        if (had < size ? n > had : n < had && n + 0.5f >= size) { best = I_COUNT + k; had = n; }
+    }
+    return best;
+}
+
 bool uiInit(void)
 {
+    APT_CheckNew3DS(&s_new);
+    osSetSpeedupEnable(true); // New 3DS
     gfxInitDefault();
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
@@ -25,7 +57,10 @@ bool uiInit(void)
     s_art = C2D_SpriteSheetLoad("romfs:/ui.t3x");
     s_consoles = C2D_SpriteSheetLoad("romfs:/consoles.t3x");
     s_pcs = C2D_SpriteSheetLoad("romfs:/pcs.t3x");
-    return s_consoles && C2D_SpriteSheetCount(s_consoles) == DESIGN_COUNT && s_pcs && C2D_SpriteSheetCount(s_pcs) == PC_COUNT && s_top && s_bot && s_buf && s_art && C2D_SpriteSheetCount(s_art) == I_COUNT;
+    // Smoothed: otherwise what moves slowly goes pixel by pixel, and what changes size looks jagged.
+    C2D_SpriteSheet all[] = {s_art, s_consoles, s_pcs};
+    for (int i = 0; i < 3; i++) if (all[i]) C3D_TexSetFilter((C3D_Tex *)C2D_SpriteSheetGetImage(all[i], 0).tex, GPU_LINEAR, GPU_LINEAR);
+    return s_consoles && C2D_SpriteSheetCount(s_consoles) == DESIGN_COUNT && s_pcs && C2D_SpriteSheetCount(s_pcs) == PC_COUNT && s_top && s_bot && s_buf && s_art && C2D_SpriteSheetCount(s_art) == (size_t)(I_COUNT + SIZED);
 }
 
 void uiExit(void)
@@ -42,7 +77,12 @@ void uiExit(void)
 
 void uiBegin(void)
 {
+    static u64 last;
     C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+    u64 now = svcGetSystemTick();
+    s_frame = last ? (float)(now - last) / SYSCLOCK_ARM11 : 0;
+    if (s_frame > 0.05f) s_frame = 0.05f; // after a stop, go on from where it was
+    last = now;
     C2D_TextBufClear(s_buf);
     C2D_TargetClear(s_top, COL_BG);
     C2D_TargetClear(s_bot, COL_BG);
@@ -69,6 +109,34 @@ u32 uiMix(u32 a, u32 b, float t)
 static float seconds(void) { return (float)(svcGetSystemTick() / (SYSCLOCK_ARM11 / 1000) % 3600000) / 1000; }
 float uiWave(float s) { return 0.5f - 0.5f * cosf(6.2832f * fmodf(seconds(), s) / s); }
 
+float uiFrame(void) { return s_frame; }
+
+bool uiEase(float *v, float to, float speed)
+{
+    *v += (to - *v) * (1 - expf(-speed * s_frame));
+    float left = to - *v;
+    if (left < 0.01f && left > -0.01f) *v = to;
+    return *v == to;
+}
+
+void uiShift(float x, float y) { C2D_ViewReset(); if (x || y) C2D_ViewTranslate(x, y); }
+
+void uiZoom(float cx, float cy, float k)
+{
+    C2D_ViewReset();
+    if (k == 1) return;
+    C2D_ViewTranslate(cx, cy);
+    C2D_ViewScale(k, k);
+    C2D_ViewTranslate(-cx, -cy);
+}
+
+void uiClip(float y, float h)
+{
+    C2D_Flush(); // the screens are drawn turned on their side
+    if (h) C3D_SetScissor(GPU_SCISSOR_NORMAL, (u32)(240 - y - h), 0, (u32)(240 - y), 320);
+    else C3D_SetScissor(GPU_SCISSOR_DISABLE, 0, 0, 0, 0);
+}
+
 void uiSky(void)
 {
     static const struct { float y, size, speed, from; } puffs[] = {{128, 130, 5, 40}, {146, 96, 8, 290}, {172, 150, 3.5f, 200}};
@@ -88,10 +156,17 @@ void uiBuddy(float x, float y, bool worried)
 
 void uiIcon(Icon i, float x, float y, float size, u32 color)
 {
-    C2D_Image img = C2D_SpriteSheetGetImage(s_art, i);
+    C2D_Image img = C2D_SpriteSheetGetImage(s_art, sheetIndex(i, size));
     C2D_ImageTint t;
     C2D_PlainImageTint(&t, color, 1.0f);
     C2D_DrawImageAt(img, x, y, Z, &t, size / img.subtex->width, size / img.subtex->width);
+}
+
+void uiKey(Icon i, float x, float y, u32 color)
+{
+    C2D_ImageTint t;
+    C2D_PlainImageTint(&t, color, 1.0f);
+    C2D_DrawImageAt(C2D_SpriteSheetGetImage(s_art, i), (int)(x + 0.5f), (int)(y + 0.5f), Z, &t, 1, 1);
 }
 
 void uiLogo(float x, float y) { C2D_DrawImageAt(C2D_SpriteSheetGetImage(s_art, I_LOGO), x, y, Z, NULL, 1, 1); }
@@ -164,11 +239,13 @@ void uiRound(float x, float y, float w, float h, float r, u32 color)
 {
     float d = 2 * r;
     uiIcon(I_DOT, x, y, d, color);
-    uiIcon(I_DOT, x + w - d, y, d, color);
-    uiIcon(I_DOT, x, y + h - d, d, color);
-    uiIcon(I_DOT, x + w - d, y + h - d, d, color);
-    uiRect(x + r, y, w - d, h, color);
-    uiRect(x, y + r, w, h - d, color);
+    // Not twice in the same place: that hardens the soft edges.
+    bool wide = w > d, tall = h > d;
+    if (wide) uiIcon(I_DOT, x + w - d, y, d, color);
+    if (tall) uiIcon(I_DOT, x, y + h - d, d, color);
+    if (wide && tall) uiIcon(I_DOT, x + w - d, y + h - d, d, color);
+    if (wide) uiRect(x + r, y, w - d, h, color);
+    if (tall) uiRect(x, y + r, w, h - d, color);
 }
 
 void uiCard(float x, float y, float w, float h, float r)
@@ -189,7 +266,7 @@ void uiSpinner(float cx, float cy, float size, u32 color)
     C2D_Image img = C2D_SpriteSheetGetImage(s_art, I_SPIN);
     C2D_ImageTint t;
     C2D_PlainImageTint(&t, color, 1.0f);
-    float step = (float)(osGetTime() / 90 % 8) * C3D_Angle(1.0f / 8);
+    float step = fmodf(seconds(), 0.9f) / 0.9f * C3D_Angle(1);
     C2D_DrawImageAtRotated(img, cx, cy, Z, step, &t, size / img.subtex->width, size / img.subtex->height);
 }
 
@@ -202,9 +279,85 @@ void uiRing(float cx, float cy, float r, float thick, float part, u32 color)
     }
 }
 
+void uiReveal(Icon i, float x, float y, float part, u32 color)
+{
+    C2D_Image img = C2D_SpriteSheetGetImage(s_art, i);
+    Tex3DS_SubTexture cut = *img.subtex;
+    C2D_ImageTint t;
+    cut.width = (u16)(img.subtex->width * part + 0.5f);
+    if (!cut.width) return;
+    float k = (float)cut.width / img.subtex->width;
+    if (Tex3DS_SubTextureRotated(&cut)) cut.bottom = cut.top + (cut.bottom - cut.top) * k;
+    else cut.right = cut.left + (cut.right - cut.left) * k;
+    C2D_PlainImageTint(&t, color, 1.0f);
+    C2D_DrawImageAt((C2D_Image){img.tex, &cut}, x, y, Z, &t, 1, 1);
+}
+
+void uiOutline(float x, float y, float w, float h, float r, float thick, u32 color)
+{
+    float in = r - thick / 2;
+    for (int c = 0; c < 4; c++) {
+        float cx = c & 1 ? x + w - r : x + r, cy = c & 2 ? y + h - r : y + r;
+        int n = (int)(r * 1.5f);
+        for (int i = 0; i <= n; i++) {
+            float a = 1.5708f * i / n, dx = in * sinf(a), dy = in * cosf(a);
+            uiIcon(I_DOT, cx + (c & 1 ? dx : -dx) - thick / 2, cy + (c & 2 ? dy : -dy) - thick / 2, thick, color);
+        }
+    }
+    uiRect(x + r, y, w - 2 * r, thick, color);
+    uiRect(x + r, y + h - thick, w - 2 * r, thick, color);
+    uiRect(x, y + r, thick, h - 2 * r, color);
+    uiRect(x + w - thick, y + r, thick, h - 2 * r, color);
+}
+
+// The buttons in the texts, from \uE000 (A) to \uE005 (R), are drawn with our own pictures: those in the system's font are
+// made for more than twice this size, and get blurred.
+#define KEY_GAP 1
+static bool isKey(const char *s) { return (u8)s[0] == 0xEE && (u8)s[1] == 0x80 && (u8)s[2] >= 0x80 && (u8)s[2] <= 0x85; }
+static const char *nextKey(const char *s)
+{
+    while ((s = strchr(s, 0xEE)) && !isKey(s)) s++;
+    return s;
+}
+static Icon keyOf(const char *s) { return I_A + ((u8)s[2] - 0x80); }
+static float keyWidth(Icon i) { return C2D_SpriteSheetGetImage(s_art, i).subtex->width + 2 * KEY_GAP; }
+
+// A line with buttons in it. It is drawn if there is a colour, and its width is returned.
+static float keyLine(float x, float y, float size, const u32 *color, const char *s)
+{
+    char part[400];
+    float from = x;
+    while (*s) {
+        const char *key = nextKey(s);
+        size_t n = key ? (size_t)(key - s) : strlen(s);
+        if (n >= sizeof(part)) n = sizeof(part) - 1;
+        if (n) {
+            C2D_Text t;
+            float w = 0;
+            memcpy(part, s, n);
+            part[n] = '\0';
+            C2D_TextParse(&t, s_buf, part);
+            C2D_TextGetDimensions(&t, size, size, &w, NULL);
+            if (color) {
+                C2D_TextOptimize(&t);
+                C2D_DrawText(&t, C2D_WithColor, (int)x, y, Z, size, size, *color);
+            }
+            x += w;
+            s += n;
+        }
+        if (key && s == key) {
+            if (color) uiKey(keyOf(s), x + KEY_GAP, y + 15.5f * size - 6.5f, *color); // centred on the capital letters
+            x += keyWidth(keyOf(s));
+            s += 3;
+        }
+    }
+    return x - from;
+}
+
 static float width(const char *s, float size, C2D_Text *t)
 {
     float w = 0;
+    if (nextKey(s)) return keyLine(0, 0, size, NULL, s);
     C2D_TextParse(t, s_buf, s);
     C2D_TextGetDimensions(t, size, size, &w, NULL);
     return w;
@@ -227,10 +380,12 @@ float uiText(float x, float y, float size, u32 color, Align a, float max, const 
             strcpy(cut + n, "...");
             w = width(cut, size, &t);
         } while (n && w > max);
+        s = cut;
     }
-    C2D_TextOptimize(&t);
     if (a == CENTER) x -= w / 2;
     if (a == RIGHT) x -= w;
+    if (nextKey(s)) { keyLine((int)x, y, size, &color, s); return w; }
+    C2D_TextOptimize(&t);
     C2D_DrawText(&t, C2D_WithColor, (int)x, y, Z, size, size, color);
     return w;
 }
@@ -245,7 +400,7 @@ static const char *cutLines(char *out, size_t cap, float size, float w, const ch
         u32 code;
         ssize_t len = decode_utf8(&code, (const u8 *)s);
         if (len <= 0) break;
-        float adv = code == '\n' ? 0 : fontGetCharWidthInfo(NULL, fontGlyphIndexFromCodePoint(NULL, code))->charWidth * size;
+        float adv = code == '\n' ? 0 : isKey(s) ? keyWidth(keyOf(s)) : fontGetCharWidthInfo(NULL, fontGlyphIndexFromCodePoint(NULL, code))->charWidth * size;
         bool latin = code > ' ' && code < 0x2E80, keep = false;
         for (u32 i = 0; i < sizeof(stay) / sizeof(*stay); i++) keep |= strncmp(s, stay[i], strlen(stay[i])) == 0;
         if (!latin) { word = n; atWord = x; }
@@ -258,6 +413,7 @@ static const char *cutLines(char *out, size_t cap, float size, float w, const ch
             } else { out[n] = '\n'; x = 0; }
             n++;
             atWord = 0;
+            if (code == ' ') { s += len; word = n; continue; } // not at the start of a line
         }
         memcpy(out + n, s, len);
         n += len; s += len; x += adv;
@@ -276,7 +432,7 @@ static bool noSpaces(const char *s)
 int uiLines(float size, float w, const char *s)
 {
     C2D_Text t;
-    if (noSpaces(s)) {
+    if (noSpaces(s) || nextKey(s)) {
         char cut[900];
         int n = 1;
         for (const char *p = cutLines(cut, sizeof(cut), size, w, s); *p; p++) n += *p == '\n';
@@ -289,7 +445,14 @@ void uiWrap(float x, float y, float size, u32 color, float w, const char *s)
 {
     C2D_Text t;
     char cut[900];
-    if (noSpaces(s)) s = cutLines(cut, sizeof(cut), size, w, s);
+    if (noSpaces(s) || nextKey(s)) s = cutLines(cut, sizeof(cut), size, w, s);
+    if (nextKey(s)) { // line by line
+        for (char *p = cut, *end; p; p = end, y += fontGetInfo(NULL)->lineFeed * size) {
+            if ((end = strchr(p, '\n'))) *end++ = '\0';
+            keyLine(x, y, size, &color, p);
+        }
+        return;
+    }
     C2D_TextParse(&t, s_buf, s);
     C2D_TextOptimize(&t);
     C2D_DrawText(&t, C2D_WithColor | C2D_WordWrap, x, y, Z, size, size, color, w);

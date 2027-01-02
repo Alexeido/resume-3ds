@@ -582,7 +582,7 @@ def reports():
     about = "Resume 9.9.10, 2DS"; send("201", "2"); gh.issues.clear(); send("201", "1"); eq(gh.issues[0][0], "Report: " + about)
     # Nothing to tell, no answer, and an access that is only for one repository.
     for n in ("log.txt", "log.old.txt", "red.txt", "modulo.txt"): (x.sd / n).unlink()
-    send("201", "1"); eq(gh.issues[0][-1], f"**{about}**\n\nSent from the console.")
+    send("201", "1"); eq(gh.issues[0][-1], f"**{about}**\n\nSent from the console. Luma plugins: none.")
     n = len(gh.issues[0]); gh.before = lambda what: "swallow" if "issues" in what else None
     eq(x.run("report", about), NET); gh.before = None; eq(len(gh.issues[0]), n + 1, "not sent twice")
     y = Console(gh, "Viaje"); y.join(); eq((y.run("report", about), y.out.split()[-3:], len(gh.issues)), (OK, ["report", "403", "0"], 1))

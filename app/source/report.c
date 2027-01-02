@@ -121,7 +121,7 @@ static SsResult post(const char *path, int *status, uint32_t *number)
     return ghCall(&c, status);
 }
 
-SsResult reportSend(const SsConfig *cfg, const char *about, int *status, uint32_t *number)
+SsResult reportSend(const SsConfig *cfg, const char *about, const char *plugins, int *status, uint32_t *number)
 {
     char path[160], note[96];
     PlFile f;
@@ -134,6 +134,7 @@ SsResult reportSend(const SsConfig *cfg, const char *about, int *status, uint32_
     raw("{\"body\":\"**");
     text(about);
     raw("**\\n\\nSent from the console.");
+    if (plugins) { raw(" Luma plugins: "); text(plugins); raw("."); }
     uint32_t have = tail(SS_LOG_FILE, LOG_MAX);
     if (have < LOG_MAX / 2) add(SS_LOG_OLD, LOG_MAX / 2 - have); // the log has just started again
     add(SS_LOG_FILE, LOG_MAX);

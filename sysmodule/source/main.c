@@ -48,9 +48,11 @@
 #define LIVE_LOOK_MAX    300
 #define LIVE_COOLDOWN    (900 * SEC) // between two uploads
 #define LIVE_SETTLE      (5 * SEC)   // it was saving right now
-#define SLEEP_MAX_MS     20000       // how long the console waits, at most, to go to sleep
+#define SLEEP_MAX_MS     63000       // how long the console waits, at most, to go to sleep
 #define SLEEP_TICK_MS    500         // and how often it looks at whether the lid has been opened meanwhile
-#define SLEEP_SEND       17          // seconds of those that an upload may take
+#define SLEEP_CUT_MS     60000       // what is still going up by then is cut off: the network has to be let go of before sleeping
+#define SLEEP_SEND       55          // seconds of those that an upload may take
+#define SHUT_LOOK        (5 * SEC)   // with the lid closed nothing is done, other than looking at whether it has been opened
 #define LIVE_SLOW_RATE   (30 * 1024) // bytes per second: with less, the Wi-Fi is left for the game being played
 #define AWAKE_WAIT       (6 * SEC)   // the Wi-Fi takes a while to come back
 #define AWAKE_OFFLINE    (3 * SEC)   // still without it: asking is cheap
@@ -117,7 +119,10 @@ static u64 g_sleepAt;                                    // since when
 static bool g_lidKnown;                                  // it was seen closed: if it is then seen open, it has been opened
 static bool g_awake;                                     // the lid has just been opened
 static bool g_due;                                       // a game has been closed and its save hasn't gone up yet
-static bool g_late;                                      // the console went to sleep without waiting any longer
+static bool g_late;                                      // the console can't wait any longer: cut it off
+static bool g_shut;                                      // it has been told to sleep: nothing gets started until the lid opens
+static struct { u64 tid; u32 version, mark, tries; u64 until; SsResult why; } g_tired[8]; // see gateTired
+static u32 g_tiredNext;
 static struct { u64 tid; u32 when; } g_played[8];
 static u32 g_playedNext;
 
@@ -169,7 +174,7 @@ void gateDrop(void)
 bool gateCancelled(void)
 {
     LightLock_Lock(&g_lock);
-    bool yes = g_quit || (g_stop && (g_op == OP_APP || g_op == OP_IDLE)) || (g_late && (g_op == OP_LIVE || g_op == OP_IDLE)) ||
+    bool yes = g_quit || (g_stop && (g_op == OP_APP || g_op == OP_IDLE)) || ((g_late || g_shut) && (g_op == OP_LIVE || g_op == OP_IDLE)) ||
                (g_op == OP_IDLE && g_opened && now() >= g_opened) || (g_op == OP_PRE ? preExpired() : g_pre.state == PRE_ASKED);
     LightLock_Unlock(&g_lock);
     return yes;
@@ -199,12 +204,52 @@ void gateServerAlive(void)
     LightLock_Unlock(&g_lock);
 }
 
+// A save that the server rejects, or that can't be read, will fail the same way until it changes, and each time the whole
+// of it may go up. Until then it is left alone, longer each time, from a minute to an hour; not if the user asks for a sync.
+SsResult gateTired(u64 tid, u32 version)
+{
+    SsResult why = SS_OK;
+    LightLock_Lock(&g_lock);
+    bool any = false;
+    for (u32 i = 0; i < 8 && g_op == OP_IDLE; i++) any |= g_tired[i].tid == tid;
+    LightLock_Unlock(&g_lock);
+    if (!any) return SS_OK;
+    u32 mark = plSaveMark(tid);
+    LightLock_Lock(&g_lock);
+    for (u32 i = 0; i < 8; i++)
+        if (g_tired[i].tid == tid && g_tired[i].version == version && g_tired[i].mark == mark && now() < g_tired[i].until) why = g_tired[i].why;
+    LightLock_Unlock(&g_lock);
+    return why;
+}
+
+static void restedLocked(u64 tid) { for (u32 i = 0; i < 8; i++) if (g_tired[i].tid == tid) g_tired[i].tid = 0; }
+
+void gateOutcome(u64 tid, u32 version, SsResult r)
+{
+    u32 mark = r != SS_OK ? plSaveMark(tid) : 0;
+    LightLock_Lock(&g_lock);
+    u32 tries = 0, rest = REJECTED_MIN;
+    for (u32 i = 0; i < 8; i++) if (g_tired[i].tid == tid && g_tired[i].version == version && g_tired[i].mark == mark) tries = g_tired[i].tries + 1;
+    for (u32 i = 0; i < tries && rest < REJECTED_MAX; i++) rest = rest * 4 > REJECTED_MAX ? REJECTED_MAX : rest * 4;
+    restedLocked(tid);
+    if (r != SS_OK) {
+        u32 i = 0;
+        while (i < 8 && g_tired[i].tid) i++;
+        if (i == 8) i = g_tiredNext++ % 8;
+        g_tired[i].tid = tid; g_tired[i].version = version; g_tired[i].mark = mark;
+        g_tired[i].tries = tries;
+        g_tired[i].until = now() + rest * SEC; g_tired[i].why = r;
+    }
+    LightLock_Unlock(&g_lock);
+}
+
 u32 gateEpoch(void) { return __atomic_load_n(&g_epoch, __ATOMIC_SEQ_CST); }
 static void bumpEpoch(void) { __atomic_add_fetch(&g_epoch, 1, __ATOMIC_SEQ_CST); }
 
 static void playedLocked(u64 tid)
 {
     u32 i = 0;
+    restedLocked(tid); // it may have saved
     while (i < 8 && g_played[i].tid != tid) i++;
     if (i == 8) i = g_playedNext++ % 8;
     g_played[i].tid = tid;
@@ -235,6 +280,8 @@ static void watchSleep(bool on)
 }
 
 // From either thread; only the first one answers. false: it was already answered.
+// What wakes the console is the lid being opened: if that has already happened, it mustn't go to sleep, or it would stay
+// asleep with the lid open.
 static bool sleepAnswer(void)
 {
     LightLock_Lock(&g_lock);
@@ -242,13 +289,18 @@ static bool sleepAnswer(void)
     if (mine) g_sleep = SLEEP_ANSWERING;
     LightLock_Unlock(&g_lock);
     if (!mine) return false;
-    bool sent = false;
-    for (int i = 0; i < 20 && !sent; i++) { if (i) svcSleepThread(20 * 1000 * 1000LL); sent = plSleepReply(); }
+    bool sent = false, open = false;
+    for (int i = 0; i < 20 && !sent; i++) { if (i) svcSleepThread(20 * 1000 * 1000LL); open = g_lidKnown && plLidOpen(); sent = plSleepReply(open); }
     LightLock_Lock(&g_lock);
-    g_sleep = sent ? SLEEP_NO : SLEEP_ASKED;
-    if (!sent) g_sleepAt = 0; // nothing left to wait for
+    if (open) g_awake = true; // nobody else will say so
+    bool again = g_sleep != SLEEP_ANSWERING; // it has been asked once more in the meantime: that one is still to be answered
+    if (!again) {
+        g_sleep = sent ? SLEEP_NO : SLEEP_ASKED;
+        if (sent) g_shut = !open;
+        else g_sleepAt = now() - SLEEP_MAX_MS * (SEC / 1000); // nothing left to wait for
+    }
     LightLock_Unlock(&g_lock);
-    if (!sent) svcSetTimer(g_timer, 500 * 1000 * 1000LL, 0); // the console must never be left waiting
+    if (!sent && !again) svcSetTimer(g_timer, 500 * 1000 * 1000LL, 0); // the console must never be left waiting
     return true;
 }
 
@@ -259,17 +311,22 @@ static bool liveLocked(void)
     return g_live && g_paired && g_run.active && g_run.tid && ssListContains(&g_games, g_run.tid) && !ssFolder(g_run.tid);
 }
 
+// Going to sleep with the network in use can leave the console locked up (it happened to Luma with its debugger): while
+// the worker is using it, it is the worker that answers, once it has let go of it. The main thread only does it for it
+// at the very end, if it is stuck.
 static void sleepAsked(void)
 {
     bool closed = !plLidOpen();
     LightLock_Lock(&g_lock);
-    bool wait = g_op != OP_NONE || liveLocked() || (g_live && g_paired && g_due);
-    // One is going up and won't make it: it is cut off now instead of in 20 s.
-    g_late = (g_op == OP_IDLE || g_op == OP_LIVE) && ssSendLeft() > SLEEP_MAX_MS / 1000;
-    if (g_late || g_appSessions > 0) wait = false; // while it syncs, the app itself doesn't let the console sleep
+    bool busy = g_op != OP_NONE, wait = busy || (g_appSessions == 0 && (liveLocked() || (g_live && g_paired && g_due)));
+    // One is going up and won't make it: it is cut off now instead of in a minute. In the app, always: there, while
+    // the user is syncing, the app itself doesn't let the console sleep.
+    g_late = busy && (g_appSessions > 0 || ((g_op == OP_IDLE || g_op == OP_LIVE) && ssSendLeft() > SLEEP_CUT_MS / 1000));
     g_lidKnown = closed;
+    if (closed) g_awake = false; // from the time before
+    g_shut = false; // if it asks, it was awake
     g_sleep = SLEEP_ASKED;
-    g_sleepAt = now();
+    g_sleepAt = now() - (g_late ? SLEEP_CUT_MS * (SEC / 1000) : 0);
     LightLock_Unlock(&g_lock);
     if (!wait || R_FAILED(svcSetTimer(g_timer, SLEEP_TICK_MS * 1000000LL, 0))) sleepAnswer();
 }
@@ -280,12 +337,12 @@ static void sleepTick(void)
     bool open = plLidOpen();
     LightLock_Lock(&g_lock);
     bool asked = g_sleep == SLEEP_ASKED;
-    bool back = asked && open && g_lidKnown, late = asked && now() >= g_sleepAt + SLEEP_MAX_MS * (SEC / 1000);
+    u64 waited = now() - g_sleepAt;
+    bool back = asked && open && g_lidKnown, late = asked && waited >= SLEEP_CUT_MS * (SEC / 1000), over = waited >= SLEEP_MAX_MS * (SEC / 1000);
     if (back || late) g_late = true;
-    if (back) g_awake = true; // it may not get to sleep, and then nobody would say so
     LightLock_Unlock(&g_lock);
     if (!asked) return;
-    if (!back && !late && R_SUCCEEDED(svcSetTimer(g_timer, SLEEP_TICK_MS * 1000000LL, 0))) return;
+    if (!back && !over && R_SUCCEEDED(svcSetTimer(g_timer, SLEEP_TICK_MS * 1000000LL, 0))) return;
     sleepAnswer();
     svcSignalEvent(g_wake);
 }
@@ -455,6 +512,7 @@ static void doSync(Op op, u64 only)
 {
     bool pending = false;
     LightLock_Lock(&g_lock);
+    if (op == OP_IDLE && (g_shut || g_sleep == SLEEP_ANSWERING)) { LightLock_Unlock(&g_lock); return; } // told to sleep just now
     g_op = op;
     g_opened = 0;
     g_answered = false;
@@ -573,17 +631,18 @@ static bool launching(void)
 static void worker(void *arg)
 {
     (void)arg;
-    s64 val = 0;
+    s64 val = 0, plugins = 0;
     srvSetBlockingPolicy(true); // it is per thread: if pm:dbg is full, retry later
     svcGetSystemInfo(&val, 0x10000, 0);
+    svcGetSystemInfo(&plugins, 0x10000, 0x180); // as Rosalina asks for it; whether they were on when the console started
     bool hook = false;
     for (int i = 0; i < 5 && !hook; i++) { if (i) svcSleepThread(200 * 1000 * 1000LL); hook = hookPresent(); }
     g_hook = hook;
     reloadList();
     char about[64];
     about[readFile(SS_ABOUT_FILE, about, sizeof(about) - 1)] = '\0';
-    logLine("---- iniciado, %s, Luma %lu.%lu.%lu, pm modificado: %s, libre BASE=%luK SYSTEM=%luK", about[0] ? about : "Resume ?",
-            (u32)val >> 24, ((u32)val >> 16) & 0xFF, ((u32)val >> 8) & 0xFF, hook ? "si" : "no",
+    logLine("---- iniciado, %s, Luma %lu.%lu.%lu, pm modificado: %s, plugins: %s, libre BASE=%luK SYSTEM=%luK", about[0] ? about : "Resume ?",
+            (u32)val >> 24, ((u32)val >> 16) & 0xFF, ((u32)val >> 8) & 0xFF, hook ? "si" : "no", plugins & 1 ? "si" : "no",
             osGetMemRegionFree(MEMREGION_BASE) / 1024, osGetMemRegionFree(MEMREGION_SYSTEM) / 1024);
     refreshRunning("inicio");
     g_nextSync = g_quietUntil;
@@ -596,6 +655,7 @@ static void worker(void *arg)
             u64 left = g_nextSync > t ? g_nextSync - t : 0;
             if (g_run.active || launching()) left = 5 * SEC; // safety net in case an exit isn't notified
             if (awakeAt && awakeAt < t + left) left = awakeAt > t ? awakeAt - t : 0;
+            if (g_shut) left = SHUT_LOOK;
             wait = (s64)(left / (SEC / 1000)) * 1000 * 1000;
             if (wait < 10 * 1000 * 1000LL) wait = 10 * 1000 * 1000LL;
         }
@@ -605,13 +665,18 @@ static void worker(void *arg)
         svcWaitSynchronization(g_wake, wait);
         if (g_quit) break;
 
+        bool opened = g_shut && plLidOpen(); // the console doesn't always say that it has woken up
         LightLock_Lock(&g_lock);
+        if (opened && g_shut) g_awake = true;
         bool pre = g_pre.state == PRE_ASKED, app = g_appAsked, reload = g_reload, event = g_eventSeen;
         bool asleep = g_sleep == SLEEP_ASKED, awake = g_awake;
         u32 id = g_eventId;
         u64 preTid = g_pre.tid;
         if (pre) g_pre.state = PRE_RUNNING;
+        bool late = asleep && g_late;
         if (!asleep) g_late = false;
+        if (awake || app || pre) g_shut = false;
+        bool shut = g_shut;
         if (awake) g_downUntil = 0; // it may be somewhere else
         g_reload = g_eventSeen = g_awake = false; // doSync clears g_appAsked, so that the app doesn't see a gap
         LightLock_Unlock(&g_lock);
@@ -632,13 +697,17 @@ static void worker(void *arg)
         if (app) doSync(OP_APP, 0);
         else if (!pre && asleep) {
             u64 began = now();
-            if (g_run.active) live(true, true);
+            if (late) {} // what was under way has just been cut off
+            else if (g_run.active) live(true, true);
             else if (g_due) { plNetHold(); doSync(OP_IDLE, 0); plNetLetGo(); } // closed the game and then the lid
             u64 took = now() - began;
-            if (sleepAnswer()) logLine("tapa cerrada: listo en %lu ms", (u32)(took / (SEC / 1000)));
-            else logLine("tapa cerrada: no ha dado tiempo");
+            // First the log: afterwards, the console is already going to sleep.
+            logLine("tapa cerrada: %s %lu ms, tapa %s", g_sleep != SLEEP_ASKED ? "no ha dado tiempo en" : g_late ? "cortado a los" : "listo en", (u32)(took / (SEC / 1000)),
+                    plLidOpen() ? "abierta" : "cerrada");
+            sleepAnswer();
         }
         // With a game open nothing gets started: the Wi-Fi is all its own.
+        else if (shut) {}
         else if (!pre && !g_run.active && !launching() && now() >= g_nextSync) doSync(OP_IDLE, 0);
         else if (!pre && awakeAt && now() >= awakeAt) {
             // Also with a game open, once: the other games get up to date, and its own save goes up
@@ -646,7 +715,7 @@ static void worker(void *arg)
             doSync(OP_IDLE, 0);
             bool offline = g_lastResult == SS_OFFLINE || g_lastResult == SS_ERR_NET;
             awakeAt = offline && now() < awakeEnd ? now() + (g_lastResult == SS_OFFLINE ? AWAKE_OFFLINE : AWAKE_RETRY) : 0;
-            if (!offline) live(true, false);
+            if (!offline && g_sleep != SLEEP_ASKED) live(true, false); // if it has been closed again, it is done the other way
         } else if (!pre && g_run.active) live(false, false);
     }
     logLine("---- detenido");
@@ -828,12 +897,14 @@ int main(void)
         svcSignalEvent(g_wake);
         // If it is busy with a save, let it finish. If it is only using the network (looking up
         // a name can't be cancelled), the shutdown isn't delayed for that.
-        for (int i = 0; i < 100 && R_FAILED(threadJoin(th, 100 * 1000 * 1000LL)); i++) {
+        bool ended = false;
+        for (int i = 0; i < 100 && !(ended = R_SUCCEEDED(threadJoin(th, 100 * 1000 * 1000LL))); i++) {
             LightLock_Lock(&g_lock);
             bool busy = g_busyTid != 0;
             LightLock_Unlock(&g_lock);
             if (!busy && i >= 5) break;
         }
+        if (!ended) plLight(PL_LIGHT_OFF); // it won't get to do it
     }
     watchSleep(false);
     sleepAnswer();

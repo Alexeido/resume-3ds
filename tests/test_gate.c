@@ -41,11 +41,12 @@ u32 plSaveMark(u64 tid) { (void)tid; return s_mark; }
 u32 plNow(void) { return (u32)(mockTick / SEC); }
 int plBattery(void) { return (int)s_battery; }
 static int s_holds, s_held;
-static bool s_late;
+static int s_late;
 void plNetHold(void) { s_holds++; s_held++; } void plNetLetGo(void) { s_holds--; } const char *netFailed(void) { return ""; }
 static bool s_open; static int s_looks; // the lid; and it opens at this look
 bool plLidOpen(void) { return s_open || (s_looks && !--s_looks); }
-bool plSleepReply(void) { assert(s_holds == 0 || s_late); s_answers += !s_mute; return !s_mute; }
+static int s_stays; static bool s_twice; static void askedAgain(void); // it has been told not to sleep; and it is asked again right then
+bool plSleepReply(bool stay) { assert(stay || s_holds == 0 || s_late == SLEEP_MAX_MS / 1000); s_answers += !s_mute; s_stays += !s_mute && stay; if (s_twice) { s_twice = false; askedAgain(); } return !s_mute; }
 Result svcCreateTimer(Handle *h, int t) { (void)t; *h = 3; return 0; }
 Result svcSetTimer(Handle h, s64 first, s64 every) { (void)h; assert(first > 0 && every == 0); s_timers++; return 0; }
 void newsPost(bool show) { (void)show; }
@@ -173,13 +174,15 @@ static void whileOpenAsked(void)
     assert(gateTake(A, false)); assert(ask(A) == 1);  // reopened while it was being read: it waits
     assert(gateCancelled()); gateDrop();
 }
+static void askedAgain(void) { sleepAsked(); }
 static int lives(u32 secs) { s_lives = 0; for (u32 i = 0; i < secs; i += 5) { mockTick += 5 * SEC; live(false, false); } return s_lives; }
 
 // The worker's loop, second by second: with A open, the lid closes at 100 s and opens at 200 s.
 static u64 s_from;
 static u32 s_rounds, s_syncedAt[8], s_answeredAt, s_readAt;
 static u32 secs(void) { return (u32)((mockTick - s_from) / SEC); }
-static void lidRead(void) { s_readAt = secs(); if (s_late && s_paused) { mockTick += 20 * SEC; const int timer[] = {-1, 0}; s_script = timer; serve(1, 2); assert(gateCancelled()); } mockTick += 2 * SEC; }
+static bool s_wakes = true;
+static void lidRead(void) { s_readAt = secs(); if (s_late && s_paused) { mockTick += s_late * SEC; const int timer[] = {-1, 0}; s_script = timer; serve(1, 2); assert(gateCancelled() && s_answers == (s_late == SLEEP_MAX_MS / 1000)); } mockTick += 2 * SEC; }
 static void lid(s64 ns)
 {
     static int before;
@@ -189,19 +192,19 @@ static void lid(s64 ns)
     u32 was = secs();
     mockTick += (u64)ns * (SEC / 1000000) / 1000;
     if (was < 100 && secs() >= 100) { s_mark = 50; s_what = LIVE_UPLOADED; const int asked[] = {NOTIF_SLEEP, 0}; s_script = asked; serve(1, 2); }
-    if (was < 200 && secs() >= 200) { const int opened[] = {NOTIF_AWAKE, 0}; s_script = opened; serve(1, 2); }
+    if (was < 200 && secs() >= 200) { const int opened[] = {NOTIF_AWAKE, 0}; s_open = true; s_script = opened; if (s_wakes) serve(1, 2); }
     if (secs() > 400) g_quit = true;
 }
-static void theLid(bool late, SsResult r)
+static void theLid(int late, SsResult r) // late: how many seconds the upload takes
 {
     s_app = A; s_pid++; s_mark = 49; s_what = LIVE_SAME; s_late = late; s_result = r; s_during = lidRead; s_wait = lid;
     s_held = 0; s_rounds = s_answers = s_answeredAt = s_readAt = 0; memset(s_syncedAt, 0, sizeof(s_syncedAt)); g_quit = false; s_timers = 0;
     worker(NULL);
-    assert(s_answers == 1 && g_sleep == SLEEP_NO && s_timers == 1);
-    assert(s_answeredAt >= 100 && s_answeredAt <= (late ? 135 : 108));
+    assert(s_answers == 1 && g_sleep == SLEEP_NO && s_timers == 1 + (late == SLEEP_CUT_MS / 1000));
+    assert(s_answeredAt >= 100 && s_answeredAt <= (u32)(late ? 115 + late : 108));
     assert(s_rounds < 130); // no spinning
     assert(s_holds == 0 && s_held == 1 && !g_late);
-    s_wait = NULL; s_during = NULL; s_result = SS_OK;
+    s_wait = NULL; s_during = NULL; s_result = SS_OK; s_open = false; s_late = 0;
 }
 
 int main(void)
@@ -319,15 +322,30 @@ int main(void)
     // It is opened again while the console waits: it goes on at once, and syncs in a while. If it was never seen closed, that means nothing.
     g_op = OP_IDLE; s_answers = 0; g_awake = false; sleepAsked(); sleepTick(); assert(s_answers == 0 && !gateCancelled());
     s_open = true; sleepTick(); assert(s_answers == 1 && gateCancelled() && g_awake); g_awake = g_late = false;
-    sleepAsked(); sleepTick(); assert(s_answers == 1 && !gateCancelled()); mockTick += 20 * SEC; sleepTick(); assert(s_answers == 2 && gateCancelled() && !g_awake);
-    s_open = g_late = false; g_appSessions = 1; sleepAsked(); assert(s_answers == 3); g_appSessions = 0; g_op = OP_NONE; // in the app the console doesn't sleep
+    sleepAsked(); sleepTick(); assert(s_answers == 1 && !gateCancelled()); mockTick += SLEEP_CUT_MS / 1000 * SEC; sleepTick(); assert(s_answers == 1 && gateCancelled());
+    mockTick += 3 * SEC; sleepTick(); assert(s_answers == 2 && gateCancelled() && !g_awake);
+    s_open = g_late = false; g_appSessions = 1; sleepAsked(); assert(s_answers == 2 && gateCancelled() && sleepAnswer()); g_op = OP_NONE; sleepAsked(); assert(s_answers == 4); g_appSessions = 0; g_late = false; // in the app the console doesn't sleep
 
+    // Opened while the console was waiting: if it went to sleep then, nothing would wake it up.
+    s_stays = 0; g_op = OP_IDLE; g_awake = false;
+    sleepAsked(); assert(sleepAnswer() && s_stays == 0 && !g_awake);                      // closed: to sleep
+    sleepAsked(); s_open = true; assert(sleepAnswer() && s_stays == 1 && g_awake);        // opened right when it finished
+    g_awake = s_open = false; sleepAsked(); s_open = true; sleepTick(); assert(s_stays == 2 && g_awake && !sleepAnswer()); // or halfway
+    g_awake = g_late = false; sleepAsked(); assert(sleepAnswer() && s_stays == 2 && !g_awake); // asked with the lid open: not because of it
+    s_open = false; g_op = OP_NONE;
+    // Told to sleep: nothing gets started, and what was under way is cut off. From the app, yes: then it isn't asleep.
+    s_during = NULL; g_op = OP_IDLE; sleepAsked(); assert(sleepAnswer() && g_shut && gateCancelled()); int had = s_syncs;
+    doSync(OP_IDLE, 0); assert(s_syncs == had); doSync(OP_APP, 0); assert(s_syncs == had + 1); g_shut = false; doSync(OP_IDLE, 0); assert(s_syncs == had + 2);
+    // Asked again while it was answering the one before: that one doesn't get lost.
+    s_twice = true; g_op = OP_IDLE; s_answers = 0; sleepAsked(); sleepAnswer(); assert(g_sleep == SLEEP_ASKED && s_answers == 1 && sleepAnswer() && s_answers == 2 && g_sleep == SLEEP_NO);
+    g_awake = true; sleepAsked(); assert(!g_awake && sleepAnswer()); g_shut = false; g_op = OP_NONE; // what was said before closing it doesn't count
     // The lid: exactly one answer, sooner or later.
     assert(gateTimeFor(1000, true));
-    g_op = OP_IDLE; sleepAsked(); assert(!g_late && gateTimeFor(0, true) && gateTimeFor(16, true) && !gateTimeFor(17, true));
-    mockTick += 10 * SEC; assert(gateTimeFor(6, true) && !gateTimeFor(7, true)); assert(sleepAnswer());
-    s_left = 21; s_answers = 0; sleepAsked(); assert(s_answers == 1 && gateCancelled());  // it is uploading one that won't make it
-    s_left = 20; sleepAsked(); assert(s_answers == 1 && !gateCancelled() && sleepAnswer()); s_left = 0; g_op = OP_NONE;
+    g_op = OP_IDLE; sleepAsked(); assert(!g_late && gateTimeFor(0, true) && gateTimeFor(SLEEP_SEND - 1, true) && !gateTimeFor(SLEEP_SEND, true));
+    mockTick += 10 * SEC; assert(gateTimeFor(SLEEP_SEND - 11, true) && !gateTimeFor(SLEEP_SEND - 10, true)); assert(sleepAnswer());
+    s_left = SLEEP_CUT_MS / 1000 + 1; s_answers = 0; sleepAsked(); assert(s_answers == 0 && gateCancelled());  // it is uploading one that won't make it: cut off, without answering yet
+    mockTick += 2 * SEC; sleepTick(); assert(s_answers == 0); mockTick += SEC; sleepTick(); assert(s_answers == 1); // and it has 3 s to let go
+    s_left = SLEEP_CUT_MS / 1000; sleepAsked(); assert(s_answers == 1 && !gateCancelled() && sleepAnswer()); s_left = 0; g_op = OP_NONE;
     s_during = NULL; s_answers = s_timers = 0;
     g_due = false; sleepAsked(); assert(s_answers == 1 && s_timers == 0 && !sleepAnswer());         // nothing to upload: right away
     appear(X); sleepAsked(); assert(s_answers == 2 && s_timers == 0);
@@ -340,19 +358,34 @@ int main(void)
     // It is only listened to if it is going to be used, and never beyond what sm allows (17 with the one for opening).
     g_canSleep = true; s_subs = 0; watchSleep(true); watchSleep(true); assert(s_subs == 2 && s_subs + 1 + NOTIF_APP_ENDS <= 17); watchSleep(false); assert(s_subs == 0);
     s_app = 0; refreshRunning("t");
-    theLid(false, SS_OK); assert(s_syncedAt[0] >= 205 && s_syncedAt[0] <= 215 && !s_syncedAt[1]); // on opening it, once
-    theLid(true, SS_OK);                       // it takes too long: the main thread answers, and only once
-    theLid(false, SS_ERR_NET); assert(s_syncedAt[4] && s_syncedAt[6] < 290 && !s_syncedAt[7]); // the Wi-Fi isn't back yet: a few tries
+    theLid(0, SS_OK); assert(s_syncedAt[0] >= 205 && s_syncedAt[0] <= 215 && !s_syncedAt[1]); // on opening it, once
+    theLid(SLEEP_CUT_MS / 1000, SS_OK);                         // it takes too long: it is cut off, and the worker answers once the network is free
+    theLid(SLEEP_MAX_MS / 1000, SS_OK);                         // it is stuck: the main thread answers, and only once
+    s_wakes = false; theLid(0, SS_OK); s_wakes = true; assert(s_syncedAt[0] >= 205 && s_syncedAt[0] <= 220); // nobody says that it is awake
+    theLid(0, SS_ERR_NET); assert(s_syncedAt[4] && s_syncedAt[6] < 290 && !s_syncedAt[7]); // the Wi-Fi isn't back yet: a few tries
     // The game was closed and the lid right after it: it also waits, with the Wi-Fi held.
     s_app = A; s_pid++; refreshRunning("t"); g_due = false; s_app = 0; refreshRunning("t"); assert(g_due);
     s_answers = 0; sleepAsked(); assert(s_answers == 0 && sleepAnswer() && s_answers == 1);
-    s_result = SS_OK; doSync(OP_IDLE, 0); assert(!g_due); sleepAsked(); assert(s_answers == 2);
+    g_shut = false; s_result = SS_OK; doSync(OP_IDLE, 0); assert(!g_due); sleepAsked(); assert(s_answers == 2);
     // Nothing to upload: the main thread answers on its own.
-    const int alone[] = {NOTIF_SLEEP, NOTIF_AWAKE, NOTIF_SLEEP, 0}; s_script = alone; s_answers = 0; s_app = 0; refreshRunning("t"); g_quit = g_due = false; serve(1, 2);
+    const int alone[] = {NOTIF_SLEEP, NOTIF_AWAKE, NOTIF_SLEEP, NOTIF_AWAKE, 0}; s_script = alone; s_answers = 0; s_app = 0; refreshRunning("t"); g_quit = g_due = false; serve(1, 2);
     assert(s_answers == 2 && g_awake);
     const int slow[] = {NOTIF_SLEEP, -1, -1, 0}, end[] = {-1, -1, 0}; s_script = slow; s_answers = 0; appear(A); serve(1, 2); assert(s_answers == 0);
-    mockTick += 20 * SEC; s_script = end; serve(1, 2); assert(s_answers == 1);
+    mockTick += SLEEP_MAX_MS / 1000 * SEC; s_script = end; serve(1, 2); assert(s_answers == 1);
     s_app = 0; refreshRunning("t");
+
+    // A save that keeps failing rests until something changes, but not if the user asks.
+    s_mark = 7; g_op = OP_IDLE; assert(gateTired(B, 3) == SS_OK); gateOutcome(B, 3, SS_ERR_SERVER);
+    assert(gateTired(B, 3) == SS_ERR_SERVER && gateTired(X, 3) == SS_OK && gateTired(B, 4) == SS_OK);
+    s_mark = 8; assert(gateTired(B, 3) == SS_OK); s_mark = 7; g_op = OP_APP; assert(gateTired(B, 3) == SS_OK); g_op = OP_IDLE;
+    // A minute, then four, and no more than an hour: it may have been just a bad moment of the server.
+    mockTick += 60 * SEC; assert(gateTired(B, 3) == SS_OK); gateOutcome(B, 3, SS_ERR_IO); mockTick += 239 * SEC; assert(gateTired(B, 3) == SS_ERR_IO); mockTick += SEC; assert(!gateTired(B, 3));
+    for (int i = 0; i < 9; i++) gateOutcome(B, 3, SS_ERR_IO);
+    mockTick += 3599 * SEC; assert(gateTired(B, 3)); mockTick += SEC; assert(!gateTired(B, 3));
+    gateOutcome(B, 4, SS_ERR_IO); mockTick += 60 * SEC; assert(!gateTired(B, 4)); // something new: from the start
+    for (u32 i = 0; i < 9; i++) gateOutcome(100 + i, 1, SS_ERR_SERVER);
+    assert(gateTired(108, 1) && gateTired(101, 1)); gateOutcome(108, 1, SS_OK); assert(!gateTired(108, 1));
+    gateOutcome(B, 3, SS_ERR_IO); g_op = OP_NONE; appear(B); s_app = 0; refreshRunning("t"); g_op = OP_IDLE; assert(gateTired(B, 3) == SS_OK); g_op = OP_NONE; // it has been played
 
     s_during = NULL; s_media = MEDIATYPE_GAME_CARD; appear(A); // the cartridge neither blocks nor syncs
     assert(g_run.active && g_run.tid == 0);

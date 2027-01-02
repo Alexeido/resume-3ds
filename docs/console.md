@@ -88,8 +88,8 @@ There is no need to close the game for its save to go up. With autostart on:
 
 - About a minute after the game saves, the save is uploaded. After that, at most once every 15 minutes.
 - **On closing the lid**, right away if there is anything new. The console goes to sleep when the
-  upload finishes, or after 20 seconds at most. If it can tell that there isn't enough time, it goes to sleep at once
-  and uploads on opening it. While it sleeps, nothing runs.
+  upload finishes. If it can tell that there isn't enough time, or after a minute, the upload is cut off and done on
+  opening it. The network is always let go of before sleeping, and nothing starts until the lid is opened.
 - **With slow Wi-Fi** (less than 30 KB/s), nothing is uploaded while you play, in case the game needs it: it waits until
   you close the game or open the lid.
 - **On opening it**, everything is synced a few seconds later, when the Wi-Fi is back. The save of a
@@ -132,7 +132,9 @@ To add another one, see [Development](development.md#ports-that-save-on-the-sd-c
 
 ## Light and notifications
 
-Every time a save is uploaded or downloaded, the notification light pulses **purple** three times.
+While a save is being uploaded, downloaded or written, the notification light breathes in a dim **purple**: better not to
+turn the console off. When it finishes, it pulses once, a bit brighter, and goes off. In Settings, *Light*, each console can
+have its own colour (eight of them, none like those of SpotPass and StreetPass), blink twice instead, or keep it off.
 If another light was pending (SpotPass, StreetPass), it goes off until the next notification.
 
 The HOME menu notifications only show what you have to sort out yourself: a conflict between two
@@ -222,8 +224,10 @@ descarga", Undo the last download).
   too big to arrive in that time isn't waited for either: it is downloaded from the HOME menu.
 - If you open any other game halfway through a sync, it starts at once. What was going up or coming down has 30 seconds to
   finish, and nothing else starts until you close the game.
-- If you open the lid again while the console was still uploading before going to sleep, it stops waiting right away.
-- If the cloud rejects a save, it is tried less and less often, up to once an hour. Closing a game tries again.
+- If you open the lid again while the console was still uploading before going to sleep, it stops waiting right away and
+  stays awake.
+- If the cloud rejects a save, or it can't be read, that save is left alone for an hour, or until it changes. The others
+  carry on, and syncing from the app tries them all.
 - Opening a game never waits for an upload. If one was under way it is cut off when the game is a selected one, and starts
   again later: the save stays on the console meanwhile.
 - It only waits longer if the save was already being written: stopping there would break it.
@@ -232,6 +236,12 @@ descarga", Undo the last download).
 
 On an Old 3DS, games that reboot the console when opened may start before there is Wi-Fi: for those,
 what counts is what was synced before opening them.
+
+## If games freeze or run slowly
+
+Check for Luma plugins first: they load along with the games, and are easily forgotten. They are the `.3gx` files in
+`/luma/plugins`, and they are turned off in Rosalina (L + Down + SELECT, *Plugin Loader*). When you report a problem,
+Resume tells you if there are any, and the report says which games they are for.
 
 ## If the console won't boot
 
