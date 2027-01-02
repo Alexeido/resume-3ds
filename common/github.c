@@ -136,6 +136,15 @@ bool ghSaveTokens(void)
     return ok;
 }
 
+void ghSignOut(void)
+{
+    plDelete(GH_TOKEN_FILE);
+    memset(g_ghAccess, 0, sizeof(g_ghAccess));
+    memset(g_ghRefresh, 0, sizeof(g_ghRefresh));
+    s_unsaved = false;
+    ghForget();
+}
+
 static void onToken(GhJson *j, const char *key, const char *value)
 {
     char (*out)[720] = j->ctx;
@@ -443,6 +452,29 @@ void ghDropDevice(uint32_t slot)
     char key[16];
     snprintf(key, sizeof(key), "d %lu ", (unsigned long)slot);
     setLine(&g_ghIndex, key, "", false);
+}
+
+// "x <id>": removed from another one. Not being in the list isn't enough to sign out: right after
+// joining, GitHub may still answer with the previous list.
+#define GH_REMOVED 16 // the oldest ones are forgotten
+static bool isRemoved(const char *id)
+{
+    char w[20];
+    for (const char *l = NULL; (l = ghNext(&g_ghIndex, l));) {
+        const char *p = l + 2;
+        if (strncmp(l, "x ", 2) == 0 && ssWord(&p, lineEnd(l), w, sizeof(w)) && strcmp(w, id) == 0) return true;
+    }
+    return false;
+}
+
+bool ghMarkRemoved(const char *id)
+{
+    char line[24];
+    int n = 0;
+    for (const char *l = NULL; (l = ghNext(&g_ghIndex, l));) n += strncmp(l, "x ", 2) == 0;
+    if (n >= GH_REMOVED) setLine(&g_ghIndex, "x ", "", false);
+    snprintf(line, sizeof(line), "x %.16s\n", id);
+    return setLine(&g_ghIndex, line, line, false);
 }
 
 bool ghVersionParse(const char *p, GhVersion *v)
@@ -1045,6 +1077,12 @@ SsResult ghHello(const SsConfig *cfg)
     // A different index in the same place (the repository was deleted and created again): its
     // versions are not the ones this console knows.
     if (r == SS_OK && strncmp(g_ghIndex.text + 11, cfg->acct, 16) != 0) r = SS_ERR_AUTH;
+    if (r == SS_OK && isRemoved(cfg->device)) {
+        plLog("este equipo se ha quitado de la cuenta: se cierra su sesion");
+        plDelete(SS_CONFIG_FILE); // first: nobody must use the next permission with the old identity
+        ghSignOut();
+        r = SS_ERR_AUTH;
+    }
     return r;
 }
 

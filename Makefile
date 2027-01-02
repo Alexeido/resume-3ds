@@ -1,7 +1,7 @@
 # Runs inside the container (see build.sh).
 .DEFAULT_GOAL := all
 # Shown in the app's settings and stored in the .cia. Release tags are v$(VERSION).
-VERSION := 0.5.6
+VERSION := 0.5.7
 # Where the app looks for new versions.
 REPO    := Alexeido/resume-3ds
 # Certificates are never checked against a date before this one (common/net.c): 2026-12-30. It is fixed, and
@@ -204,6 +204,7 @@ $(B)/quirc_3ds.a: $(QUIRC)/.ok
 test: test-pm test-common test-gate test-sync test-github test-qr test-unused test-lang
 test-lang:
 	python3 -B app/lang/lang.py check
+	python3 -B .github/labels.py test
 test-unused: | $(B)/romfs
 	gcc $(HOSTCF) -Itests/mock_sd -Icommon tests/test_unused.c common/savetime_3ds.c common/folder.c -o $(B)/test_unused
 	$(B)/test_unused

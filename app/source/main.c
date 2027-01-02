@@ -831,6 +831,70 @@ static void pickOfficial(void)
     endPick();
 }
 
+// ---- Removing a console or computer from the account ----
+
+static Device s_gone; // the one being removed: the list may change in the meantime
+
+static void removeDevice(void)
+{
+    Job j = {.kind = JOB_REMOVE, .cfg = g_cfg};
+    snprintf(j.name, sizeof(j.name), "%s", s_gone.id);
+    runJob(&j, strcmp(s_gone.id, g_cfg.device) == 0 ? T("Cerrando sesión...") : T("Quitando el equipo..."));
+}
+
+static void askRemove(int i)
+{
+    s_gone = g_devices[i];
+    if (i == g_me) {
+        askUser(T("¿Cerrar sesión en esta consola?"), T("Cerrar sesión"), removeDevice,
+                T("Dejará de sincronizar y saldrá de la lista de tus equipos.\n\nTus partidas no se borran, ni aquí ni en la nube."));
+        return;
+    }
+    char title[96];
+    snprintf(title, sizeof(title), T("¿Quitar %s?"), s_gone.name);
+    askUser(title, T("Quitar"), removeDevice, "%s\n\n%s", T("Dejará de sincronizar. Sus partidas no se borran."),
+            g_cfg.repo[0] ? T("Si lo has perdido, quita también el permiso de Resume en la web de GitHub.") : "");
+}
+
+// As if it had just been installed. The saves, and what is known about them, stay.
+static void signedOut(void)
+{
+    remove(SD(SS_CONFIG_FILE));
+    ghSignOut();
+    remove(SD(SS_CLOUD_FILE));
+    gamesWait();
+    remove(SD(SS_SEEN_FILE));
+    remove(SD(SS_BACK_FILE));
+    configLoad();
+    gamesForgetCloud();
+    gamesLoadStates();
+    selectTitle(0);
+    moduleReload();
+    s_pair.addr[0] = '\0';
+    g_app.name[0] = '\0';
+    g_app.offline = 0;
+    g_app.setup = true;
+    g_app.recovering = false;
+    go(S_SERVER);
+}
+
+static void removeDone(const Job *j)
+{
+    if (strcmp(j->name, j->cfg.device) == 0) { // here it is done in any case
+        if (j->result == SS_CANCELLED) return;
+        bool left = j->result != SS_OK || j->status != 200;
+        signedOut();
+        if (left) say(COL_WARN, T("Sesión cerrada. Esta consola sigue en la lista: quítala desde otro equipo."));
+        else say(COL_OK, T("Sesión cerrada. Tus partidas siguen aquí."));
+        return;
+    }
+    if (j->result != SS_OK) { say(COL_BAD, T("No se pudo: %s."), whyNot(j)); return; }
+    if (j->status == 404) { say(COL_BAD, T("Tu servidor tiene una versión antigua de Resume. Actualízalo para poder quitar equipos.")); return; }
+    if (j->status != 200) { say(COL_BAD, T("La nube no lo ha aceptado. Inténtalo de nuevo.")); return; }
+    refreshAccount(NULL);
+    say(COL_OK, T("%s ya no está en tu cuenta."), s_gone.name);
+}
+
 // ---- End of each job ----
 
 static void accountDone(const Job *j)
@@ -939,6 +1003,12 @@ static void jobDone(const Job *j)
     g_app.busy = NULL;
     if (j->kind == JOB_LUMA) { lumaChecked(j); return; }
     if (j->kind == JOB_REPORT) { reportDone(j); return; }
+    if (j->kind == JOB_REMOVE) { removeDone(j); return; }
+    if (j->result == SS_ERR_AUTH && g_paired && access(SD(SS_CONFIG_FILE), F_OK) != 0) { // the engine has closed its session
+        signedOut();
+        say(COL_WARN, T("Esta consola se ha quitado de tu cuenta desde otro equipo. Tus partidas siguen aquí."));
+        return;
+    }
     if (j->kind == JOB_OVERVIEW) { accountDone(j); return; }
     if (j->kind == JOB_ICONS) { s_icons = j->result == SS_CANCELLED; return; } // something else came first: go on later
     if (j->kind == JOB_UPLOOK) { updateFound(j); return; }
@@ -1196,6 +1266,10 @@ static void rowsSettings(void)
         r = add(A_CONSOLE, I_CONSOLE, COL_MAIN, T("Esta consola"));
         r->design = myDesign();
         snprintf(r->sub, sizeof(r->sub), "%s", g_me >= 0 ? g_devices[g_me].name : T("Nombre e imagen"));
+        if (g_deviceCount) {
+            r = add(A_DEVICES, I_LINK, COL_MAIN, T("Tus equipos"));
+            snprintf(r->sub, sizeof(r->sub), T("Quitar uno o cerrar sesión"));
+        }
         add(A_TEST, I_LINK, COL_MAIN, T("Probar la conexión"));
     }
     r = add(A_AUTO, I_POWER, COL_LEAF, T("Arranque automático"));
@@ -1240,6 +1314,23 @@ static void rowsSettings(void)
     snprintf(r->sub, sizeof(r->sub), T("Envía el registro de esta consola"));
 }
 
+static void addDevice(int i)
+{
+    char when[64];
+    Row *r = add(A_DEVICE, I_CONSOLE, COL_MAIN, g_devices[i].name);
+    r->design = g_devices[i].design;
+    r->value = i;
+    if (i == g_me) { r->pill = T("Esta"); snprintf(r->sub, sizeof(r->sub), T("Cerrar sesión")); return; }
+    whenText(g_devices[i].seen, when, sizeof(when));
+    snprintf(r->sub, sizeof(r->sub), T("Última vez: %s"), when);
+}
+
+static void rowsDevices(void)
+{
+    if (g_me >= 0) addDevice(g_me); // this one first
+    for (int i = 0; i < (int)g_deviceCount; i++) if (i != g_me) addDevice(i);
+}
+
 static void rowsLang(void)
 {
     Row *r = add(A_LANGSET, I_CONSOLE, COL_GRAPE, T("El de la consola"));
@@ -1252,11 +1343,11 @@ static void rowsLang(void)
     }
 }
 
-const char *const g_lightColors[LIGHT_COLORS] = {N("Morado"), N("Rosa"), N("Rojo"), N("Naranja"), N("Amarillo"), N("Turquesa"), N("Celeste"), N("Blanco")};
+const char *const g_lightColors[LIGHT_COLORS] = {N("Turquesa"), N("Morado"), N("Rosa"), N("Rojo"), N("Naranja"), N("Amarillo"), N("Celeste"), N("Blanco")};
 const char *const g_lightModes[LIGHT_MODES] = {N("Respiración"), N("Doble parpadeo"), N("Sin luz")};
 u32 lightInk(int color)
 {
-    static const u32 rgb[LIGHT_COLORS] = {0x8A4FE0, 0xE8559A, 0xD83A3A, 0xF07A1A, 0xE0A800, 0x1AAE9F, 0x58B4EA, 0xA9B6C6};
+    static const u32 rgb[LIGHT_COLORS] = {0x1AAE9F, 0x8A4FE0, 0xE8559A, 0xD83A3A, 0xF07A1A, 0xE0A800, 0x58B4EA, 0xA9B6C6};
     return color < LIGHT_COLORS ? RGB(rgb[color]) : COL_LINE;
 }
 static void rowsLight(void)
@@ -1366,6 +1457,7 @@ static void buildRows(void)
     case S_CLOCK: rowsClock(); break;
     case S_LANG: rowsLang(); break;
     case S_LIGHT: rowsLight(); break;
+    case S_DEVICES: rowsDevices(); break;
     case S_SERVER: rowsServer(); break;
     case S_ALL: rowsAll(); break;
     case S_GHREPO: rowsRepo(); break;
@@ -1510,6 +1602,8 @@ static void act(const Row *r)
     case A_MUSIC: toggleMusic(); break;
     case A_SOUND: toggleSound(); break;
     case A_LANG: go(S_LANG); break;
+    case A_DEVICES: go(S_DEVICES); break;
+    case A_DEVICE: askRemove(r->value); break;
     case A_LIGHT: go(S_LIGHT); g_app.row = LIGHT_MODES + g_app.light.color; break;
     case A_LIGHTMODE: saveLight((Light){g_app.light.color, r->value}); break;
     case A_LIGHTCOLOR: saveLight((Light){r->value, g_app.light.mode == LIGHT_NONE ? LIGHT_BREATH : g_app.light.mode}); break;
@@ -1835,7 +1929,8 @@ static void inputLight(u32 down, u32 rep, touchPosition tp)
 
 static void inputRows(u32 down, u32 rep, touchPosition tp)
 {
-    static const Screen back[] = {S_HOME, S_HOME, S_GAME, S_HOME, S_HOME, S_SETTINGS, S_SETTINGS, S_SETTINGS, S_PICK, S_SETTINGS, S_ALL, S_SERVER, S_SERVER, S_SERVER, S_SERVER, S_SETTINGS, S_SETTINGS};
+    static const Screen back[] = {S_HOME, S_HOME, S_GAME, S_HOME, S_HOME, S_SETTINGS, S_SETTINGS, S_SETTINGS, S_PICK, S_SETTINGS, S_ALL, S_SERVER, S_SERVER, S_SERVER, S_SERVER, S_SETTINGS, S_SETTINGS, S_SETTINGS};
+    PER_SCREEN(back);
     Screen s = g_app.screen;
     u32 n = g_app.rowCount, vis = visibleRows();
     if ((s == S_SETTINGS || s == S_NEWS) && inputNav(down, tp)) return;

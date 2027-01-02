@@ -9,9 +9,11 @@ use std::time::{Duration, Instant};
 
 #[derive(Debug)]
 pub enum Cmd {
-    Sync, Rescan, SetEmu(PathBuf), Folder(PathBuf, bool), UseGh(String), Login, Pair(String, String), Me(String, String), Adopt(String), Ready,
+    Sync, Rescan, SetEmu(PathBuf), Folder(PathBuf, bool), UseGh(String), Login, Pair(String, String), Me(String, String), Adopt(String), Remove(String), Ready,
     Select(Vec<(u64, bool)>), Choose(u64, &'static str), History(u64), Restore(u64, u32), Pin(u64, u32, bool),
     Export(u64, PathBuf), Import(u64, PathBuf), Report, Look, Update, Disconnect, Quit,
+    #[cfg(feature = "test-hooks")]
+    Crash,
     #[cfg(feature = "test-hooks")]
     Wait(Sender<()>), // answers when everything before it is done
 }
@@ -76,7 +78,7 @@ const UPDATED: &str = "updated.txt"; // the version just changed to
 pub fn start(out: impl Fn(Event) + Send + 'static) -> Sender<Cmd> {
     let (tx, rx) = channel();
     std::thread::Builder::new().name("engine".into()).stack_size(4 << 20).spawn(move || {
-        let mut w = Worker { out: Box::new(out), rx, view: View::default(), seen: azahar::Seen::new(), last: None, retry: None, fails: 0, sent: String::new(), live: HashMap::new(), told: HashSet::new(), icons_tried: HashSet::new(), places: Vec::new(), stamp: 0, looked: 0, offered: String::new(), look_after: None };
+        let mut w = Worker { out: Box::new(out), rx, view: View::default(), seen: azahar::Seen::new(), last: None, retry: None, fails: 0, sent: String::new(), live: HashMap::new(), told: HashSet::new(), icons_tried: HashSet::new(), places: Vec::new(), stamp: 0, looked: 0, offered: String::new(), look_after: None, crashed: false };
         w.begin();
         w.run();
         *OVER.0.lock().unwrap() = true;
@@ -110,7 +112,10 @@ struct Worker {
     looked: u32,                 // when a new version was last looked for
     offered: String,             // the last one that was told
     look_after: Option<Instant>, // it couldn't be: not before this
+    crashed: bool,               // the last time it closed because of an error, and it hasn't been reported
 }
+/// Left behind by an unexpected end (main.rs).
+pub const CRASH: &str = "crash.txt";
 
 fn data(p: &str) -> PathBuf { plat::with(|s| s.data.join(p)) }
 fn hex(s: &str) -> String { s.bytes().map(|b| format!("{b:02x}")).collect() }
@@ -152,6 +157,7 @@ impl Worker {
         if let Ok(s) = std::fs::read_to_string(data("cloud.txt")) { if self.view.account.is_some() { self.parse(&s); } }
         self.scan();
         self.merge();
+        self.crashed = std::fs::remove_file(data(CRASH)).is_ok();
         self.about();
         self.versions();
         self.push();
@@ -407,23 +413,55 @@ impl Worker {
             Cmd::Report => self.report(),
             Cmd::Look => { self.busy("Buscando una versión nueva…"); self.look(true); }
             Cmd::Update => self.change_version(),
-            Cmd::Disconnect => {
-                let _ = std::fs::remove_file(data(CONFIG));
-                let _ = std::fs::remove_file(data("cloud.txt"));
-                let _ = std::fs::remove_file(data("games.synced"));
-                let _ = std::fs::remove_file(data("games.txt")); // another account has its own choice
-                conf::change(|c| { c.gh_user = None; c.ready = false; });
-                vault::forget();
-                engine::config_forget();
-                self.view = View { emu: self.view.emu.take(), emus: std::mem::take(&mut self.view.emus), running: std::mem::take(&mut self.view.running), folders: std::mem::take(&mut self.view.folders), update: std::mem::take(&mut self.view.update), ..View::default() };
-                self.sent.clear();
+            Cmd::Remove(id) => {
+                self.busy("Quitando el equipo…");
+                if self.asking("remove", |_| engine::ask(true, "/v1/remove", Some(id.as_bytes()), 1024).map(|r| r.0)) {
+                    let _ = self.overview();
+                    self.view.status = (Tone::Good, t("Equipo quitado de tu cuenta."));
+                }
+                engine::close();
                 self.merge();
-                self.done("disconnect", true);
+            }
+            Cmd::Disconnect => {
+                if let Some(a) = self.view.account.as_ref().map(|a| a.device.clone()) { // without a connection, it stays in the list
+                    self.busy("Cerrando sesión…");
+                    let r = match engine::hello() { 0 => engine::ask(true, "/v1/remove", Some(a.as_bytes()), 1024).map(|r| r.0), e => Err(e) };
+                    engine::close();
+                    if r != Ok(200) { log(&format!("no se ha podido quitar este PC de la lista de la cuenta: {r:?}")); }
+                }
+                self.sign_out();
             }
             Cmd::Quit => {}
             #[cfg(feature = "test-hooks")]
+            Cmd::Crash => panic!("en {}", std::env::home_dir().unwrap().join("x").display()),
+            #[cfg(feature = "test-hooks")]
             Cmd::Wait(t) => { self.push(); let _ = t.send(()); }
         }
+    }
+
+    fn sign_out(&mut self) {
+        let _ = std::fs::remove_file(data(CONFIG));
+        let _ = std::fs::remove_file(data("cloud.txt"));
+        let _ = std::fs::remove_file(data("games.synced"));
+        let _ = std::fs::remove_file(data("games.txt")); // another account has its own choice
+        conf::change(|c| { c.gh_user = None; c.ready = false; });
+        vault::forget();
+        engine::config_forget();
+        self.view = View { emu: self.view.emu.take(), emus: std::mem::take(&mut self.view.emus), running: std::mem::take(&mut self.view.running), folders: std::mem::take(&mut self.view.folders), update: std::mem::take(&mut self.view.update), ..View::default() };
+        self.sent.clear();
+        self.merge();
+        self.done("disconnect", true);
+    }
+
+    /// Removed from the account on another device: the engine has already deleted the permission.
+    fn gone(&mut self) -> bool {
+        if self.view.account.is_none() || data(CONFIG).exists() { return false; }
+        plat::with(|p| p.news.clear());
+        self.sign_out();
+        let text = t("Este PC se ha quitado de tu cuenta desde otro equipo. Tus partidas siguen aquí.");
+        self.view.status = (Tone::Warn, text.clone());
+        (self.out)(Event::Notify(t("Sesión cerrada"), text));
+        true
     }
 
     fn tell(&mut self, r: Result<(), String>, ok: &str) {
@@ -438,7 +476,9 @@ impl Worker {
     fn asking(&mut self, what: &'static str, f: impl Fn(&Self) -> Result<i32, i32>) -> bool {
         let r = match engine::hello() { 0 => f(self), e => Err(e) };
         let ok = r == Ok(200);
-        if !ok { self.view.status = (Tone::Bad, match r { Err(e) => why(e), Ok(409) => t("Otro equipo se ha adelantado. Revisa cómo está ahora e inténtalo de nuevo."), Ok(s) => tf("La cuenta ha rechazado la petición. ({})", &[&s.to_string()]) }); }
+        if r == Err(net::ERR_AUTH) && self.gone() { return false; }
+        if !ok { self.view.status = (Tone::Bad, match r { Err(e) => why(e),
+            Ok(404) if what == "remove" => t("Tu servidor tiene una versión antigua de Resume. Actualízalo para poder quitar equipos."), Ok(409) => t("Otro equipo se ha adelantado. Revisa cómo está ahora e inténtalo de nuevo."), Ok(s) => tf("La cuenta ha rechazado la petición. ({})", &[&s.to_string()]) }); }
         self.done(what, ok);
         ok
     }
@@ -559,7 +599,7 @@ impl Worker {
         let titles = plat::with(|p| p.titles.clone());
         let mut all: HashMap<u64, Game> = self.view.games.drain(..).filter(|g| g.version > 0 || !g.on.is_empty() || !g.by.is_empty() || (g.selected && !g.here)).map(|g| (g.tid, g)).collect();
         for tid in titles.keys().chain(&chosen) { all.entry(*tid).or_insert_with(|| Game { tid: *tid, ..Game::default() }); }
-        let order = if crate::lang::now() == "es" { [5, 1, 0] } else { [1, 5, 0] };
+        let order = crate::lang::title_order();
         for g in all.values_mut() {
             let l = titles.get(&g.tid);
             g.save = l.is_some_and(|l| l.save) || (engine::folder(g.tid).is_some() && plat::save_time(g.tid) > 0);
@@ -615,6 +655,7 @@ impl Worker {
         }
         if o == 0 { self.icons(); }
         engine::close();
+        if self.gone() { return; }
         let r = if r != 0 { r } else { o };
         let waiting = r == net::CANCELLED && !self.view.running.games.is_empty() && !net::CANCEL.load(Relaxed); // the open game is not an error
         self.view.failed = !(r == 0 || waiting || r == net::CANCELLED || r == net::ERR_NET || r == net::OFFLINE);
@@ -628,6 +669,10 @@ impl Worker {
                 else if n == 1 { (Tone::Good, t("Todo al día. Una partida sincronizada.")) }
                 else if n > 1 { (Tone::Good, tf("Todo al día. {} partidas sincronizadas.", &[&n.to_string()])) }
                 else { (Tone::Good, t("Todo al día.")) };
+            if self.crashed {
+                self.view.failed = true;
+                self.view.status = (Tone::Warn, t("La última vez, Resume se cerró por un error. Si informas, se podrá corregir."));
+            }
         } else {
             log(&format!("sincronizar: resultado {r}, {}", net::why()));
             // By itself, and with nobody looking, a cut in the network isn't news.
@@ -778,7 +823,7 @@ impl Worker {
     fn report(&mut self) {
         self.busy("Enviando el informe…");
         let system = os::system();
-        let about = format!("{} PC, {}", env!("CARGO_PKG_VERSION"), system.chars().filter(|c| c.is_ascii_graphic() || *c == ' ').take(40).collect::<String>());
+        let about = format!("Resume PC {}, {}", env!("CARGO_PKG_VERSION"), system.chars().filter(|c| c.is_ascii_graphic() || *c == ' ').take(40).collect::<String>());
         let r = engine::report(&about);
         engine::close();
         let ok = matches!(r, Ok((201, _)));
@@ -787,7 +832,7 @@ impl Worker {
             Ok(_) => (Tone::Bad, t("Con esta cuenta no se puede enviar. El registro está en la carpeta de datos de Resume.")),
             Err(e) => (Tone::Bad, why(e)),
         };
-        if ok { self.view.failed = false; }
+        if ok { self.view.failed = false; self.crashed = false; }
         self.done("report", ok);
     }
 }

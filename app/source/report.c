@@ -133,8 +133,10 @@ SsResult reportSend(const SsConfig *cfg, const char *about, const char *plugins,
     s_len = 0;
     raw("{\"body\":\"**");
     text(about);
-    raw("**\\n\\nSent from the console.");
-    if (plugins) { raw(" Luma plugins: "); text(plugins); raw("."); }
+    raw("**\\n\\nSent from the ");
+    raw(plugins ? "console. Luma plugins: " : "PC");
+    if (plugins) text(plugins);
+    raw(".");
     uint32_t have = tail(SS_LOG_FILE, LOG_MAX);
     if (have < LOG_MAX / 2) add(SS_LOG_OLD, LOG_MAX / 2 - have); // the log has just started again
     add(SS_LOG_FILE, LOG_MAX);

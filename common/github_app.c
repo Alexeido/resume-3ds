@@ -365,6 +365,42 @@ static void planHw(void *ctx, GhPlan *p)
     say(p, "Fingerprint of the console", x->cfg);
 }
 
+// Its number will go to another console some day, which must not inherit its games.
+static bool leaveLibrary(GhPlan *p, uint32_t slot)
+{
+    static LibGame g;
+    bool ok = true, dirty = false;
+    s_new.len = 0;
+    for (const char *l = NULL; ok && (l = ghNext(&s_lib, l));) {
+        if (!libParse(l, &g)) continue;
+        dirty |= g.where >> slot & 1;
+        g.where &= ~(1u << slot);
+        ok = libAdd(&s_new, &g);
+    }
+    if (ok && dirty) useLibrary(p);
+    return ok;
+}
+
+// ---- /v1/remove: a console or computer of the account, by its id. It may be this one ----
+
+static void planRemove(void *ctx, GhPlan *p)
+{
+    const Ctx *x = ctx;
+    GhDevice d;
+    char name[80];
+    bool mine = strcmp(x->q->text, x->cfg->device) == 0;
+    if (!mine && !ghDevice(x->cfg->device, &d)) { p->result = SS_ERR_AUTH; return; }
+    if (!isId(x->q->text)) { p->status = 400; return; }
+    if (!ghDevice(x->q->text, &d)) return; // already done
+    p->result = loadLibrary();
+    if (p->result != SS_OK) return;
+    bool ok = leaveLibrary(p, d.slot);
+    ghDropDevice(d.slot);
+    if (!ok || (!mine && !ghMarkRemoved(d.id)) || !ghChangeIndex(p)) { p->status = 413; return; }
+    ghPlain(d.name, name, sizeof(name));
+    snprintf(p->message, sizeof(p->message), "Removed from the account: %.80s", name);
+}
+
 // ---- /v1/adopt: this console is one that was already in the account. It takes over its name and
 // picture, and the old entry is gone, so whoever was using it can't save any more. ----
 
@@ -372,7 +408,6 @@ typedef struct { const SsConfig *cfg; const char *id; char name[80]; } AdoptCtx;
 
 static void planAdopt(void *ctx, GhPlan *p)
 {
-    static LibGame g;
     AdoptCtx *x = ctx;
     GhDevice me, old;
     char name[80];
@@ -385,16 +420,7 @@ static void planAdopt(void *ctx, GhPlan *p)
     strcpy(x->name, old.name);
     p->result = loadLibrary();
     if (p->result != SS_OK) return;
-    // The old number will go to another console some day: it must not inherit its games.
-    bool ok = true, dirty = false;
-    s_new.len = 0;
-    for (const char *l = NULL; ok && (l = ghNext(&s_lib, l));) {
-        if (!libParse(l, &g)) continue;
-        dirty |= g.where >> old.slot & 1;
-        g.where &= ~(1u << old.slot);
-        ok = libAdd(&s_new, &g);
-    }
-    if (ok && dirty) useLibrary(p);
+    bool ok = leaveLibrary(p, old.slot);
     strcpy(me.name, old.name);
     strcpy(me.design, old.design);
     ghDropDevice(old.slot);
@@ -428,6 +454,7 @@ SsResult ghAppRequest(const SsConfig *cfg, const SsReq *q, int *status)
     if (strcmp(path, "/v1/icons/get") == 0) return getIcons(q, status);
     if (strcmp(path, "/v1/me") == 0) return ghEdit(planMe, &x, status);
     if (strcmp(path, "/v1/hw") == 0) return ghEdit(planHw, &x, status);
+    if (strcmp(path, "/v1/remove") == 0) return ghEdit(planRemove, &x, status);
     if (strcmp(path, "/v1/adopt") == 0) {
         AdoptCtx a = {.cfg = cfg, .id = q->text};
         return ghEdit(planAdopt, &a, status);

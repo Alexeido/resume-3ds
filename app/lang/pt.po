@@ -277,6 +277,51 @@ msgstr "Com o arranque automático, os dados são recebidos ao ligar a consola e
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "A configuração fica para a próxima vez que abrires a app."
 
+msgid "Cerrando sesión..."
+msgstr "A terminar sessão..."
+
+msgid "Quitando el equipo..."
+msgstr "A remover o dispositivo..."
+
+msgid "¿Cerrar sesión en esta consola?"
+msgstr "Terminar sessão nesta consola?"
+
+msgid "Cerrar sesión"
+msgstr "Terminar sessão"
+
+msgid "Dejará de sincronizar y saldrá de la lista de tus equipos.\n\nTus partidas no se borran, ni aquí ni en la nube."
+msgstr "Deixará de sincronizar e sairá da lista dos teus dispositivos.\n\nOs teus dados não são apagados, nem aqui nem na nuvem."
+
+msgid "¿Quitar %s?"
+msgstr "Remover %s?"
+
+msgid "Quitar"
+msgstr "Remover"
+
+msgid "Dejará de sincronizar. Sus partidas no se borran."
+msgstr "Deixará de sincronizar. Os seus dados não são apagados."
+
+msgid "Si lo has perdido, quita también el permiso de Resume en la web de GitHub."
+msgstr "Se o perdeste, retira também o acesso do Resume no site do GitHub."
+
+msgid "Sesión cerrada. Esta consola sigue en la lista: quítala desde otro equipo."
+msgstr "Sessão terminada. Esta consola continua na lista: remove-a noutro dispositivo."
+
+msgid "Sesión cerrada. Tus partidas siguen aquí."
+msgstr "Sessão terminada. Os teus dados continuam aqui."
+
+msgid "No se pudo: %s."
+msgstr "Não foi possível: %s."
+
+msgid "Tu servidor tiene una versión antigua de Resume. Actualízalo para poder quitar equipos."
+msgstr "O teu servidor tem uma versão antiga do Resume. Atualiza-o para poderes remover dispositivos."
+
+msgid "La nube no lo ha aceptado. Inténtalo de nuevo."
+msgstr "A nuvem não aceitou. Tenta de novo."
+
+msgid "%s ya no está en tu cuenta."
+msgstr "%s já não está na tua conta."
+
 msgid "GitHub ya no permite el acceso a esta consola, o falta el repositorio. Ve a Ajustes, Servidor, GitHub."
 msgstr "O GitHub já não aceita esta consola, ou falta o repositório. Vai a Opções, Servidor, GitHub."
 
@@ -343,6 +388,9 @@ msgstr "Sair"
 msgid "La versión %s se instalará al salir. Vuelve a abrir la app desde el Homebrew Launcher."
 msgstr "A versão %s fica ativa ao sair. Volta a abrir a app no Homebrew Launcher."
 
+msgid "Esta consola se ha quitado de tu cuenta desde otro equipo. Tus partidas siguen aquí."
+msgstr "Esta consola foi removida da tua conta noutro dispositivo. Os teus dados continuam aqui."
+
 msgid "Conectada otra vez con GitHub."
 msgstr "Ligada outra vez ao GitHub."
 
@@ -363,9 +411,6 @@ msgstr "Guardar"
 
 msgid "%s: %s.\n\n¿Guardar esta dirección de todas formas?"
 msgstr "%s: %s.\n\nGuardar este endereço mesmo assim?"
-
-msgid "No se pudo: %s."
-msgstr "Não foi possível: %s."
 
 msgid "Ese nombre no es válido."
 msgstr "Esse nome não foi aceite."
@@ -577,6 +622,12 @@ msgstr "Esta consola"
 msgid "Nombre e imagen"
 msgstr "Nome e imagem"
 
+msgid "Tus equipos"
+msgstr "Os teus dispositivos"
+
+msgid "Quitar uno o cerrar sesión"
+msgstr "Remover um ou terminar sessão"
+
 msgid "Probar la conexión"
 msgstr "Testar a ligação"
 
@@ -661,11 +712,20 @@ msgstr "Tens a %s"
 msgid "Envía el registro de esta consola"
 msgstr "Envia o registo desta consola"
 
+msgid "Esta"
+msgstr "Esta"
+
+msgid "Última vez: %s"
+msgstr "Visto pela última vez: %s"
+
 msgid "El de la consola"
 msgstr "O da consola"
 
 msgid "Elegido"
 msgstr "Escolhido"
+
+msgid "Turquesa"
+msgstr "Turquesa"
 
 msgid "Morado"
 msgstr "Roxo"
@@ -681,9 +741,6 @@ msgstr "Laranja"
 
 msgid "Amarillo"
 msgstr "Amarelo"
-
-msgid "Turquesa"
-msgstr "Turquesa"
 
 msgid "Celeste"
 msgstr "Azul-celeste"
@@ -1246,6 +1303,9 @@ msgstr "Todos os teus jogos oficiais?"
 msgid "También para los avisos del menú HOME. Si ves algo que mejorar, se corrige en GitHub."
 msgstr "Também para os avisos do menu HOME. Uma tradução a melhorar? Corrige-se no GitHub."
 
+msgid "Las consolas y los PC que usan tu cuenta. Elige uno para cerrar su sesión y quitarlo de la lista. No se borra ninguna partida."
+msgstr "As consolas e os PC que usam a tua conta. Escolhe um para terminar a sessão e removê-lo da lista. Nenhuns dados são apagados."
+
 msgid "No hay nada en esta sección"
 msgstr "Não há nada nesta secção"
 
@@ -1287,9 +1347,6 @@ msgstr "Versão %s"
 
 msgid "El módulo está parado"
 msgstr "O módulo está parado"
-
-msgid "Tus equipos"
-msgstr "Os teus equipamentos"
 
 msgid "Tu consola"
 msgstr "A tua consola"

@@ -6,7 +6,7 @@
 
 #define LIGHT_COLORS 8
 typedef enum { LIGHT_BREATH, LIGHT_BLINK, LIGHT_NONE, LIGHT_MODES } LightMode;
-typedef struct { uint8_t color, mode; } Light; // all zeros: purple, breathing
+typedef struct { uint8_t color, mode; } Light; // all zeros: turquoise, breathing
 
 Light lightParse(const char *text, size_t len);      // SS_LIGHT_FILE: "purple breath"; the usual one if it can't be read
 size_t lightFormat(Light l, char *out, size_t cap);

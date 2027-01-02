@@ -590,6 +590,8 @@ bool gamesMerge(const char *text, size_t len)
     return ok;
 }
 
+void gamesForgetCloud(void) { gamesMerge("end\n", 4); }
+
 void gamesLoadCloudFile(void)
 {
     FILE *f = fopen(SD(SS_CLOUD_FILE), "rb");

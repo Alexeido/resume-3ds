@@ -26,15 +26,15 @@
 // As this light shows them, not a screen: its red and its green are much stronger than its blue. None of them is the
 // green of StreetPass or the blue of SpotPass.
 #define COLORS(X) \
+    X(0, 170, 140)   /* turquoise */ \
     X(76, 0, 255)    /* purple */ \
     X(255, 0, 90)    /* pink */ \
     X(255, 0, 0)     /* red */ \
     X(255, 50, 0)    /* orange */ \
     X(255, 130, 0)   /* yellow */ \
-    X(0, 170, 140)   /* turquoise */ \
     X(60, 170, 200)  /* sky */ \
     X(200, 140, 130) /* white */
-static const char *const s_colors[LIGHT_COLORS] = {"purple", "pink", "red", "orange", "yellow", "turquoise", "sky", "white"};
+static const char *const s_colors[LIGHT_COLORS] = {"turquoise", "purple", "pink", "red", "orange", "yellow", "sky", "white"};
 static const char *const s_modes[LIGHT_MODES] = {"breath", "blink", "none"};
 
 #define LOOP(r, g, b) {BREATHING(AGAIN, r, g, b), BLINKING(AGAIN, r, g, b)},

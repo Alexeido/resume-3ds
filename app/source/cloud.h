@@ -8,7 +8,7 @@
 
 typedef struct { u32 version, time, size, pinned, saved; char device[24]; int design; } SaveVersion;
 
-typedef enum { JOB_NONE, JOB_PAIR, JOB_TEST, JOB_HISTORY, JOB_RESTORE, JOB_PIN, JOB_OVERVIEW, JOB_ICONS, JOB_ME, JOB_ADOPT /* name: id of the console it was */, JOB_CLOCK, JOB_GHLOGIN /* on: whole account */, JOB_GHREPOS, JOB_GHJOIN, JOB_UPLOOK /* on: the user asked for it */, JOB_UPGET, JOB_LUMA /* name: its version. on: it has our pm */, JOB_REPORT /* addr: version and console. made: number of the issue */ } JobKind;
+typedef enum { JOB_NONE, JOB_PAIR, JOB_TEST, JOB_HISTORY, JOB_RESTORE, JOB_PIN, JOB_OVERVIEW, JOB_ICONS, JOB_ME, JOB_ADOPT /* name: id of the console it was */, JOB_REMOVE /* name: id of the one to remove */, JOB_CLOCK, JOB_GHLOGIN /* on: whole account */, JOB_GHREPOS, JOB_GHJOIN, JOB_UPLOOK /* on: the user asked for it */, JOB_UPGET, JOB_LUMA /* name: its version. on: it has our pm */, JOB_REPORT /* addr: version and console. made: number of the issue */ } JobKind;
 typedef struct {
     JobKind kind;
     SsConfig cfg;                      // filled in by PAIR; used by the others

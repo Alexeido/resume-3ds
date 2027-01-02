@@ -277,6 +277,51 @@ msgstr "Mit dem Autostart kommen Spielstände beim Einschalten und werden beim B
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "Die Einrichtung wartet, bis du die App wieder öffnest."
 
+msgid "Cerrando sesión..."
+msgstr "Wird abgemeldet..."
+
+msgid "Quitando el equipo..."
+msgstr "Gerät wird entfernt..."
+
+msgid "¿Cerrar sesión en esta consola?"
+msgstr "Auf dieser Konsole abmelden?"
+
+msgid "Cerrar sesión"
+msgstr "Abmelden"
+
+msgid "Dejará de sincronizar y saldrá de la lista de tus equipos.\n\nTus partidas no se borran, ni aquí ni en la nube."
+msgstr "Die Synchronisierung endet, und das Gerät verschwindet aus deiner Liste.\n\nDeine Spielstände werden nicht gelöscht, weder hier noch in der Cloud."
+
+msgid "¿Quitar %s?"
+msgstr "%s entfernen?"
+
+msgid "Quitar"
+msgstr "Entfernen"
+
+msgid "Dejará de sincronizar. Sus partidas no se borran."
+msgstr "Es synchronisiert nicht mehr. Seine Spielstände werden nicht gelöscht."
+
+msgid "Si lo has perdido, quita también el permiso de Resume en la web de GitHub."
+msgstr "Falls du es verloren hast, entziehe Resume auch auf der GitHub-Website den Zugriff."
+
+msgid "Sesión cerrada. Esta consola sigue en la lista: quítala desde otro equipo."
+msgstr "Abgemeldet. Diese Konsole steht noch in der Liste: Entferne sie auf einem anderen Gerät."
+
+msgid "Sesión cerrada. Tus partidas siguen aquí."
+msgstr "Abgemeldet. Deine Spielstände sind noch hier."
+
+msgid "No se pudo: %s."
+msgstr "Nicht möglich: %s."
+
+msgid "Tu servidor tiene una versión antigua de Resume. Actualízalo para poder quitar equipos."
+msgstr "Auf deinem Server läuft eine alte Version von Resume. Aktualisiere ihn, um Geräte entfernen zu können."
+
+msgid "La nube no lo ha aceptado. Inténtalo de nuevo."
+msgstr "Die Cloud hat es nicht angenommen. Versuch es noch einmal."
+
+msgid "%s ya no está en tu cuenta."
+msgstr "%s ist nicht mehr in deinem Konto."
+
 msgid "GitHub ya no permite el acceso a esta consola, o falta el repositorio. Ve a Ajustes, Servidor, GitHub."
 msgstr "GitHub lässt diese Konsole nicht mehr hinein, oder das Repository fehlt. Geh zu Optionen, Server, GitHub."
 
@@ -343,6 +388,9 @@ msgstr "Beenden"
 msgid "La versión %s se instalará al salir. Vuelve a abrir la app desde el Homebrew Launcher."
 msgstr "Version %s gilt, sobald du beendest. Öffne die App wieder im Homebrew Launcher."
 
+msgid "Esta consola se ha quitado de tu cuenta desde otro equipo. Tus partidas siguen aquí."
+msgstr "Diese Konsole wurde auf einem anderen Gerät aus deinem Konto entfernt. Deine Spielstände sind noch hier."
+
 msgid "Conectada otra vez con GitHub."
 msgstr "Wieder mit GitHub verbunden."
 
@@ -363,9 +411,6 @@ msgstr "Speichern"
 
 msgid "%s: %s.\n\n¿Guardar esta dirección de todas formas?"
 msgstr "%s: %s.\n\nDiese Adresse trotzdem speichern?"
-
-msgid "No se pudo: %s."
-msgstr "Nicht möglich: %s."
 
 msgid "Ese nombre no es válido."
 msgstr "Dieser Name wurde nicht angenommen."
@@ -577,6 +622,12 @@ msgstr "Diese Konsole"
 msgid "Nombre e imagen"
 msgstr "Name und Bild"
 
+msgid "Tus equipos"
+msgstr "Deine Geräte"
+
+msgid "Quitar uno o cerrar sesión"
+msgstr "Eines entfernen oder abmelden"
+
 msgid "Probar la conexión"
 msgstr "Verbindung testen"
 
@@ -661,11 +712,20 @@ msgstr "Du hast %s"
 msgid "Envía el registro de esta consola"
 msgstr "Sendet das Protokoll dieser Konsole"
 
+msgid "Esta"
+msgstr "Diese"
+
+msgid "Última vez: %s"
+msgstr "Zuletzt gesehen: %s"
+
 msgid "El de la consola"
 msgstr "Wie die Konsole"
 
 msgid "Elegido"
 msgstr "Gewählt"
+
+msgid "Turquesa"
+msgstr "Türkis"
 
 msgid "Morado"
 msgstr "Lila"
@@ -681,9 +741,6 @@ msgstr "Orange"
 
 msgid "Amarillo"
 msgstr "Gelb"
-
-msgid "Turquesa"
-msgstr "Türkis"
 
 msgid "Celeste"
 msgstr "Himmelblau"
@@ -1246,6 +1303,9 @@ msgstr "Alle offiziellen Spiele?"
 msgid "También para los avisos del menú HOME. Si ves algo que mejorar, se corrige en GitHub."
 msgstr "Auch für die Meldungen im HOME-Menü. Geht eine Übersetzung besser? Verbessere sie auf GitHub."
 
+msgid "Las consolas y los PC que usan tu cuenta. Elige uno para cerrar su sesión y quitarlo de la lista. No se borra ninguna partida."
+msgstr "Die Konsolen und PCs, die dein Konto benutzen. Wähle eines, um es abzumelden und aus der Liste zu entfernen. Kein Spielstand wird gelöscht."
+
 msgid "No hay nada en esta sección"
 msgstr "In diesem Bereich ist nichts"
 
@@ -1287,9 +1347,6 @@ msgstr "Version %s"
 
 msgid "El módulo está parado"
 msgstr "Das Modul ist gestoppt"
-
-msgid "Tus equipos"
-msgstr "Deine Geräte"
 
 msgid "Tu consola"
 msgstr "Deine Konsole"

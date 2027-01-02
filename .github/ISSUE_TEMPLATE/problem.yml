@@ -1,0 +1,39 @@
+name: Something fails
+description: On the console, on the computer or on the server
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The quickest way is from Resume itself: *Settings, Report a problem*. It sends the log on its own.
+        You can write in English or in Spanish.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where does it happen?
+      options:
+        - New 3DS
+        - New 3DS XL
+        - New 2DS XL
+        - 3DS
+        - 3DS XL
+        - 2DS
+        - All my consoles
+        - PC (Windows)
+        - PC (Linux or Steam Deck)
+        - My own server
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens?
+      description: What you did, what you expected and what happened. If it is with a game, which one.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The log
+      description: |
+        Drag the file log.txt here: /3ds/SaveSync/log.txt on the SD card, or the folder that Settings opens on the PC.
+        Only that one: others in the same folder hold the access to your account.

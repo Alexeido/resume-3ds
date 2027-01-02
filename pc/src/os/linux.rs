@@ -15,7 +15,7 @@ pub fn data() -> PathBuf { std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).
 pub fn system() -> String { fs::read_to_string("/etc/os-release").ok().and_then(|s| s.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=").map(|v| v.trim_matches('"').to_owned()))).unwrap_or_default() }
 pub fn host() -> String { fs::read_to_string("/etc/hostname").unwrap_or_default() }
 pub fn machine() -> String { fs::read_to_string("/etc/machine-id").unwrap_or_default() }
-pub fn spanish() -> bool { ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty())).unwrap_or_default().starts_with("es") }
+pub fn language() -> String { ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty())).unwrap_or_default() }
 /// The logo and the shape that suit this computer (pcart.rs).
 pub fn looks() -> (&'static str, &'static str) {
     let read = |p: &str| std::fs::read_to_string(p).unwrap_or_default().trim().to_lowercase();
@@ -231,7 +231,10 @@ pub fn start(_: &[String]) {}
 
 // ---- The icon next to the clock, and the notifications ----
 
-struct Icon(Sender<Ask>);
+struct Icon(Sender<Ask>, u8);
+static HANDLE: std::sync::Mutex<Option<ksni::blocking::Handle<Icon>>> = std::sync::Mutex::new(None);
+/// The icon with its dot, or without it (tray::paint).
+pub fn dot(size: u8) { let h = HANDLE.lock().unwrap().clone(); if let Some(h) = h { h.update(|i| i.1 = size); } }
 
 impl ksni::Tray for Icon {
     fn id(&self) -> String { "resume-3ds".into() }
@@ -239,7 +242,8 @@ impl ksni::Tray for Icon {
     fn tool_tip(&self) -> ksni::ToolTip { ksni::ToolTip { title: "Resume".into(), ..Default::default() } }
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
         let Ok(i) = image::load_from_memory(include_bytes!("../../ui/icons/tray.png")) else { return Vec::new() };
-        let i = i.into_rgba8();
+        let mut i = i.into_rgba8();
+        crate::tray::paint(&mut i, self.1);
         let (width, height) = (i.width() as i32, i.height() as i32);
         let mut data = i.into_raw();
         for p in data.chunks_exact_mut(4) { p.rotate_right(1); } // ARGB
@@ -261,8 +265,8 @@ pub fn notify(title: String, text: String) {
 pub fn tray(ask: Sender<Ask>) -> Option<impl FnOnce()> {
     // On starting the computer the clock's bar may not be there yet: the icon waits for it.
     use ksni::blocking::TrayMethods;
-    match Icon(ask).assume_sni_available(true).spawn() {
-        Ok(i) => Some(move || i.shutdown().wait()),
+    match Icon(ask, 0).assume_sni_available(true).spawn() {
+        Ok(i) => { *HANDLE.lock().unwrap() = Some(i.clone()); Some(move || { *HANDLE.lock().unwrap() = None; i.shutdown().wait() }) }
         Err(e) => { log(&format!("sin icono junto al reloj: {e}")); None }
     }
 }

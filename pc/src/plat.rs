@@ -116,7 +116,11 @@ unsafe extern "C" fn plClose(f: usize) -> bool {
     }
 }
 #[unsafe(no_mangle)]
-extern "C" fn plDelete(path: *const c_char) -> bool { fs::remove_file(mine(&text(path))).is_ok() }
+extern "C" fn plDelete(path: *const c_char) -> bool {
+    let path = text(path);
+    if path == TOKENS { vault::forget(); return true; }
+    fs::remove_file(mine(&path)).is_ok()
+}
 #[unsafe(no_mangle)]
 extern "C" fn plRename(from: *const c_char, to: *const c_char) -> bool {
     let (from, to) = (text(from), text(to));
@@ -345,7 +349,7 @@ extern "C" fn plNews(tid: u64, kind: c_int) { with(|s| s.news.push((tid, kind)))
 #[unsafe(no_mangle)]
 extern "C" fn plMoved() { MOVED.fetch_add(1, Relaxed); }
 #[unsafe(no_mangle)]
-extern "C" fn plLight(_what: c_int) {}
+extern "C" fn plLight(what: c_int) { crate::tray::moving(what == 1); } // PL_LIGHT_BUSY
 #[unsafe(no_mangle)]
 unsafe extern "C" fn plTitleName(tid: u64, out: *mut c_char, cap: u32) -> bool {
     let Some(name) = with(|s| {

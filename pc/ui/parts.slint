@@ -98,6 +98,38 @@ export component Btn inherits Rectangle {
     area := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
+// A small action, with its name always in sight.
+export component Link inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> tint: Pal.main;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 26px;
+    min-width: row.preferred-width;
+    border-radius: 13px;
+    opacity: enabled ? 1 : 0.45;
+    background: area.has-hover && root.enabled ? #D5E4F1 : transparent;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: #7CC0F0;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    row := HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 9px;
+        spacing: 5px;
+        VerticalLayout { alignment: center; Glyph { source: root.icon; width: 15px; tint: root.tint; } }
+        Label { text: root.text; font-size: 12px; font-weight: 700; color: root.tint; }
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.clicked(); return accept; } reject }
+    }
+    area := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+}
+
 export component Toggle inherits Rectangle {
     in property <bool> on;
     in property <bool> enabled: true;

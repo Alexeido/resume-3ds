@@ -60,6 +60,7 @@ SsResult ghCall(const GhCall *c, int *status);
 SsResult ghFailed(int status); // what a status other than 200 means
 bool ghLoadTokens(void); // before any ghCall that isn't part of a normal request
 bool ghSaveTokens(void);
+void ghSignOut(void); // deletes the permission from here. GitHub only lets it be revoked on its website
 
 // JSON scanner: reports each single value, with its key and depth.
 typedef struct GhJson {
@@ -98,6 +99,7 @@ bool ghPut(const GhGame *g);
 bool ghDevice(const char *id, GhDevice *d);
 bool ghPutDevice(const GhDevice *d);
 void ghDropDevice(uint32_t slot);
+bool ghMarkRemoved(const char *id); // so that it signs itself out the next time it connects
 bool ghPutVersion(const GhVersion *v); // new, at the front; or changes the existing one
 
 typedef struct { char path[48]; const void *data; uint32_t len; PlFile file; bool del; const char *digest; } GhChange; // digest: of a save, if known

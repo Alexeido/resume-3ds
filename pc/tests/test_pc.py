@@ -209,6 +209,8 @@ def own_server():
         eq(pc.do("sync")["game"][A]["v"], "2")
         ds.ok("sync")
         eq(ds.save(A), pc.save(A))
+        v = pc.do("remove", next(d[0] for d in v["device"] if d[1] == "Azul"))
+        eq(([d[1] for d in v["device"]], ds.run("sync")[0] % 100), (["Sobremesa"], 4), pc.log())
         pc.stop()
     finally:
         p.terminate()
@@ -498,6 +500,22 @@ def main():
     pc.do("sync")
     gh.before = None
     eq(pc.do("sync")["game"][A]["state"], "O")
+
+    # ---- It closes because of an error: it is in the log, without the user's folder, and it offers to report it ----
+    pc.say("crash")
+    pc.p.wait(40)
+    assert re.search(r"cierre inesperado: panicked at .* en ~[/\\]x\n", pc.log()), pc.log()
+    pc.start()
+    pc.do("sync")
+    assert "se cerró por un error" in pc.head, pc.head
+    token = (pc.data / "github.txt").read_text().split()[1]
+    pc.say("report"); eq(pc.until("done report"), "done report true", pc.log())
+    pc.say("report"); eq(pc.until("done report"), "done report true", "in the same issue")
+    (title, body, again), = gh.issues
+    assert title.startswith("Report: Resume PC ") and "Sent from the PC." in body and "**log.txt**" in body and "cierre inesperado" in body, (title, body[:300])
+    for s in (token, "ana/resume-3ds-saves", *([] if WINE else [str(pc.home)])): assert s not in body, s
+    pc.do("sync")
+    assert "se cerró por un error" not in pc.head, pc.head
     v = pc.do("disconnect")
     eq((v["device"], v["game"][A]["v"], (pc.data / "server.txt").exists(), (pc.data / "github.txt").exists()), ([], "0", False, False))
     eq(pc.save(A)["main"], b"desde el pc" * 700)
@@ -539,6 +557,33 @@ def main():
     ds.ok("sync")
     g = pc.do("sync")["game"][B]
     eq((g["state"], g["early"], pc.save(B)), ("O", "1", ds.save(B)), pc.log())
+
+    # ---- Removing devices. Another computer, this one from a console, and a console from here ----
+    ids = lambda v, name: [d[0] for d in v["device"] if d[1] == name]
+    v = pc.look()
+    old = [d[0] for d in v["device"] if d[1] not in ("Chico", "Majora")]
+    assert old, v["device"]
+    for i in old: pc.say("remove", i); eq(pc.until("done remove"), "done remove true", pc.log())
+    eq(sorted(d[1] for d in pc.look()["device"]), ["Chico", "Majora"])
+    (ds.root / "body").write_text(ids(v, "Chico")[0])
+    ds.ok("api", "POST", "/v1/remove", str(ds.root / "body"))
+    mine = pc.save(A)
+    pc.say("sync")
+    assert "Tus partidas siguen aquí" in pc.until("notify Sesión cerrada"), pc.log()
+    v = pc.look()
+    eq((v["device"], (pc.data / "server.txt").exists(), (pc.data / "github.txt").exists(), pc.save(A)), ([], False, False, mine), pc.log())
+    pc.join()
+    v = pc.do("sync")
+    eq((v["game"][A]["state"], pc.save(A)), ("O", mine), pc.log())
+    pc.do("remove", ids(v, "Majora")[0])
+    eq((ds.run("sync")[0] % 100, (ds.root / "3ds/SaveSync/server.txt").exists(), (ds.root / "3ds/SaveSync/github.txt").exists()), (4, False, False))
+    # Leaving from here: nobody has to remove it later. Without a connection it leaves all the same.
+    pc.do("disconnect")
+    eq([l for l in gh.repos["ana/resume-3ds-saves"].files["index.txt"].decode().split("\n") if l.startswith("d ")], [])
+    pc.join()
+    gh.before = lambda p: "cut"
+    eq((pc.do("disconnect")["device"], (pc.data / "server.txt").exists()), ([], False))
+    gh.before = None
     pc.stop()
     own_server()
     new_version(gh)

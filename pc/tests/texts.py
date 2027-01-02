@@ -2,7 +2,7 @@
 import json, re
 from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
-en = json.loads((HERE / "lang/en.json").read_text())
+langs = {p.stem: json.loads(p.read_text()) for p in sorted(HERE.glob("lang/*.json"))}
 used = []
 for f in [*HERE.glob("src/**/*.rs"), *HERE.glob("ui/*.slint")]:
     s = f.read_text().split("#[cfg(test)]")[0]
@@ -12,8 +12,12 @@ for f in [*HERE.glob("src/**/*.rs"), *HERE.glob("ui/*.slint")]:
     if f.name == "main.rs":
         used += re.search(r't\(\[(.*?)\]', s)[1].replace('"', "").split(", ")
     used += re.findall(r'self\.tell\(r, "([^"]+)"', s)
-missing = sorted({u for u in used if u not in en})
-blanks = [k for k, v in en.items() if k.count("{}") != v.count("{}")]
-extra = [k for k in en if k not in used and k not in ("Windows clásico", "Apple de colores")]
-assert not missing and not blanks and not extra, (missing, blanks, extra)
-print(len(set(used)), "texts: OK")
+named = ("Windows clásico", "Apple de colores")
+for code, texts in langs.items():
+    missing = sorted({u for u in used if not texts.get(u)})
+    blanks = [k for k, v in texts.items() if k.count("{}") != v.count("{}")]
+    extra = [k for k in texts if k not in used and k not in named]
+    assert not missing and not blanks and not extra, (code, missing, blanks, extra)
+shown = re.findall(r'^    \("([a-z]+)", "', (HERE / "src/lang.rs").read_text(), re.M)
+assert sorted(shown) == sorted([*langs, "es"]), shown
+print(len(set(used)), "texts in", len(shown), "languages: OK")

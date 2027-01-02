@@ -277,6 +277,51 @@ msgstr "Con l'avvio automatico, i salvataggi si scaricano all'accensione e si ca
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "La configurazione resta per la prossima volta che apri l'app."
 
+msgid "Cerrando sesión..."
+msgstr "Disconnessione..."
+
+msgid "Quitando el equipo..."
+msgstr "Rimozione del dispositivo..."
+
+msgid "¿Cerrar sesión en esta consola?"
+msgstr "Disconnettersi su questa console?"
+
+msgid "Cerrar sesión"
+msgstr "Disconnetti"
+
+msgid "Dejará de sincronizar y saldrá de la lista de tus equipos.\n\nTus partidas no se borran, ni aquí ni en la nube."
+msgstr "Smetterà di sincronizzare e uscirà dall'elenco dei tuoi dispositivi.\n\nI tuoi salvataggi non si cancellano, né qui né nel cloud."
+
+msgid "¿Quitar %s?"
+msgstr "Togliere %s?"
+
+msgid "Quitar"
+msgstr "Togli"
+
+msgid "Dejará de sincronizar. Sus partidas no se borran."
+msgstr "Smetterà di sincronizzare. I suoi salvataggi non si cancellano."
+
+msgid "Si lo has perdido, quita también el permiso de Resume en la web de GitHub."
+msgstr "Se l'hai perso, revoca anche l'accesso di Resume sul sito di GitHub."
+
+msgid "Sesión cerrada. Esta consola sigue en la lista: quítala desde otro equipo."
+msgstr "Disconnessa. Questa console è ancora nell'elenco: toglila da un altro dispositivo."
+
+msgid "Sesión cerrada. Tus partidas siguen aquí."
+msgstr "Disconnessa. I tuoi salvataggi sono ancora qui."
+
+msgid "No se pudo: %s."
+msgstr "Non riuscito: %s."
+
+msgid "Tu servidor tiene una versión antigua de Resume. Actualízalo para poder quitar equipos."
+msgstr "Il tuo server ha una versione vecchia di Resume. Aggiornalo per poter togliere dispositivi."
+
+msgid "La nube no lo ha aceptado. Inténtalo de nuevo."
+msgstr "Il cloud non l'ha accettato. Riprova."
+
+msgid "%s ya no está en tu cuenta."
+msgstr "%s non è più nel tuo account."
+
 msgid "GitHub ya no permite el acceso a esta consola, o falta el repositorio. Ve a Ajustes, Servidor, GitHub."
 msgstr "GitHub non accetta più questa console, o manca il repository. Vai in Opzioni, Server, GitHub."
 
@@ -343,6 +388,9 @@ msgstr "Esci"
 msgid "La versión %s se instalará al salir. Vuelve a abrir la app desde el Homebrew Launcher."
 msgstr "La versione %s sarà attiva quando esci. Riapri l'app dall'Homebrew Launcher."
 
+msgid "Esta consola se ha quitado de tu cuenta desde otro equipo. Tus partidas siguen aquí."
+msgstr "Questa console è stata tolta dal tuo account da un altro dispositivo. I tuoi salvataggi sono ancora qui."
+
 msgid "Conectada otra vez con GitHub."
 msgstr "Di nuovo connessa a GitHub."
 
@@ -363,9 +411,6 @@ msgstr "Salva comunque"
 
 msgid "%s: %s.\n\n¿Guardar esta dirección de todas formas?"
 msgstr "%s: %s.\n\nSalvare comunque questo indirizzo?"
-
-msgid "No se pudo: %s."
-msgstr "Non riuscito: %s."
 
 msgid "Ese nombre no es válido."
 msgstr "Quel nome non è stato accettato."
@@ -577,6 +622,12 @@ msgstr "Questa console"
 msgid "Nombre e imagen"
 msgstr "Nome e immagine"
 
+msgid "Tus equipos"
+msgstr "I tuoi dispositivi"
+
+msgid "Quitar uno o cerrar sesión"
+msgstr "Toglierne uno o disconnettersi"
+
 msgid "Probar la conexión"
 msgstr "Prova la connessione"
 
@@ -661,11 +712,20 @@ msgstr "Hai la %s"
 msgid "Envía el registro de esta consola"
 msgstr "Invia il registro di questa console"
 
+msgid "Esta"
+msgstr "Questa"
+
+msgid "Última vez: %s"
+msgstr "Visto l'ultima volta: %s"
+
 msgid "El de la consola"
 msgstr "Quella della console"
 
 msgid "Elegido"
 msgstr "Scelta"
+
+msgid "Turquesa"
+msgstr "Turchese"
 
 msgid "Morado"
 msgstr "Viola"
@@ -681,9 +741,6 @@ msgstr "Arancione"
 
 msgid "Amarillo"
 msgstr "Giallo"
-
-msgid "Turquesa"
-msgstr "Turchese"
 
 msgid "Celeste"
 msgstr "Celeste"
@@ -1246,6 +1303,9 @@ msgstr "Tutti i tuoi giochi ufficiali?"
 msgid "También para los avisos del menú HOME. Si ves algo que mejorar, se corrige en GitHub."
 msgstr "Anche per gli avvisi del menu HOME. Una traduzione da migliorare? Si corregge su GitHub."
 
+msgid "Las consolas y los PC que usan tu cuenta. Elige uno para cerrar su sesión y quitarlo de la lista. No se borra ninguna partida."
+msgstr "Le console e i PC che usano il tuo account. Scegline uno per disconnetterlo e toglierlo dall'elenco. Nessun salvataggio viene cancellato."
+
 msgid "No hay nada en esta sección"
 msgstr "Non c'è niente in questa sezione"
 
@@ -1287,9 +1347,6 @@ msgstr "Versione %s"
 
 msgid "El módulo está parado"
 msgstr "Il modulo è fermo"
-
-msgid "Tus equipos"
-msgstr "I tuoi dispositivi"
 
 msgid "Tu consola"
 msgstr "La tua console"

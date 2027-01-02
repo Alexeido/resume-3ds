@@ -65,6 +65,18 @@ suggest which console this is: signing in still takes your account.
 
 With your own server, both the server and the app need this version.
 
+## Your devices
+
+*Ajustes, Tus equipos* (Settings, Your devices) lists the consoles and computers that use your account. Choose one to
+remove it: it stops syncing at once, and the next time it connects it signs itself out. On this console it signs out
+here. No save is deleted, on it or in the cloud, and it can always come back by signing in again.
+
+If you lost it or it was stolen, and your saves are on GitHub, also revoke Resume in GitHub → Settings → Applications:
+the permission is on its SD card, and only GitHub can cancel it. That signs out all your devices, so you have to sign in
+again on the others. With your own server this isn't needed: its key stops working as soon as you remove it.
+
+Versions before 0.5.7 stop syncing when they are removed, but don't delete the permission from their SD card.
+
 ## At boot
 
 About 20 seconds after turning the console on, if there is Wi-Fi, everything pending is downloaded
@@ -132,7 +144,7 @@ To add another one, see [Development](development.md#ports-that-save-on-the-sd-c
 
 ## Light and notifications
 
-While a save is being uploaded, downloaded or written, the notification light breathes in a dim **purple**: better not to
+While a save is being uploaded, downloaded or written, the notification light breathes in a dim **turquoise**: better not to
 turn the console off. When it finishes, it pulses once, a bit brighter, and goes off. In Settings, *Light*, each console can
 have its own colour (eight of them, none like those of SpotPass and StreetPass), blink twice instead, or keep it off.
 If another light was pending (SpotPass, StreetPass), it goes off until the next notification.

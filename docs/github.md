@@ -32,7 +32,8 @@ Keep in mind that:
 
 - **The access token is stored on the SD card** (`/3ds/SaveSync/github.txt`). Whoever has the SD card
   can read and change that repository (with the automatic option, all of yours). You can revoke it in
-  GitHub → Settings → Applications.
+  GitHub → Settings → Applications. Removing a console in *Your devices* makes it delete its own, but only when it
+  next connects.
 - Saves are not encrypted inside the repository.
 - 30 versions of each game are kept, plus the pinned ones (up to 50). The ones that are removed stay
   in the git history, so the repository only grows. If it ever gets too big, create another one.

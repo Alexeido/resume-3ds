@@ -511,6 +511,43 @@ def comeback():
     eq({l[11] for l in g if l[1] in (A, B)}, {"-"}); gh.shutdown()
 
 
+def removing():
+    """A console is removed from another one: it signs itself out, and nothing else changes."""
+    gh, repo, old, other = world(); third = Console(gh, "Tercera")
+    ident = lambda c: (c.sd / "server.txt").read_text().split()[3]
+    lines = lambda k: [l.split() for l in repo.files["index.txt"].decode().split("\n") if l.startswith(k + " ")]
+    signed = lambda c: ((c.sd / "server.txt").exists(), (c.sd / "github.txt").exists())
+    old.join(); other.join(); a, b = ident(old), ident(other)
+    old.api("POST", "/v1/library", f"{A} 1 {hx('Zelda')}\n"); old.select(A); old.write(A, b"zelda"); old.ok(); other.ok(); eq(other.read(A), b"zelda")
+    for bad in ("", "xx", a + "0", "G" * 16): other.api("POST", "/v1/remove", bad, want=400)
+    n = len(repo.log); other.api("POST", "/v1/remove", "0123456789abcdef"); eq(len(repo.log), n, "nobody to remove")
+    config = (old.sd / "server.txt").read_text(), (old.sd / "github.txt").read_text()
+    other.api("POST", "/v1/remove", a); other.api("POST", "/v1/remove", a); eq(len(repo.log), n + 1, "once")
+    eq(([l[2] for l in lines("d")], lines("x")), ([b], [["x", a]]))
+    # It finds out on its own. What it hadn't uploaded isn't, and stays where it was.
+    old.write(A, b"sin subir"); eq(signed(old), (True, True)); eq(old.sync() % 100, AUTH); eq(signed(old), (False, False))
+    eq(old.read(A), b"sin subir"); other.ok(); eq(other.read(A), b"zelda"); eq(signed(other), (True, True))
+    # The app finds it out the same way, and a removed one can't remove the others.
+    for f, t in zip(("server.txt", "github.txt"), config): (old.sd / f).write_text(t)
+    (old.root / "body").write_text(b); eq(old.run("api", "POST", "/v1/remove", str(old.root / "body")) % 100, AUTH); eq((signed(old), [l[2] for l in lines("d")]), ((False, False), [b]))
+    # It can come back, as a new one, and the number it left free has no games from before.
+    old.join(); assert ident(old) != a; g = [l.split() for l in other.api("GET", "/v1/overview").decode().split("\n") if l.startswith("g ")]
+    eq([l[11] for l in g if l[1] == A], ["-"])
+    eq(signed(old), (True, True))
+    # Not being in the list isn't enough to sign out: GitHub may be showing an old one.
+    third.join(); new = repo.files["index.txt"]
+    repo.add({**repo.files, "index.txt": b"".join(l for l in new.splitlines(True) if ident(third).encode() not in l)}, "old")
+    eq(third.sync() % 100, AUTH); eq(signed(third), (True, True))
+    repo.add({**repo.files, "index.txt": new}, "new"); third.ok()
+    # Signing out here: it leaves the list, with no mark.
+    c = ident(third); third.api("POST", "/v1/remove", c); eq((c in str(lines("d")), c in str(lines("x"))), (False, False))
+    # The marks don't pile up.
+    for i in range(20):
+        c = Console(gh, f"n{i}"); c.join(); other.api("POST", "/v1/remove", ident(c))
+    eq(len(lines("x")), 16); eq(lines("x")[-1], ["x", ident(c)]); eq(c.sync() % 100, AUTH); eq(signed(c), (False, False))
+    gh.shutdown()
+
+
 def many():
     """Four consoles registering at once, each uploading its own."""
     gh = GitHub(Repo(REPO)); cs = [Console(gh, f"C{i}") for i in range(4)]; tids = [A, B, C, "0004000000033600"]
@@ -627,7 +664,7 @@ def updates():
 
 t0 = time.time()
 with ThreadPoolExecutor(8) as pool:
-    jobs = [pool.submit(f) for f in (basics, tokens, races, pieces, slow, moments, account, big, moving, automatic, comeback, many, public, luma, reports, updates)]
+    jobs = [pool.submit(f) for f in (basics, tokens, races, pieces, slow, moments, account, big, moving, automatic, comeback, removing, many, public, luma, reports, updates)]
     for j in jobs:
         if j.exception(): traceback.print_exception(j.exception())
     done = [j.result() for j in jobs]

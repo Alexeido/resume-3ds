@@ -79,6 +79,7 @@ void gamesLoadState(Title *t); // only one: each is a file on the SD card
 char *gamesLibrary(void);             // what is installed, for the server. Must be freed
 bool gamesMerge(const char *text, size_t len); // response of /v1/overview
 void gamesLoadCloudFile(void);
+void gamesForgetCloud(void); // no account: neither its games nor its consoles
 void newsUpdate(void);                // compares with what was seen last time and writes it down
 u32 gamesOf(int device);             // how many of its games have a save in the cloud
 u8 gamesNewest(const Title *t);       // KEEP_NONE if there is no way to know

@@ -69,6 +69,12 @@ bool plRename(const char *from, const char *to)
     remove(b); // on the SD card, rename does not replace
     return rename(a, b) == 0;
 }
+bool plDelete(const char *path)
+{
+    char p[96];
+    snprintf(p, sizeof(p), "sdmc:%s", path);
+    return remove(p) == 0;
+}
 #define NET_LOG     SD(SS_DIR "/red.txt")
 #define NET_LOG_MAX (64 * 1024) // then it starts again; the module's has its own limit
 static FILE *netLog(void)
@@ -452,6 +458,7 @@ static SsResult work(Job *j)
         return talk(&s, "/v1/me", body, strlen(body), &j->status);
     }
     case JOB_ADOPT: return talk(&s, "/v1/adopt", j->name, strlen(j->name), &j->status);
+    case JOB_REMOVE: return talk(&s, "/v1/remove", j->name, strlen(j->name), &j->status);
     case JOB_RESTORE:
         snprintf(path, sizeof(path), "/v1/restore/%s/%lu?parent=%lu", tid, j->version, j->parent);
         r = call(&s, "POST", path, &j->status);

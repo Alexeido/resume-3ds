@@ -1,0 +1,19 @@
+name: Labels
+on:
+  issues:
+    types: [opened]
+  workflow_dispatch: # by hand: the ones that have none
+permissions:
+  contents: read
+  issues: write
+jobs:
+  labels:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/labels.py "${NUMBER:-all}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number }}

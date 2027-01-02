@@ -60,7 +60,7 @@ static u32 themeOf(Screen s)
     switch (s) {
     case S_NEWS: return COL_RUST;
     case S_PICK: case S_MERGE: case S_ALL: case S_DESIGN: case S_WHO: return COL_LEAF;
-    case S_SETTINGS: case S_CLOCK: case S_LANG: case S_LIGHT: case S_SERVER: case S_SCAN: case S_GHCODE: case S_GHREPO: return COL_GRAPE;
+    case S_SETTINGS: case S_CLOCK: case S_LANG: case S_LIGHT: case S_DEVICES: case S_SERVER: case S_SCAN: case S_GHCODE: case S_GHREPO: return COL_GRAPE;
     default: return COL_MAIN;
     }
 }
@@ -458,7 +458,9 @@ static void drawTop(void)
         N("\uE000 Elegir   \uE001 Atrás"),
         N("\uE000 Elegir   \uE001 Volver"),
         N("\uE000 Elegir   \uE001 Volver"),
+        N("\uE000 Elegir   \uE001 Volver"),
     };
+    PER_SCREEN(hints);
     const Title *t = cur();
     Screen s = g_app.screen;
     const Row *r = g_app.rowCount ? &g_rowsView[g_app.row] : NULL;
@@ -495,6 +497,7 @@ static void drawTop(void)
     else if (s == S_CLOCK) cardClock();
     else if (s == S_LANG) cardText(T("Idioma"), T("También para los avisos del menú HOME. Si ves algo que mejorar, se corrige en GitHub."));
     else if (s == S_LIGHT) cardLight();
+    else if (s == S_DEVICES) cardText(T("Tus equipos"), T("Las consolas y los PC que usan tu cuenta. Elige uno para cerrar su sesión y quitarlo de la lista. No se borra ninguna partida."));
     else if (s == S_NEWS) cardNews();
     else if (s == S_MERGE && r && r->game) { cardChoice(r->game, r->game->keep); }
     else if (s == S_GAME && t && gamesChosen(t) && ssIsConflict(t->st.status)) {
@@ -745,7 +748,8 @@ static void gridDesigns(void)
 
 static void drawRows(void)
 {
-    static const char *const titles[] = {"", N("Juego"), N("Historial de partidas"), "", "", "", N("Reloj"), "", N("¿Qué partida conservas?"), N("Elige cómo"), N("¿Los sincronizamos?"), "", "", N("Repositorio"), N("¿Qué consola es esta?"), N("Idioma"), N("Luz")};
+    static const char *const titles[] = {"", N("Juego"), N("Historial de partidas"), "", "", "", N("Reloj"), "", N("¿Qué partida conservas?"), N("Elige cómo"), N("¿Los sincronizamos?"), "", "", N("Repositorio"), N("¿Qué consola es esta?"), N("Idioma"), N("Luz"), N("Tus equipos")};
+    PER_SCREEN(titles);
     float y0 = rowsY();
     u32 vis = visibleRows();
     if (titles[g_app.screen][0]) {

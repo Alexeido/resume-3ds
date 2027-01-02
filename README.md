@@ -29,11 +29,11 @@ You need [Luma3DS](https://github.com/LumaTeam/Luma3DS). First time? Read [the w
 </table>
 
 - **It works on its own.** When you close a game or the lid, its save is copied off the console. A dim
-  purple light tells you that it is at work, and a last pulse that it is done.
+  turquoise light tells you that it is at work, and a last pulse that it is done.
 - **If the SD card dies**, put in a new one and open Resume: it recognises your console and gives your saves back.
 - **You choose which games**, or tell it to take all the official ones.
 - **It speaks your console's language**: English, Spanish, French, German, Italian, Portuguese or Japanese. Is a
-  translation off? They are plain text files in [app/lang](app/lang).
+  translation off? They are plain text files in [app/lang](app/lang), and in [pc/lang](pc/lang) for the computer.
 
 ## What you need
 
@@ -81,7 +81,7 @@ the two.
 **Resume for PC** brings the same saves to the [Azahar](https://azahar-emu.org) emulator, and the other way round: play on
 the 3DS, and carry on from the same point on the computer. It uses the same account, finds your games, and has a button to play them.
 
-<p align="center"><a href="https://github.com/Alexeido/resume-3ds/releases?q=pc-v&expanded=true"><b>Download it for Windows or Linux</b></a> · <a href="docs/pc.md">How it works</a></p>
+<p align="center"><a href="https://github.com/Alexeido/resume-3ds/releases/latest"><b>Download it for Windows or Linux</b></a> · <a href="docs/pc.md">How it works</a></p>
 
 It is even newer than the console app, so it has been tried on very few computers. It doesn't bring any games or keys.
 

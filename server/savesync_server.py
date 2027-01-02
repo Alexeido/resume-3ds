@@ -258,6 +258,12 @@ class Store:
             self.db.execute("DELETE FROM devices WHERE id=?", (old["id"],))
             return True
 
+    def remove(self, user_id, dev_id):
+        """Its key goes with it: from this moment it can neither read nor save. Its saves stay."""
+        with self.lock, self.db:
+            if self.db.execute("DELETE FROM devices WHERE id=? AND user_id=?", (dev_id, user_id)).rowcount:
+                self.db.execute("DELETE FROM library WHERE device=?", (dev_id,))
+
     def set_library(self, dev, text):
         """What a console has installed: "TITLEID 0|1 name_in_hex" per line."""
         rows = []
@@ -693,12 +699,14 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 raise Reject(400, "peticion") from None
             return 200, b"ok\n"
-        if self.command == "POST" and url.path in ("/v1/hw", "/v1/adopt"):
+        if self.command == "POST" and url.path in ("/v1/hw", "/v1/adopt", "/v1/remove"):
             word = data.decode("ascii", "replace")
             if not re.fullmatch(r"[0-9a-f]{16}", word):
                 raise Reject(400, "peticion")
             if url.path == "/v1/hw":  # a fingerprint of the hardware, to recognise it if it ever comes back empty
                 self.store.run("UPDATE devices SET hw=? WHERE id=?", word, dev["id"])
+            elif url.path == "/v1/remove":
+                self.store.remove(dev["user_id"], word)
             elif not self.store.adopt(dev, word):
                 raise Reject(409, "esa consola ya no esta")
             return 200, b"ok\n"
@@ -813,8 +821,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/codigo":
             s["code"] = self.store.new_code(uid)
         elif path == "/revocar":
-            if self.store.run("DELETE FROM devices WHERE id=? AND user_id=?", form.get("id", ""), uid):
-                self.store.run("DELETE FROM library WHERE device=?", form["id"])
+            self.store.remove(uid, form.get("id", ""))
         elif path == "/quitar" and TID_RE.match(tid):
             self.store.run("UPDATE games SET selected=0 WHERE tid=? AND user_id=?", tid, uid)
         elif path == "/volver" and TID_RE.match(tid) and re.fullmatch(r"\d{1,9}", form.get("v", "")):

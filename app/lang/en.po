@@ -277,6 +277,51 @@ msgstr "With autostart, saves download when you turn the console on and upload w
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "Setup will wait until the next time you open the app."
 
+msgid "Cerrando sesión..."
+msgstr "Signing out..."
+
+msgid "Quitando el equipo..."
+msgstr "Removing the device..."
+
+msgid "¿Cerrar sesión en esta consola?"
+msgstr "Sign out on this console?"
+
+msgid "Cerrar sesión"
+msgstr "Sign out"
+
+msgid "Dejará de sincronizar y saldrá de la lista de tus equipos.\n\nTus partidas no se borran, ni aquí ni en la nube."
+msgstr "It will stop syncing and leave the list of your devices.\n\nYour saves aren't deleted, here or in the cloud."
+
+msgid "¿Quitar %s?"
+msgstr "Remove %s?"
+
+msgid "Quitar"
+msgstr "Remove"
+
+msgid "Dejará de sincronizar. Sus partidas no se borran."
+msgstr "It will stop syncing. Its saves aren't deleted."
+
+msgid "Si lo has perdido, quita también el permiso de Resume en la web de GitHub."
+msgstr "If you have lost it, also revoke Resume's access on GitHub's website."
+
+msgid "Sesión cerrada. Esta consola sigue en la lista: quítala desde otro equipo."
+msgstr "Signed out. This console is still in the list: remove it from another device."
+
+msgid "Sesión cerrada. Tus partidas siguen aquí."
+msgstr "Signed out. Your saves are still here."
+
+msgid "No se pudo: %s."
+msgstr "Couldn't do it: %s."
+
+msgid "Tu servidor tiene una versión antigua de Resume. Actualízalo para poder quitar equipos."
+msgstr "Your server has an old version of Resume. Update it to be able to remove devices."
+
+msgid "La nube no lo ha aceptado. Inténtalo de nuevo."
+msgstr "The cloud didn't accept it. Try again."
+
+msgid "%s ya no está en tu cuenta."
+msgstr "%s is no longer in your account."
+
 msgid "GitHub ya no permite el acceso a esta consola, o falta el repositorio. Ve a Ajustes, Servidor, GitHub."
 msgstr "GitHub no longer lets this console in, or the repository is gone. Go to Settings, Server, GitHub."
 
@@ -343,6 +388,9 @@ msgstr "Exit"
 msgid "La versión %s se instalará al salir. Vuelve a abrir la app desde el Homebrew Launcher."
 msgstr "Version %s will be in place when you exit. Open the app again from the Homebrew Launcher."
 
+msgid "Esta consola se ha quitado de tu cuenta desde otro equipo. Tus partidas siguen aquí."
+msgstr "This console was removed from your account on another device. Your saves are still here."
+
 msgid "Conectada otra vez con GitHub."
 msgstr "Connected to GitHub again."
 
@@ -363,9 +411,6 @@ msgstr "Save anyway"
 
 msgid "%s: %s.\n\n¿Guardar esta dirección de todas formas?"
 msgstr "%s: %s.\n\nSave this address anyway?"
-
-msgid "No se pudo: %s."
-msgstr "Couldn't do it: %s."
 
 msgid "Ese nombre no es válido."
 msgstr "That name wasn't accepted."
@@ -577,6 +622,12 @@ msgstr "This console"
 msgid "Nombre e imagen"
 msgstr "Name and picture"
 
+msgid "Tus equipos"
+msgstr "Your devices"
+
+msgid "Quitar uno o cerrar sesión"
+msgstr "Remove one or sign out"
+
 msgid "Probar la conexión"
 msgstr "Test the connection"
 
@@ -661,11 +712,20 @@ msgstr "You have %s"
 msgid "Envía el registro de esta consola"
 msgstr "Sends this console's log"
 
+msgid "Esta"
+msgstr "This one"
+
+msgid "Última vez: %s"
+msgstr "Last seen: %s"
+
 msgid "El de la consola"
 msgstr "Same as the console"
 
 msgid "Elegido"
 msgstr "Selected"
+
+msgid "Turquesa"
+msgstr "Turquoise"
 
 msgid "Morado"
 msgstr "Purple"
@@ -681,9 +741,6 @@ msgstr "Orange"
 
 msgid "Amarillo"
 msgstr "Yellow"
-
-msgid "Turquesa"
-msgstr "Turquoise"
 
 msgid "Celeste"
 msgstr "Sky blue"
@@ -1246,6 +1303,9 @@ msgstr "All your official games?"
 msgid "También para los avisos del menú HOME. Si ves algo que mejorar, se corrige en GitHub."
 msgstr "Also for the messages on the HOME Menu. Could a translation be better? Fix it on GitHub."
 
+msgid "Las consolas y los PC que usan tu cuenta. Elige uno para cerrar su sesión y quitarlo de la lista. No se borra ninguna partida."
+msgstr "The consoles and PCs that use your account. Choose one to sign it out and remove it from the list. No save is deleted."
+
 msgid "No hay nada en esta sección"
 msgstr "There is nothing in this section"
 
@@ -1287,9 +1347,6 @@ msgstr "Version %s"
 
 msgid "El módulo está parado"
 msgstr "The module is stopped"
-
-msgid "Tus equipos"
-msgstr "Your devices"
 
 msgid "Tu consola"
 msgstr "Your console"

@@ -34,6 +34,8 @@ slint::include_modules!();
 pub fn log(line: &str) {
     let p = conf::dir().join("log.txt");
     if std::fs::metadata(&p).is_ok_and(|m| m.len() > 256 * 1024) { let _ = std::fs::rename(&p, p.with_file_name("log.old.txt")); }
+    let home = std::env::var(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default(); // it has the user's name, and the log may be sent
+    let line = if home.len() > 3 { line.replace(&home, "~") } else { line.to_owned() };
     if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) { let _ = writeln!(f, "{} {line}", chrono::Local::now().format("%Y-%m-%d %H:%M:%S")); }
 }
 
@@ -67,9 +69,12 @@ fn when(at: u32) -> String {
     use chrono::{Datelike, Timelike};
     let hour = format!("{}:{:02}", d.hour(), d.minute());
     let month = t(["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][d.month0() as usize]);
+    let ja = lang::now() == "ja"; // the other way round, and with no spaces
     match days {
         0 => tf("hoy {}", &[&hour]),
         1 => tf("ayer {}", &[&hour]),
+        _ if ja && d.year() == today.year() => format!("{month}{}日 {hour}", d.day()),
+        _ if ja => format!("{}年{month}{}日", d.year(), d.day()),
         _ if d.year() == today.year() => format!("{} {month}, {hour}", d.day()),
         _ => format!("{} {month} {}", d.day(), d.year()),
     }
@@ -175,6 +180,7 @@ impl Ui {
         app.set_background_on(c.background);
         app.set_autostart(os::autostart());
         app.set_language(lang::now().into());
+        app.set_languages(model(lang::names().map(|(code, name)| Tongue { code: code.into(), name: name.into() }).collect()));
         app.set_program(c.program.unwrap_or_default().into());
         let mut devs = Vec::new();
         for d in &v.devices {
@@ -306,12 +312,20 @@ fn act(ui: &Shared, what: &str, arg: &str) {
         "ask-undo" => question(&app, format!("undo {arg}"), t("¿Volver a la partida anterior?"), t("Se recupera la que había en este PC antes de la última descarga. La de ahora también se guarda."), t("Volver"), false),
         "ask-restore" => { let id = app.get_current(); question(&app, format!("restore {id} {arg}"), tf("¿Recuperar la partida {}?", &[arg]), t("Pasará a ser la última en todos tus equipos. Las demás siguen en el historial."), t("Recuperar"), false) }
         "ask-import" => question(&app, format!("import {arg}"), tf("¿Importar una partida de {}?", &[&name]), t("Sustituirá a la de este PC. Antes se guarda una copia, y podrás volver a ella."), t("Elegir archivo"), false),
-        "ask-disconnect" => question(&app, "disconnect".into(), t("¿Desconectar este PC?"), t("Dejará de sincronizar. Tus partidas no se borran, ni aquí ni en la nube."), t("Desconectar"), true),
+        "ask-disconnect" => question(&app, "disconnect".into(), t("¿Cerrar sesión en este PC?"), t("Dejará de sincronizar y saldrá de la lista de tus equipos. Tus partidas no se borran, ni aquí ni en la nube."), t("Cerrar sesión"), true),
+        "ask-remove" => {
+            let Some(d) = u.view.devices.iter().find(|d| d.id == arg) else { return };
+            let mut text = t("Dejará de sincronizar, y su sesión se cerrará cuando se conecte. Sus partidas no se borran.");
+            if u.view.account.as_ref().is_some_and(|a| !a.repo.is_empty()) { text = format!("{text}\n\n{}", t("Si lo has perdido, quita también el permiso de Resume en la web de GitHub. Después tendrás que volver a entrar en los demás.")); }
+            question(&app, format!("remove {arg}"), tf("¿Quitar {}?", &[&d.name]), text, t("Quitar"), true);
+        }
+        "ask-report" if !app.get_can_report() => question(&app, "by-hand".into(), t("Informar de un error"), t("Se abrirán la página de Resume en GitHub y la carpeta del registro. Adjunta solo el archivo log.txt: los demás son privados."), t("Abrir"), false),
         "ask-report" => question(&app, "report".into(), t("Informar de un error"), t("Se abrirá un informe público en GitHub, con tu usuario y el registro de Resume. No incluye partidas ni contraseñas."), t("Enviar"), false),
         "yes" => {
             let mut w = arg.split(' ');
             let (kind, tid) = (w.next().unwrap_or(""), w.next().and_then(|x| u64::from_str_radix(x, 16).ok()).unwrap_or(0));
             match kind {
+                "remove" => send(Cmd::Remove(arg[7..].into())),
                 "unselect" => send(Cmd::Select(vec![(tid, false)])),
                 "local" => send(Cmd::Choose(tid, "local")),
                 "cloud" => send(Cmd::Choose(tid, "cloud")),
@@ -319,6 +333,7 @@ fn act(ui: &Shared, what: &str, arg: &str) {
                 "restore" => send(Cmd::Restore(tid, w.next().and_then(|v| v.parse().ok()).unwrap_or(0))),
                 "disconnect" => send(Cmd::Disconnect),
                 "report" => send(Cmd::Report),
+                "by-hand" => { os::open(&conf::dir().to_string_lossy()); os::open("https://github.com/Alexeido/resume-3ds/issues/new/choose"); }
                 "import" => { let tx = u.tx.clone(); std::thread::spawn(move || if let Some(p) = rfd::FileDialog::new().add_filter("Resume", &["zip", "sspk"]).pick_file() { let _ = tx.send(Cmd::Import(tid, p)); }); }
                 _ => {}
             }
@@ -445,6 +460,10 @@ fn main() {
     if args.iter().any(|a| a == "--version") { println!("Resume {}", env!("CARGO_PKG_VERSION")); return; }
     let _ = std::fs::create_dir_all(conf::dir());
     lang::set(conf::get().lang.as_deref());
+    std::panic::set_hook(Box::new(|why| { // the program ends after this: it is told the next time
+        log(&format!("cierre inesperado: {}", why.to_string().replace('\n', " ")));
+        let _ = std::fs::write(conf::dir().join(worker::CRASH), "");
+    }));
     if args.iter().any(|a| a == "--uninstall") { return os::uninstall_alone(); }
     #[cfg(feature = "test-hooks")]
     if args.first().is_some_and(|a| a == "hold") { // the tests' emulator
@@ -533,8 +552,8 @@ fn test_mode() {
         let tid = w.get(1).and_then(|x| u64::from_str_radix(x, 16).ok()).unwrap_or(0);
         let num = |i: usize| w.get(i).and_then(|x| x.parse().ok()).unwrap_or(0);
         let _ = tx.send(match w[0] {
-            "sync" => Cmd::Sync, "login" => Cmd::Login, "ready" => Cmd::Ready, "rescan" => Cmd::Rescan, "folder" => Cmd::Folder(w[1].into(), w[2] == "1"), "disconnect" => Cmd::Disconnect, "report" => Cmd::Report, "look" => Cmd::Look, "update" => Cmd::Update,
-            "pair" => Cmd::Pair(w[1].into(), w[2].into()), "me" => Cmd::Me(w[1].into(), w[2].into()), "adopt" => Cmd::Adopt(w[1].into()),
+            "sync" => Cmd::Sync, "login" => Cmd::Login, "ready" => Cmd::Ready, "rescan" => Cmd::Rescan, "folder" => Cmd::Folder(w[1].into(), w[2] == "1"), "disconnect" => Cmd::Disconnect, "report" => Cmd::Report, "crash" => Cmd::Crash, "look" => Cmd::Look, "update" => Cmd::Update,
+            "pair" => Cmd::Pair(w[1].into(), w[2].into()), "me" => Cmd::Me(w[1].into(), w[2].into()), "adopt" => Cmd::Adopt(w[1].into()), "remove" => Cmd::Remove(w[1].into()),
             "select" => Cmd::Select(vec![(tid, w[2] == "1")]),
             "choose" => Cmd::Choose(tid, match w[2] { "local" => "local", "cloud" => "cloud", _ => "undo" }),
             "history" => Cmd::History(tid), "restore" => Cmd::Restore(tid, num(2)), "pin" => Cmd::Pin(tid, num(2), w[3] == "1"),

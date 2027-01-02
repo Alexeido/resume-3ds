@@ -62,10 +62,10 @@ pub fn system() -> String {
 }
 pub fn host() -> String { std::env::var("COMPUTERNAME").unwrap_or_default() }
 pub fn machine() -> String { reg(HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Cryptography", "MachineGuid").unwrap_or_default() }
-pub fn spanish() -> bool {
+pub fn language() -> String {
     let mut b = [0u16; 85];
     unsafe { GetUserDefaultLocaleName(&mut b) };
-    text(&b).starts_with("es")
+    text(&b)
 }
 /// The logo and the shape that suit this computer (pcart.rs).
 pub fn looks() -> (&'static str, &'static str) {
@@ -356,6 +356,7 @@ pub fn fail(text: &str) { unsafe { MessageBoxW(None, &HSTRING::from(text), w!("R
 const CALL: u32 = WM_APP + 1;
 static ASK: Mutex<Option<Sender<Ask>>> = Mutex::new(None);
 static ICON: AtomicIsize = AtomicIsize::new(0); // the window behind the icon
+static DOT: AtomicIsize = AtomicIsize::new(0);  // the picture with the dot, while it has it
 static AGAIN: AtomicU32 = AtomicU32::new(0);    // the bar has restarted: put the icon back
 
 fn wide<const N: usize>(s: &str) -> [u16; N] {
@@ -371,8 +372,26 @@ fn picture(big: bool) -> HICON {
         LoadImageW(Some(me.into()), PCWSTR(1 as *const u16), IMAGE_ICON, GetSystemMetrics(x), GetSystemMetrics(y), LR_SHARED).map(|h| HICON(h.0)).unwrap_or_default()
     }
 }
+/// The icon with its dot, or without it (tray::paint).
+pub fn dot(size: u8) {
+    let h = ICON.load(Relaxed);
+    let new = if size == 0 { None } else { dotted(size) };
+    let old = DOT.swap(new.map_or(0, |i| i.0 as isize), Relaxed);
+    if h != 0 { shell(HWND(h as *mut c_void), NIM_MODIFY, None); }
+    if old != 0 { unsafe { let _ = DestroyIcon(HICON(old as *mut c_void)); } }
+}
+fn dotted(size: u8) -> Option<HICON> {
+    let (w, h) = unsafe { (GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON)) };
+    let i = image::load_from_memory(include_bytes!("../../ui/icons/tray.png")).ok()?;
+    let mut i = i.resize_exact(w as u32, h as u32, image::imageops::FilterType::CatmullRom).into_rgba8();
+    crate::tray::paint(&mut i, size);
+    let mut png = std::io::Cursor::new(Vec::new());
+    i.write_to(&mut png, image::ImageFormat::Png).ok()?;
+    unsafe { CreateIconFromResourceEx(png.get_ref(), true, 0x0003_0000, w, h, LR_DEFAULTCOLOR) }.ok()
+}
 fn shell(h: HWND, what: NOTIFY_ICON_MESSAGE, say: Option<(&str, &str)>) -> bool {
-    let mut n = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: h, uID: 1, uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP, uCallbackMessage: CALL, hIcon: picture(false), szTip: wide("Resume"), ..Default::default() };
+    let small = match DOT.load(Relaxed) { 0 => picture(false), i => HICON(i as *mut c_void) };
+    let mut n = NOTIFYICONDATAW { cbSize: size_of::<NOTIFYICONDATAW>() as u32, hWnd: h, uID: 1, uFlags: NIF_MESSAGE | NIF_ICON | NIF_TIP, uCallbackMessage: CALL, hIcon: small, szTip: wide("Resume"), ..Default::default() };
     if let Some((title, text)) = say {
         n.uFlags |= NIF_INFO;
         n.szInfoTitle = wide(title);
@@ -555,4 +574,10 @@ mod tests {
         for ok in ["main", "b ñ", "save0.bin", "console", "COM", "COM12", ".x"] { assert!(super::valid_name(ok), "{ok}"); }
         for bad in ["a:b", "C:", "nul", "CON.txt", "com1", "a.", "a ", "a\\b", "x?", "a\u{1}"] { assert!(!super::valid_name(bad), "{bad}"); }
     }
+}
+
+#[cfg(test)]
+mod icon_tests {
+    #[test]
+    fn the_icon_takes_its_dot() { for size in [1, 2] { assert!(super::dotted(size).is_some()); } super::dot(2); super::dot(1); super::dot(0); }
 }

@@ -277,6 +277,51 @@ msgstr "自動起動をオンにすると、電源を入れたときにダウン
 msgid "La configuración queda para la próxima vez que abras la app."
 msgstr "設定の続きは、次にアプリを開いたときに行います。"
 
+msgid "Cerrando sesión..."
+msgstr "サインアウト中..."
+
+msgid "Quitando el equipo..."
+msgstr "デバイスを削除中..."
+
+msgid "¿Cerrar sesión en esta consola?"
+msgstr "この本体でサインアウトしますか？"
+
+msgid "Cerrar sesión"
+msgstr "サインアウト"
+
+msgid "Dejará de sincronizar y saldrá de la lista de tus equipos.\n\nTus partidas no se borran, ni aquí ni en la nube."
+msgstr "同期をやめ、デバイスの一覧からなくなります。\n\nセーブデータは、ここからもクラウドからも消えません。"
+
+msgid "¿Quitar %s?"
+msgstr "%sを削除しますか？"
+
+msgid "Quitar"
+msgstr "削除"
+
+msgid "Dejará de sincronizar. Sus partidas no se borran."
+msgstr "同期をやめます。セーブデータは消えません。"
+
+msgid "Si lo has perdido, quita también el permiso de Resume en la web de GitHub."
+msgstr "なくした場合は、GitHubのサイトでResumeの許可も取り消してください。"
+
+msgid "Sesión cerrada. Esta consola sigue en la lista: quítala desde otro equipo."
+msgstr "サインアウトしました。この本体はまだ一覧にあります。ほかのデバイスから削除してください。"
+
+msgid "Sesión cerrada. Tus partidas siguen aquí."
+msgstr "サインアウトしました。セーブデータは残っています。"
+
+msgid "No se pudo: %s."
+msgstr "できませんでした: %s。"
+
+msgid "Tu servidor tiene una versión antigua de Resume. Actualízalo para poder quitar equipos."
+msgstr "サーバーのResumeが古いバージョンです。デバイスを削除するには更新してください。"
+
+msgid "La nube no lo ha aceptado. Inténtalo de nuevo."
+msgstr "クラウドに受け付けられませんでした。もう一度お試しください。"
+
+msgid "%s ya no está en tu cuenta."
+msgstr "%sをアカウントから削除しました。"
+
 msgid "GitHub ya no permite el acceso a esta consola, o falta el repositorio. Ve a Ajustes, Servidor, GitHub."
 msgstr "GitHubがこの本体を受けつけないか、リポジトリがありません。設定→サーバー→GitHubを開いてください。"
 
@@ -343,6 +388,9 @@ msgstr "終了"
 msgid "La versión %s se instalará al salir. Vuelve a abrir la app desde el Homebrew Launcher."
 msgstr "バージョン%sは終了すると有効になります。Homebrew Launcherからもう一度開いてください。"
 
+msgid "Esta consola se ha quitado de tu cuenta desde otro equipo. Tus partidas siguen aquí."
+msgstr "ほかのデバイスで、この本体がアカウントから削除されました。セーブデータは残っています。"
+
 msgid "Conectada otra vez con GitHub."
 msgstr "GitHubにもう一度接続しました。"
 
@@ -363,9 +411,6 @@ msgstr "それでも保存"
 
 msgid "%s: %s.\n\n¿Guardar esta dirección de todas formas?"
 msgstr "%s: %s。\n\nそれでもこのアドレスを保存しますか?"
-
-msgid "No se pudo: %s."
-msgstr "できませんでした: %s。"
 
 msgid "Ese nombre no es válido."
 msgstr "その名前は使えませんでした。"
@@ -577,6 +622,12 @@ msgstr "この本体"
 msgid "Nombre e imagen"
 msgstr "名前と絵"
 
+msgid "Tus equipos"
+msgstr "デバイス一覧"
+
+msgid "Quitar uno o cerrar sesión"
+msgstr "削除、サインアウト"
+
 msgid "Probar la conexión"
 msgstr "接続をテストする"
 
@@ -661,11 +712,20 @@ msgstr "今のバージョン: %s"
 msgid "Envía el registro de esta consola"
 msgstr "この本体のログを送信します"
 
+msgid "Esta"
+msgstr "この本体"
+
+msgid "Última vez: %s"
+msgstr "最終確認: %s"
+
 msgid "El de la consola"
 msgstr "本体と同じ"
 
 msgid "Elegido"
 msgstr "選択中"
+
+msgid "Turquesa"
+msgstr "ターコイズ"
 
 msgid "Morado"
 msgstr "むらさき"
@@ -681,9 +741,6 @@ msgstr "オレンジ"
 
 msgid "Amarillo"
 msgstr "黄色"
-
-msgid "Turquesa"
-msgstr "ターコイズ"
 
 msgid "Celeste"
 msgstr "水色"
@@ -1246,6 +1303,9 @@ msgstr "公式ゲームをすべて同期?"
 msgid "También para los avisos del menú HOME. Si ves algo que mejorar, se corrige en GitHub."
 msgstr "HOMEメニューのお知らせにも使います。訳の改善はGitHubでお願いします。"
 
+msgid "Las consolas y los PC que usan tu cuenta. Elige uno para cerrar su sesión y quitarlo de la lista. No se borra ninguna partida."
+msgstr "アカウントを使っている本体とPCです。選ぶと、サインアウトさせて一覧から削除できます。セーブデータは消えません。"
+
 msgid "No hay nada en esta sección"
 msgstr "ここには何もありません"
 
@@ -1287,9 +1347,6 @@ msgstr "バージョン %s"
 
 msgid "El módulo está parado"
 msgstr "モジュールは停止中です"
-
-msgid "Tus equipos"
-msgstr "あなたの機器"
 
 msgid "Tu consola"
 msgstr "あなたの本体"

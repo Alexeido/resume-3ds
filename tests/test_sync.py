@@ -604,7 +604,14 @@ def comeback(srv, data):
     new.write(A, V2); eq(new.sync(), OK, new.out); eq(new.state(A), ("O", 2, 2))
     # The old entry can no longer save anything, and nothing of what it had is touched.
     old.write(A, {"main": b"tarde"}); eq(old.sync() % 100, AUTH); eq(old.read(A), {"main": b"tarde"}); eq(new.sync(), OK); eq(new.read(A), V2)
-    # Another user's consoles can't be taken.
+    # One is removed from another console: its key no longer works, and its save and the others' stay.
+    for bad in (b"", b"xx", ident(new).encode() + b"0"): api(new, "POST", "/v1/remove", bad, 400)
+    gone = join("perdida"); gone.ok() if hasattr(gone, "ok") else eq(gone.sync(), OK, gone.out); n = len(view(new)[0])
+    api(new, "POST", "/v1/remove", ident(gone).encode()); api(new, "POST", "/v1/remove", ident(gone).encode()); eq(len(view(new)[0]), n - 1)
+    before = gone.read(A); eq(gone.sync() % 100, AUTH); eq(gone.read(A), before); eq(new.sync(), OK, new.out)
+    # It can also leave by itself. Another user's consoles can't be removed or taken.
+    last = join("adios"); api(last, "POST", "/v1/remove", ident(last).encode()); eq((len(view(new)[0]), last.sync() % 100), (n - 1, AUTH))
+    api(new, "POST", "/v1/remove", ident(Console("salon")).encode()); eq(Console("salon").sync() % 100 != AUTH, True)
     api(new, "POST", "/v1/adopt", ident(Console("salon")).encode(), 409)
 
 

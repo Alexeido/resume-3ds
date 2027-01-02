@@ -16,6 +16,12 @@ server's files and the repository's), so that updating never loses anything.
 
 The program for PC has [its own page](pc.md).
 
+## Issues
+
+`.github/labels.py` labels each new issue (3DS or PC, which kind, report or idea) from what the programs and the forms in
+`.github/ISSUE_TEMPLATE` write. If the text of a report or of the form changes, it has to change too. For the ones that have
+no labels: Actions, *Labels*, *Run workflow*.
+
 ## Releasing
 
 One release for everything, as most projects do: the consoles, Windows, Linux and the server. The console app's number is
