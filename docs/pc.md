@@ -33,7 +33,7 @@ ask for keys.
 
 **In the background.** By default Resume only works while its window is open. In *Settings* you can have it stay
 next to the clock when you close it, and open with the computer. In that mode it loads no window at all, and takes up
-3 or 4 MB of memory. GNOME needs the *AppIndicator* extension to show the icon; without it, open Resume again from the
+2 to 4 MB of memory. GNOME needs the *AppIndicator* extension to show the icon; without it, open Resume again from the
 menu. While a save is being uploaded or downloaded, the icon has a turquoise dot.
 
 **New versions.** Once a day, Resume looks on GitHub for a newer version, and lets you know. *Update Resume* downloads it,
