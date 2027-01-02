@@ -89,6 +89,7 @@ bool plRename(const char *a, const char *b)
     // As on the 3DS: deleting and renaming are two steps.
     if (!step()) return false;
     unlink(sd(b));
+    if (getenv("SIM_GAP")) usleep((useconds_t)atoi(getenv("SIM_GAP")) * 1000); // a slow card
     return step() && rename(sd(a), sd(b)) == 0;
 }
 

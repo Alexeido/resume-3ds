@@ -3,7 +3,7 @@ use crate::azahar::{FAMILY, Running, is_emulator};
 use crate::{conf, lang::t, log, tray::Ask};
 use std::ffi::c_void;
 use std::fs;
-use std::os::windows::process::CommandExt;
+use std::os::windows::{io::AsRawHandle, process::CommandExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Mutex;
@@ -291,7 +291,13 @@ pub fn become_(hidden: bool) {
     let mut c = Command::new(me);
     if hidden { c.arg("--background"); }
     match c.args(["--after", &std::process::id().to_string()]).spawn() {
-        Ok(p) => unsafe { let _ = AllowSetForegroundWindow(p.id()); },
+        Ok(p) => unsafe {
+            // The door is also the new one's from now on, even if this one ends before it has begun.
+            if let Some((show, quit)) = *DOOR.lock().unwrap() {
+                for n in [show, quit] { let _ = DuplicateHandle(GetCurrentProcess(), event(n), HANDLE(p.as_raw_handle()), &mut HANDLE::default(), 0, false, DUPLICATE_SAME_ACCESS); }
+            }
+            let _ = AllowSetForegroundWindow(p.id());
+        },
         Err(e) => log(&format!("no se pudo cambiar de modo: {e}")),
     }
 }
@@ -299,6 +305,8 @@ pub fn become_(hidden: bool) {
 pub fn start(args: &[String]) {
     if args.iter().any(|a| a == "--version") { unsafe { let _ = AttachConsole(ATTACH_PARENT_PROCESS); } }
     if let Some(pid) = args.iter().position(|a| a == "--after").and_then(|i| args.get(i + 1)).and_then(|p| p.parse().ok()) {
+        #[cfg(feature = "test-hooks")]
+        if let Some(ms) = std::env::var("RESUME_SLOW").ok().and_then(|v| v.parse().ok()) { std::thread::sleep(std::time::Duration::from_millis(ms)); } // a busy computer
         take_door(); // shared with the one that is leaving, so that nobody gets in between
         if let Ok(p) = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }.map(Handle) { unsafe { WaitForSingleObject(p.0, 25_000); } }
     }

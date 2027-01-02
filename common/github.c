@@ -112,8 +112,11 @@ bool ghLoadTokens(void)
     PlFile f;
     uint32_t n;
     if (s_unsaved) { ghSaveTokens(); return true; }
-    if (!plOpenRead(GH_TOKEN_FILE, &f, &n)) return false;
-    bool ok = n < sizeof(b) && plRead(f, 0, b, n);
+    // Replacing it is deleting and renaming: in between, or if the console is turned off right there, it is
+    // in the other one, already whole. And the third time, because it may have just been renamed.
+    bool other = false;
+    if (!plOpenRead(GH_TOKEN_FILE, &f, &n) && !(other = plOpenRead(GH_TOKEN_FILE ".new", &f, &n)) && !plOpenRead(GH_TOKEN_FILE, &f, &n)) return false;
+    bool ok = n < sizeof(b) && plRead(f, 0, b, n) && (!other || (n && b[n - 1] == '\n'));
     plClose(f);
     const char *p = b, *end = b + n;
     ok = ok && ssWord(&p, end, g_ghClient, sizeof(g_ghClient)) && ssWord(&p, end, g_ghAccess, sizeof(g_ghAccess)) &&
@@ -138,6 +141,7 @@ bool ghSaveTokens(void)
 
 void ghSignOut(void)
 {
+    plDelete(GH_TOKEN_FILE ".new");
     plDelete(GH_TOKEN_FILE);
     memset(g_ghAccess, 0, sizeof(g_ghAccess));
     memset(g_ghRefresh, 0, sizeof(g_ghRefresh));
@@ -183,7 +187,7 @@ static SsResult renew(void)
         if (!ghSaveTokens()) plLog("no se pudo guardar el permiso de GitHub en la SD");
         return SS_OK;
     }
-    for (int i = 0; i < 4 && !s_unsaved; i++) {
+    for (int i = 0; i < 8 && !s_unsaved; i++) { // with slow Wi-Fi it takes a while
         if (!nap(700)) return SS_CANCELLED;
         if (ghLoadTokens() && strcmp(old, g_ghAccess) != 0) return SS_OK;
     }

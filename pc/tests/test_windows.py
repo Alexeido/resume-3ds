@@ -18,7 +18,7 @@ for d in (DATA, USER / "sdmc", USER / "config", ROMS, LOCAL):
 (USER / "config/qt-config.ini").write_text(f"[UI]\nPaths\\gamedirs\\1\\path={win(ROMS.as_posix())}\n", encoding="utf-8")
 (ROMS / "x.cxi").write_bytes(rom("0004000000055D00", "X"))
 (ROMS / "cosa.3dsx").write_bytes(b"3DSX" + bytes(5000))
-ENV = {**os.environ, "RESUME_DATA": win(DATA), "RESUME_APPDATA": win(ROAMING), "RESUME_LOCALAPPDATA": win(LOCAL), "RESUME_NO_KEYRING": "1", "RESUME_GH": "9"}
+ENV = {**os.environ, "RESUME_DATA": win(DATA), "RESUME_APPDATA": win(ROAMING), "RESUME_LOCALAPPDATA": win(LOCAL), "RESUME_NO_KEYRING": "1", "RESUME_SLOW": "1500", "RESUME_GH": "9"}
 run = lambda *a, exe=EXE: subprocess.Popen([*WINE, exe, *a], env=ENV)
 running = lambda: subprocess.run([*WINE, "tasklist", "/fi", "imagename eq Resume.exe", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="replace").stdout.count("Resume.exe")
 
@@ -72,7 +72,9 @@ def main():
     assert run("--background").wait(20) == 0
     assert running() == 1
     n = log().count("iniciado")
-    for p in [run() for _ in range(3)]:  # impatient: it still ends up being only one
+    # Impatient, also while one is leaving and the other hasn't begun: it still ends up being only one.
+    more = [(time.sleep(0.25), run())[1] for _ in range(12)]
+    for p in more:
         assert p.wait(20) == 0
     until(lambda: log().count("iniciado") == n + 1)  # it has become the one with the window
     time.sleep(3)

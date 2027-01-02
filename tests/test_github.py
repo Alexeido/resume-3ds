@@ -137,16 +137,19 @@ def tokens():
         if n[0] == 1: gh.access.clear(); n[0] = 2
     gh.before = expire; x.ok(); gh.before = None; eq(x.state(A), ("O", 2, 2)); eq(repo.log[-1].endswith("from Salón"), True)
     # The module and the app at once: the renewal only works for one, and neither is locked out.
-    for _ in range(4):
+    for gap in ("0", "0", "300", "300"):
         gh.access.clear()
         with ThreadPoolExecutor(3) as ex:
             eq(list(ex.map(lambda i: subprocess.run([SIM, "api", "GET", "/v1/whoami"], capture_output=True,
-               env={"SIM_ROOT": str(x.root), "SIM_GITHUB": str(gh.port)}).returncode, range(3))), [OK] * 3)
+               env={"SIM_ROOT": str(x.root), "SIM_GITHUB": str(gh.port), "SIM_GAP": gap}).returncode if not time.sleep(i * 0.15) else 0, range(6))), [OK] * 6)
     # A game is opened at any point of the renewal: the token, which is only given once, isn't lost.
     cut = 0
     for i in range(1, 40):
         gh.access.clear(); cut += x.sync(SIM_CANCEL=i) != OK; gh.access.clear(); x.ok()
     assert cut > 5, cut
+    # Another one is replacing it, or the console was turned off right then: between deleting and renaming.
+    f = x.sd / "github.txt"; f.rename(x.sd / "github.txt.new"); x.ok(); gh.access.clear(); x.ok(); assert f.exists()
+    (x.sd / "github.txt.new").write_text("Iv23prueba ghu_a gh"); f.rename(x.sd / "a"); eq(x.sync() % 100, AUTH); (x.sd / "a").rename(f); x.ok()
     # No renewal possible: the user is told, and after signing in again it is still the same console.
     gh.access.clear(); gh.refresh.clear(); eq(x.sync() % 100, AUTH); assert "NEWS 2" in x.out
     cfg = (x.sd / "server.txt").read_text(); x.join(); eq((x.sd / "server.txt").read_text(), cfg); x.ok(); eq(x.state(A), ("O", 2, 2))
