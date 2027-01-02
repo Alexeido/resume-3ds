@@ -1,3 +1,3 @@
-version 0.1.5
-release pc-v0.1.5
-c2fcf34d8137ab411008c4c7486f849db131a84696b0da97bdc0c20008b83f9f  resume-0.1.5-windows-x86_64.zip
+version 0.5.7
+release v0.5.7
+467ded6255525c61bd188228612e39d1ca9d192e6a0fbe3cbefd39b4cc82983d  resume-0.5.7-windows-x86_64.zip
