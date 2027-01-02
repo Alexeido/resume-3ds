@@ -134,5 +134,6 @@ int rs_pair(const char *address, const char *code, const char *name)
 int rs_pack(uint64_t tid, const char *out) { PackInfo i; return packCreate(tid, out, &i); }
 int rs_pack_check(uint64_t tid, const char *path) { PackInfo i; return packCheck(tid, path, &i); }
 void rs_hmac(const void *key, size_t klen, const void *data, size_t len, uint8_t out[32]) { hmacSha256(key, klen, data, len, out); }
+void rs_sha256(const void *data, size_t len, uint8_t out[32]) { Sha256 c; sha256Init(&c); sha256Update(&c, data, len); sha256Final(&c, out); }
 int rs_put(uint64_t tid, const char *pack) { return ssPut(tid, pack); }
-int rs_report(const char *about, int *status, uint32_t *number) { return reportSend(&s_cfg, about, status, number); }
+int rs_report(const char *about, int *status, uint32_t *number) { return reportSend(&s_cfg, about, NULL, status, number); }

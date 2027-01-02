@@ -236,7 +236,16 @@ unsafe extern "C" fn netRecv(buf: *mut c_void, cap: u32, got: *mut u32) -> c_int
     r.err().unwrap_or(OK)
 }
 
-/// A public file over HTTPS, on its own connection. Only for the icons: small, and nothing depends on them.
+/// The tests' GitHub, which is also every other site.
+#[cfg(feature = "test-hooks")]
+pub static FAKE: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
+fn site(host: &str) -> Result<Conn, c_int> {
+    #[cfg(feature = "test-hooks")]
+    if FAKE.load(Relaxed) != 0 { return Conn::open("127.0.0.1", FAKE.load(Relaxed), 0); }
+    Conn::open(host, 443, 2)
+}
+
+/// Public files over HTTPS, on their own connection. Only for the icons: small, and nothing depends on them.
 pub fn fetch(host: &str, paths: &[String], max: usize, mut each: impl FnMut(usize, Option<Vec<u8>>)) {
     let mut conn: Option<Conn> = None;
     for (i, path) in paths.iter().enumerate() {
@@ -244,38 +253,57 @@ pub fn fetch(host: &str, paths: &[String], max: usize, mut each: impl FnMut(usiz
         let mut body = None;
         for _ in 0..2 { // a kept connection may have been closed meanwhile
             let reused = conn.is_some();
-            if conn.is_none() { conn = Conn::open(host, 443, 2).ok(); }
+            if conn.is_none() { conn = site(host).ok(); }
             let Some(c) = &mut conn else { return };
-            match get(c, host, path, max) {
-                Ok((b, keep)) => { body = b; if !keep { conn = None; } break; }
-                Err(()) => { conn = None; if !reused { break; } }
+            match get(c, host, path, max, &mut |_, _| {}) {
+                Ok(a) => { body = a.body.filter(|_| a.status == 200); if !a.keep { conn = None; } break; }
+                Err(_) => { conn = None; if !reused { break; } }
             }
         }
         each(i, body);
     }
 }
 
-fn get(c: &mut Conn, host: &str, path: &str, max: usize) -> Result<(Option<Vec<u8>>, bool), ()> {
+/// One public file of GitHub's, wherever it sends us within its own sites. `progress`: so much, of so much.
+pub fn download(host: &str, path: &str, max: usize, progress: &mut dyn FnMut(usize, usize)) -> Result<(u32, Vec<u8>), c_int> {
+    let (mut host, mut path) = (host.to_owned(), path.to_owned());
+    for _ in 0..5 {
+        let a = get(&mut site(&host)?, &host, &path, max, progress)?;
+        if !(300..400).contains(&a.status) {
+            return match a.body { Some(b) => Ok((a.status, b)), None if a.status != 200 => Ok((a.status, Vec::new())), None => Err(failed("receive", "unexpected length")) };
+        }
+        let to = a.to.unwrap_or_default();
+        let next = to.strip_prefix("https://").and_then(|u| u.split_once('/')).filter(|(h, _)| ["github.com", "api.github.com"].contains(h) || h.ends_with(".githubusercontent.com"));
+        let Some((h, p)) = next else { return Err(failed("receive", "sent to another site")) };
+        (host, path) = (h.to_owned(), format!("/{p}"));
+    }
+    Err(failed("receive", "sent around in circles"))
+}
+
+struct Answer { status: u32, body: Option<Vec<u8>>, to: Option<String>, keep: bool }
+fn get(c: &mut Conn, host: &str, path: &str, max: usize, progress: &mut dyn FnMut(usize, usize)) -> Result<Answer, c_int> {
     let ask = format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: Resume\r\nAccept: */*\r\n\r\n");
-    if c.send(ask.as_bytes()) != OK { return Err(()); }
+    match c.send(ask.as_bytes()) { OK => {} e => return Err(e) }
     let (mut all, mut buf) = (Vec::new(), [0u8; 8192]);
     let head = loop {
         if let Some(p) = all.windows(4).position(|w| w == b"\r\n\r\n") { break p + 4; }
-        let n = c.recv(&mut buf).map_err(|_| ())?;
-        if n == 0 || all.len() > 65536 { return Err(()); }
+        let n = c.recv(&mut buf)?;
+        if n == 0 || all.len() > 65536 { return Err(failed("receive", "closed")); }
         all.extend_from_slice(&buf[..n]);
     };
-    let text = String::from_utf8_lossy(&all[..head]).to_ascii_lowercase();
-    let status = text.split(' ').nth(1).and_then(|s| s.parse::<u32>().ok()).ok_or(())?;
-    let field = |k: &str| text.lines().find_map(|l| l.strip_prefix(k).map(|v| v.trim().to_owned()));
-    // These sites always say how long it is; anything else isn't worth the trouble for a picture.
-    let Some(len) = field("content-length:").and_then(|v| v.parse::<usize>().ok()).filter(|&n| n <= max) else { return Ok((None, false)) };
+    let text = String::from_utf8_lossy(&all[..head]).into_owned();
+    let status = text.split(' ').nth(1).and_then(|s| s.parse::<u32>().ok()).ok_or_else(|| failed("receive", "not HTTP"))?;
+    let field = |k: &str| text.lines().filter_map(|l| l.split_once(':')).find(|(n, _)| n.eq_ignore_ascii_case(k)).map(|(_, v)| v.trim().to_owned());
+    let to = field("location");
+    // These sites always say how long it is; anything else isn't worth the trouble.
+    let Some(len) = field("content-length").and_then(|v| v.parse::<usize>().ok()).filter(|&n| n <= max) else { return Ok(Answer { status, body: None, to, keep: false }) };
     let mut body = all.split_off(head);
     while body.len() < len {
-        let n = c.recv(&mut buf).map_err(|_| ())?;
-        if n == 0 { return Err(()); }
+        let n = c.recv(&mut buf)?;
+        if n == 0 { return Err(failed("receive", "closed")); }
         body.extend_from_slice(&buf[..n]);
+        progress(body.len(), len);
     }
     body.truncate(len);
-    Ok(((status == 200).then_some(body), field("connection:").as_deref() != Some("close")))
+    Ok(Answer { status, body: Some(body), to, keep: !field("connection").is_some_and(|v| v.eq_ignore_ascii_case("close")) })
 }

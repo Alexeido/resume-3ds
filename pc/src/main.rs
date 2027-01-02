@@ -13,6 +13,7 @@ mod packzip;
 mod pcart;
 mod plat;
 mod tray;
+mod update;
 mod vault;
 mod worker;
 
@@ -21,7 +22,7 @@ use slint::{Image, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::mpsc::Sender;
@@ -40,7 +41,8 @@ struct Ui {
     app: slint::Weak<App>,
     tx: Sender<Cmd>,
     view: View,
-    icons: HashMap<u64, Option<Image>>,
+    icons: HashMap<(u64, u32), Option<Image>>, // by size too
+    scale: f32,
     arts: HashMap<String, Image>,
     design: pcart::Design,
     picks: Vec<(u64, bool)>,
@@ -92,9 +94,25 @@ fn look(g: &Game, me: &str) -> (i32, String) {
     }
 }
 
+/// The games' icons are only 48 pixels wide. Enlarged as they are, every pixel can be seen; with xBRZ, the filter of the
+/// emulators, lines and edges stay clean.
+fn smooth(from: &Path, px: u32) -> Option<Image> {
+    let mut i = image::open(from).ok()?.to_rgba8();
+    let (w, h) = i.dimensions();
+    if w == 0 || h == 0 || px == 0 { return None; }
+    if px > w && w.max(h) <= 128 {
+        let by = (px.div_ceil(w) + 1).clamp(2, 6);
+        i = image::RgbaImage::from_raw(w * by, h * by, xbrz::scale_rgba(&i, w as usize, h as usize, by as usize))?;
+    }
+    if i.width() != px { i = image::imageops::resize(&i, px, (px * h / w).max(1), image::imageops::FilterType::CatmullRom); }
+    Some(Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(&i, i.width(), i.height())))
+}
+
 impl Ui {
-    fn icon(&mut self, tid: u64) -> Image {
-        self.icons.entry(tid).or_insert_with(|| Image::load_from_path(&conf::dir().join(format!("icons/{tid:016X}.png"))).ok()).clone()
+    /// At the size it is drawn with, in the window's units.
+    fn icon(&mut self, tid: u64, size: f32) -> Image {
+        let px = (size * self.scale).round() as u32;
+        self.icons.entry((tid, px)).or_insert_with(|| smooth(&conf::dir().join(format!("icons/{tid:016X}.png")), px)).clone()
             .unwrap_or_else(|| draw("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 48 48\"><rect width=\"48\" height=\"48\" rx=\"8\" fill=\"#C9D8E6\"/><path d=\"M15 18h18a8 8 0 0 1 7.800 6.600l1 6a4 4 0 0 1-7 3L32 31H16l-2.800 2.600a4 4 0 0 1-7-3l1-6A8 8 0 0 1 15 18z\" fill=\"#fff\"/></svg>"))
     }
     fn art(&mut self, design: &str) -> Image { self.arts.entry(design.to_owned()).or_insert_with(|| draw(&pcart::svg(design))).clone() }
@@ -102,32 +120,38 @@ impl Ui {
     fn my_design(&self) -> String { self.view.me().map(|m| m.design.clone()).filter(|d| d.len() > 1).unwrap_or_else(|| conf::get().design) }
     fn size(n: u32) -> String { if n >= 1 << 20 { format!("{:.1} MB", n as f32 / 1048576.0) } else { format!("{} KB", n.div_ceil(1024)) } }
 
-    fn tab_of(&self, g: &Game) -> usize {
-        if g.selected { return 0; }
+    /// Not synced, and nowhere else.
+    fn only_here(&self, g: &Game) -> bool {
         let me = self.view.account.as_ref().and_then(|a| self.view.devices.iter().position(|d| d.id == a.device));
-        if g.version > 0 || g.on.iter().any(|&d| Some(d) != me) { 1 } else { 2 }
+        !g.selected && g.version == 0 && g.on.iter().all(|&d| Some(d) == me)
+    }
+    /// The first tab is what can be played here; the other two, the account. A save without its game has to be somewhere too.
+    fn in_tab(&self, g: &Game, tab: usize) -> bool {
+        match tab { 0 => g.file.is_some() || g.open || self.only_here(g), 1 => g.selected, _ => !g.selected && !self.only_here(g) }
     }
 
     /// Everything that depends on the page, the tab and the search, and on what the worker says.
     fn refresh(&mut self) {
         let Some(app) = self.app.upgrade() else { return };
         let me = self.my_name();
+        let scale = app.window().scale_factor();
+        if scale != self.scale { self.scale = scale; self.icons.clear(); self.rows.clear(); } // on another screen
         let v = self.view.clone();
         let search = app.get_search().to_lowercase();
         let tab = app.get_tab() as usize;
         let mut counts = [0; 3];
         let mut rows = Vec::new();
         for g in &v.games {
-            let at = self.tab_of(g);
-            counts[at] += 1;
-            if at != tab || !g.name.to_lowercase().contains(&search) { continue; }
+            for (i, n) in counts.iter_mut().enumerate() { *n += self.in_tab(g, i) as i32; }
+            if !self.in_tab(g, tab) || !g.name.to_lowercase().contains(&search) { continue; }
             let (badge, sub) = look(g, &me);
-            rows.push(GameRow { id: format!("{:016X}", g.tid).into(), name: g.name.strip_prefix("The Legend of ").unwrap_or(&g.name).into(), icon: self.icon(g.tid), gray: !g.here || g.early, badge, open: g.open, sub: sub.into() });
+            rows.push(GameRow { id: format!("{:016X}", g.tid).into(), name: g.name.strip_prefix("The Legend of ").unwrap_or(&g.name).into(), icon: self.icon(g.tid, 76.0), gray: g.file.is_none() && !g.open, badge, open: g.open, sub: sub.into() });
         }
-        rows.sort_by_key(|r| r.badge != 4); // what has to be solved, first
+        rows.sort_by_key(|r| (r.badge != 4, tab == 0 && r.gray)); // what has to be solved, first
         if rows != self.rows { app.set_games(model(rows.clone())); self.rows = rows; }
         app.set_counts(model(counts.to_vec()));
         app.set_version(env!("CARGO_PKG_VERSION").into());
+        app.set_update(v.update.as_str().into());
         app.set_account(v.account.as_ref().map(|a| if a.repo.is_empty() { a.host.clone() } else { format!("github.com/{}", a.repo) }).unwrap_or_default().into());
         app.set_can_report(v.account.as_ref().is_some_and(|a| !a.repo.is_empty()));
         app.set_my_name(me.as_str().into());
@@ -140,6 +164,8 @@ impl Ui {
         app.set_failed(v.failed);
         app.set_code(v.code.as_str().into());
         app.set_emulator_open(v.running.emulator);
+        app.set_game_open(!v.running.games.is_empty() || v.running.unsure);
+        app.set_folders(model(v.folders.iter().map(|(p, own)| Folder { path: p.to_string_lossy().as_ref().into(), own: *own }).collect()));
         let open: Vec<&str> = v.games.iter().filter(|g| g.open).map(|g| g.name.as_str()).collect();
         app.set_playing(if open.is_empty() { t("Azahar está abierto") } else { open.join(", ") }.into());
         app.set_emu_name(v.emu.as_ref().map(|e| e.name.as_str()).unwrap_or("").into());
@@ -164,7 +190,7 @@ impl Ui {
         let mut last: Vec<&Game> = v.games.iter().filter(|g| g.version > 0 && g.created > 0).collect();
         last.sort_by_key(|g| std::cmp::Reverse(g.created));
         app.set_has_news(last.iter().any(|g| g.created > c.seen && g.by != me));
-        let news = last.iter().take(60).map(|g| News { id: format!("{:016X}", g.tid).into(), name: g.name.as_str().into(), icon: self.icon(g.tid), text: tf("Partida {}, guardada en {}", &[&g.version.to_string(), &g.by]).into(), when: when(g.created).into(), art: self.art(&g.by_design) }).collect();
+        let news = last.iter().take(60).map(|g| News { id: format!("{:016X}", g.tid).into(), name: g.name.as_str().into(), icon: self.icon(g.tid, 48.0), text: tf("Partida {}, guardada en {}", &[&g.version.to_string(), &g.by]).into(), when: when(g.created).into(), art: self.art(&g.by_design) }).collect();
         app.set_news(model(news));
 
         // The game being looked at.
@@ -173,7 +199,7 @@ impl Ui {
         let (badge, state) = look(g, &me);
         let conflict = g.selected && g.here && matches!(g.state.status, b'C' | b'F');
         app.set_info(GameInfo {
-            id: id.clone(), name: g.name.as_str().into(), icon: self.icon(g.tid), kind: format!("{} · {id}", if g.official { t("Oficial") } else { t("Homebrew u otros") }).into(),
+            id: id.clone(), name: g.name.as_str().into(), icon: self.icon(g.tid, 66.0), kind: format!("{} · {id}", if g.official { t("Oficial") } else { t("Homebrew u otros") }).into(),
             badge, state: state.into(), selected: g.selected, here: g.here, playable: g.file.is_some(), save: g.save, conflict, undo: g.state.backups > 0, cloud: g.version > 0,
             local_when: when(g.local_time).into(), cloud_when: when(if g.saved > 0 { g.saved } else { g.created }).into(), cloud_by: g.by.as_str().into(), cloud_art: self.art(&g.by_design), open: g.open,
         });
@@ -240,11 +266,11 @@ impl Ui {
         let first = self.picks.is_empty();
         let old: HashMap<u64, bool> = self.picks.drain(..).collect();
         // The account's choice counts; what is only here starts chosen if it is official and has a save.
-        let mut list: Vec<(&Game, bool)> = self.view.games.iter().map(|g| (g, if first { g.selected || (self.tab_of(g) == 2 && g.official && g.save) } else { old.get(&g.tid).copied().unwrap_or(g.selected) })).collect();
+        let mut list: Vec<(&Game, bool)> = self.view.games.iter().map(|g| (g, if first { g.selected || (self.only_here(g) && g.official && g.save) } else { old.get(&g.tid).copied().unwrap_or(g.selected) })).collect();
         list.sort_by_key(|(g, on)| (!g.here, !(if first { *on } else { g.save })));
         self.picks = list.iter().map(|(g, on)| (g.tid, *on)).collect();
         let games: Vec<Game> = list.into_iter().map(|(g, _)| g.clone()).collect();
-        let rows = games.iter().enumerate().map(|(i, g)| Pick { id: format!("{:016X}", g.tid).into(), name: g.name.as_str().into(), icon: self.icon(g.tid), on: self.picks[i].1,
+        let rows = games.iter().enumerate().map(|(i, g)| Pick { id: format!("{:016X}", g.tid).into(), name: g.name.as_str().into(), icon: self.icon(g.tid, 42.0), on: self.picks[i].1,
             sub: match (g.save, g.version > 0) { (true, true) => t("Con partida aquí y en la nube"), (true, false) => t("Con partida aquí"), (false, true) => t("Con partida en la nube"), _ => t("Todavía sin partida") }.into() }).collect();
         app.set_picks(model(rows));
     }
@@ -268,7 +294,7 @@ fn act(ui: &Shared, what: &str, arg: &str) {
     match what {
         "sync" => send(Cmd::Sync),
         "open" => { u.view.history = None; u.refresh(); }
-        "go" => { app.set_page(0); if let Some(g) = &game { app.set_tab(u.tab_of(g) as i32); } app.set_search("".into()); app.set_current(arg.into()); u.refresh(); }
+        "go" => { app.set_page(0); if let Some(g) = &game { app.set_tab((0..3).find(|&i| u.in_tab(g, i)).unwrap_or(0) as i32); } app.set_search("".into()); app.set_current(arg.into()); u.refresh(); }
         "seen" => { let last = u.view.games.iter().map(|g| g.created).max().unwrap_or(0); conf::change(|c| c.seen = last); u.refresh(); }
         "select" => send(Cmd::Select(vec![(tid, true)])),
         "ask-unselect" => question(&app, format!("unselect {arg}"), tf("¿Dejar de sincronizar {}?", &[&name]), t("Dejará de sincronizarse en todos tus equipos. No se borra ninguna partida, ni aquí ni en la nube."), t("Dejar de sincronizar"), false),
@@ -304,7 +330,7 @@ fn act(ui: &Shared, what: &str, arg: &str) {
         }
         "history" => send(Cmd::History(tid)),
         "play" => {
-            let program = conf::get().program.or_else(os::guess_program);
+            let program = conf::get().program.filter(|p| azahar::runs(p)).or_else(os::guess_program);
             match (program, game.and_then(|g| g.file)) {
                 (Some(p), Some(f)) => {
                     // First the newest save, and then the game.
@@ -313,6 +339,10 @@ fn act(ui: &Shared, what: &str, arg: &str) {
                 }
                 _ => { u.view.status = (Tone::Warn, t("Resume no sabe cómo abrir Azahar. Elige el programa en Ajustes.")); u.refresh(); }
             }
+        }
+        "close-game" => {
+            u.view.status = if os::close(&u.view.running.pids) { (Tone::Quiet, t("Cerrando el juego. Si Azahar te pregunta, confírmalo en su ventana.")) } else { (Tone::Warn, t("Cierra el juego desde la ventana de Azahar.")) };
+            u.refresh();
         }
         "background" => { conf::change(|c| c.background = arg == "1"); u.refresh(); }
         "autostart" => {
@@ -332,6 +362,8 @@ fn act(ui: &Shared, what: &str, arg: &str) {
         "install-never" => { conf::change(|c| c.no_install = true); u.next(1); }
         "uninstall" => { let r = os::uninstall(); if let Err(e) = r { u.view.status = (Tone::Bad, e.to_string()); } app.set_installed(os::installed()); u.refresh(); }
         "lang" => { lang::set(Some(arg)); u.view.status = Default::default(); conf::change(|c| c.lang = Some(arg.into())); let g = app.global::<Tr>(); g.set_v(g.get_v() + 1); u.rows.clear(); u.refresh(); }
+        "look" => send(Cmd::Look),
+        "update" => send(Cmd::Update),
         "data-folder" => os::open(&conf::dir().to_string_lossy()),
         "use-gh" => send(Cmd::UseGh(arg.into())),
         "login" => { app.set_step(3); send(Cmd::Login); }
@@ -345,6 +377,8 @@ fn act(ui: &Shared, what: &str, arg: &str) {
         "emu-step" => app.set_step(7),
         "emu-ok" => if conf::get().ready { app.set_step(0) } else { u.next(7) },
         "emu-other" => send(Cmd::SetEmu(arg.into())),
+        "add-folder" => { let tx = u.tx.clone(); std::thread::spawn(move || if let Some(p) = rfd::FileDialog::new().pick_folder() { let _ = tx.send(Cmd::Folder(p, true)); }); }
+        "drop-folder" => send(Cmd::Folder(arg.into(), false)),
         "emu-again" => send(Cmd::Rescan),
         "emu-pick" => { let tx = u.tx.clone(); std::thread::spawn(move || if let Some(p) = rfd::FileDialog::new().pick_folder() { let _ = tx.send(Cmd::SetEmu(p)); }); }
         "pick-program" => {
@@ -397,6 +431,7 @@ fn event(ui: &Shared, e: Event) {
                 ("join", false) => if app.get_step() == 3 { app.set_step(2) },
                 ("adopt", true) => u.next(6),
                 ("me", true) => if first { u.next(6) } else { u.editing = false; app.set_step(0) },
+                ("update", true) => { AGAIN.store(true, Relaxed); let _ = slint::quit_event_loop(); }
                 ("disconnect", _) => { u.picks.clear(); app.set_page(0); app.set_current("".into()); u.next(1) }
                 _ => {}
             }
@@ -441,7 +476,7 @@ fn main() {
 
     thread_local! { static UI: RefCell<Option<Shared>> = const { RefCell::new(None) }; }
     let tx = worker::start(|e| { let _ = slint::invoke_from_event_loop(move || UI.with(|u| { let u = u.borrow().clone(); if let Some(u) = u { event(&u, e); } })); });
-    let ui: Shared = Rc::new(RefCell::new(Ui { app: app.as_weak(), tx: tx.clone(), view: View::default(), icons: HashMap::new(), arts: HashMap::new(), design: pcart::Design::guess(), picks: Vec::new(), rows: Vec::new(), editing: false }));
+    let ui: Shared = Rc::new(RefCell::new(Ui { app: app.as_weak(), tx: tx.clone(), view: View::default(), icons: HashMap::new(), scale: 1.0, arts: HashMap::new(), design: pcart::Design::guess(), picks: Vec::new(), rows: Vec::new(), editing: false }));
     UI.with(|u| *u.borrow_mut() = Some(ui.clone()));
 
     { let ui = ui.clone(); app.on_act(move |w, a| act(&ui, &w, &a)); }
@@ -475,10 +510,11 @@ fn main() {
 
     let _ = app.hide();
     tray::finish(&tx);
-    if conf::get().background && !QUIT.load(Relaxed) { os::become_(true); }
+    if AGAIN.load(Relaxed) { os::become_(false); } else if conf::get().background && !QUIT.load(Relaxed) { os::become_(true); }
 }
 
 static QUIT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false); // asked from outside: not even in the background
+static AGAIN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false); // there is a new version in the place of this one
 
 /// For pc/tests: the same worker, without a window. Orders come in through the keyboard, one per line.
 #[cfg(feature = "test-hooks")]
@@ -497,12 +533,13 @@ fn test_mode() {
         let tid = w.get(1).and_then(|x| u64::from_str_radix(x, 16).ok()).unwrap_or(0);
         let num = |i: usize| w.get(i).and_then(|x| x.parse().ok()).unwrap_or(0);
         let _ = tx.send(match w[0] {
-            "sync" => Cmd::Sync, "login" => Cmd::Login, "ready" => Cmd::Ready, "rescan" => Cmd::Rescan, "disconnect" => Cmd::Disconnect, "report" => Cmd::Report,
+            "sync" => Cmd::Sync, "login" => Cmd::Login, "ready" => Cmd::Ready, "rescan" => Cmd::Rescan, "folder" => Cmd::Folder(w[1].into(), w[2] == "1"), "disconnect" => Cmd::Disconnect, "report" => Cmd::Report, "look" => Cmd::Look, "update" => Cmd::Update,
             "pair" => Cmd::Pair(w[1].into(), w[2].into()), "me" => Cmd::Me(w[1].into(), w[2].into()), "adopt" => Cmd::Adopt(w[1].into()),
             "select" => Cmd::Select(vec![(tid, w[2] == "1")]),
             "choose" => Cmd::Choose(tid, match w[2] { "local" => "local", "cloud" => "cloud", _ => "undo" }),
             "history" => Cmd::History(tid), "restore" => Cmd::Restore(tid, num(2)), "pin" => Cmd::Pin(tid, num(2), w[3] == "1"),
             "export" => Cmd::Export(tid, w[2].into()), "import" => Cmd::Import(tid, w[2].into()),
+            "close" => { let pids = last.lock().unwrap().running.pids.clone(); println!("closed {}", os::close(&pids)); continue; }
             "sleep" => { std::thread::sleep(std::time::Duration::from_millis(num(1) as u64)); continue; }
             "view" => { // when the worker has finished with everything before
                 let _ = tx.send(Cmd::Rescan);
@@ -510,9 +547,9 @@ fn test_mode() {
                 let _ = tx.send(Cmd::Wait(t));
                 let _ = done.recv();
                 let v = last.lock().unwrap().clone();
-                println!("view status={:?} busy={:?} account={:?} emu={:?} running={:?}", v.status, v.busy, v.account, v.emu.map(|e| e.user), v.running);
+                println!("view update={:?} status={:?} busy={:?} account={:?} emu={:?} running={:?}", v.update, v.status, v.busy, v.account, v.emu.map(|e| e.user), v.running);
                 for d in &v.devices { println!("device {} {} {} {}", d.id, d.name, d.design, d.hw); }
-                for g in &v.games { println!("game {:016X} {} sel={} here={} save={} v={} by={} open={} base={} early={} mine={} {}", g.tid, g.state.status as char, g.selected as u8, g.here as u8, g.save as u8, g.version, g.by.replace(' ', "_"), g.open as u8, g.state.base, g.early as u8, v.account.as_ref().is_some_and(|a| g.on.iter().any(|&i| v.devices.get(i).is_some_and(|d| d.id == a.device))) as u8, g.name); }
+                for g in &v.games { println!("game {:016X} {} sel={} here={} save={} v={} by={} open={} base={} early={} mine={} play={} {}", g.tid, g.state.status as char, g.selected as u8, g.here as u8, g.save as u8, g.version, g.by.replace(' ', "_"), g.open as u8, g.state.base, g.early as u8, v.account.as_ref().is_some_and(|a| g.on.iter().any(|&i| v.devices.get(i).is_some_and(|d| d.id == a.device))) as u8, g.file.is_some() as u8, g.name); }
                 for m in &v.matches { println!("match {} {}", m.id, m.name); }
                 for h in v.history.iter().flat_map(|h| &h.1) { println!("version {} {} {} {}", h.n, h.by.replace(' ', "_"), h.size, h.pinned as u8); }
                 println!("end");

@@ -343,7 +343,9 @@ extern "C" fn plPlayed(tid: u64) -> u32 { with(|s| s.played.get(&tid).copied().u
 #[unsafe(no_mangle)]
 extern "C" fn plNews(tid: u64, kind: c_int) { with(|s| s.news.push((tid, kind))) }
 #[unsafe(no_mangle)]
-extern "C" fn plLight() { MOVED.fetch_add(1, Relaxed); }
+extern "C" fn plMoved() { MOVED.fetch_add(1, Relaxed); }
+#[unsafe(no_mangle)]
+extern "C" fn plLight(_what: c_int) {}
 #[unsafe(no_mangle)]
 unsafe extern "C" fn plTitleName(tid: u64, out: *mut c_char, cap: u32) -> bool {
     let Some(name) = with(|s| {
@@ -361,6 +363,10 @@ extern "C" fn plNetUp() -> bool { true }
 extern "C" fn plNetDown() {}
 #[unsafe(no_mangle)]
 extern "C" fn plServerAlive() {}
+#[unsafe(no_mangle)]
+extern "C" fn plTired(_tid: u64, _version: u32) -> c_int { 0 }
+#[unsafe(no_mangle)]
+extern "C" fn plOutcome(_tid: u64, _version: u32, _r: c_int) {}
 #[unsafe(no_mangle)]
 extern "C" fn plAppEpoch() -> u32 { EPOCH.load(Relaxed) }
 #[unsafe(no_mangle)]

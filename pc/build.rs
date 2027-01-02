@@ -3,8 +3,10 @@ use std::path::Path;
 fn main() {
     let root = Path::new("..");
     let common = ["engine", "folder", "github", "github_app", "http", "pack", "proto", "savesync", "sha256", "state"];
+    const REPO: &str = "Alexeido/resume-3ds";
+    println!("cargo:rustc-env=APP_REPO={REPO}");
     let mut c = cc::Build::new();
-    c.include(root.join("common")).include(root.join("app/source")).define("SS_PC", None).define("APP_REPO", "\"Alexeido/resume-3ds\"").define("_GNU_SOURCE", None).define("__USE_MINGW_ANSI_STDIO", "1").std("gnu11");
+    c.include(root.join("common")).include(root.join("app/source")).define("SS_PC", None).define("APP_REPO", format!("\"{REPO}\"").as_str()).define("_GNU_SOURCE", None).define("__USE_MINGW_ANSI_STDIO", "1").std("gnu11");
     for f in common { c.file(root.join(format!("common/{f}.c"))); }
     c.file(root.join("app/source/report.c")).file("csrc/shim.c").compile("engine");
     for d in ["../common", "../app/source/report.c", "../github.mk", "../server/consoles.json", "../app/icondb.txt", "csrc", "ui", "art"] { println!("cargo:rerun-if-changed={d}"); }

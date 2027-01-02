@@ -126,7 +126,7 @@ pub fn running() -> Running {
     let mut more = unsafe { Process32FirstW(all.0, &mut e) }.is_ok();
     while more {
         let pid = e.th32ProcessID;
-        if is_emulator(&text(&e.szExeFile)) && session(pid) == mine { look(pid, &mut out); }
+        if is_emulator(&text(&e.szExeFile)) && session(pid) == mine { let mut one = Running::default(); look(pid, &mut one); out.join(one, pid); }
         more = unsafe { Process32NextW(all.0, &mut e) }.is_ok();
     }
     out
@@ -153,8 +153,14 @@ fn look(pid: u32, out: &mut Running) {
         if n == 0 || n >= b.len() { continue; }
         // It is opened again by its name: reading from this handle would move the emulator's own place in the file.
         let f = PathBuf::from(text(&b[..n]));
-        if fs::metadata(&f).is_ok_and(|m| m.is_file() && m.len() >= 0x200) { out.has_open(&f, || f.clone()); }
+        if fs::metadata(&f).is_ok_and(|m| m.is_file() && m.len() >= 0x200) { out.has_open(&f, || plain(&f)); }
     }
+}
+
+/// A path as people and other programs write it, without the prefix that Windows gives to the whole ones.
+fn plain(p: &Path) -> PathBuf {
+    let s = p.to_string_lossy();
+    match (s.strip_prefix(r"\\?\UNC\"), s.strip_prefix(r"\\?\")) { (Some(x), _) => format!(r"\\{x}").into(), (_, Some(x)) => x.into(), _ => p.into() }
 }
 
 #[link(name = "ntdll")]
@@ -201,6 +207,32 @@ pub fn play(program: &str, game: Option<&Path>) -> std::io::Result<()> {
     let mut c = Command::new(program);
     if let Some(d) = Path::new(program).parent().filter(|d| d.is_dir()) { c.current_dir(d); }
     c.args(game).spawn().map(|_| ())
+}
+/// As with the X of its window: it saves its settings and, unless told not to, asks first. False: there is no window.
+pub fn close(pids: &[u32]) -> bool {
+    struct Found<'a> { pids: &'a [u32], list: Vec<(HWND, String)> }
+    unsafe extern "system" fn each(w: HWND, to: LPARAM) -> BOOL {
+        let f = unsafe { &mut *(to.0 as *mut Found) };
+        let (mut pid, mut b) = (0, [0u16; 512]);
+        unsafe {
+            GetWindowThreadProcessId(w, Some(&mut pid));
+            if f.pids.contains(&pid) && IsWindowVisible(w).as_bool() && GetWindow(w, GW_OWNER).is_err() { GetWindowTextW(w, &mut b); f.list.push((w, text(&b))); }
+        }
+        true.into()
+    }
+    let mut f = Found { pids, list: Vec::new() };
+    let _ = unsafe { EnumWindows(Some(each), LPARAM(&mut f as *mut Found as isize)) };
+    let Some(w) = crate::azahar::main_window(f.list) else { return false };
+    unsafe {
+        if IsIconic(w).as_bool() { let _ = ShowWindow(w, SW_RESTORE); }
+        // It may have something to ask: to the front, and that it may do so by itself too.
+        let mut pid = 0;
+        GetWindowThreadProcessId(w, Some(&mut pid));
+        let _ = AllowSetForegroundWindow(pid);
+        let _ = SetForegroundWindow(w);
+        let _ = BringWindowToTop(w);
+        PostMessageW(Some(w), WM_CLOSE, WPARAM(0), LPARAM(0)).is_ok()
+    }
 }
 /// One of the console, without its black window.
 pub fn quiet_command(name: &str) -> Command { let mut c = Command::new(name); c.creation_flags(NO_CONSOLE); c }
@@ -271,6 +303,7 @@ pub fn start(args: &[String]) {
         if let Ok(p) = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }.map(Handle) { unsafe { WaitForSingleObject(p.0, 25_000); } }
     }
     let _ = fs::remove_file(program().with_extension("old"));
+    if let Ok(me) = me() { let _ = fs::remove_file(me.with_extension("old")); }
 }
 
 pub fn copy(text: &str) {
@@ -434,7 +467,15 @@ const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const LIST: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Resume";
 fn program() -> PathBuf { data().join(r"Programs\Resume\Resume.exe") }
 fn shortcut() -> PathBuf { roaming().join(r"Microsoft\Windows\Start Menu\Programs\Resume.lnk") }
-fn me() -> std::io::Result<PathBuf> { std::env::current_exe() }
+pub fn me() -> std::io::Result<PathBuf> { std::env::current_exe() }
+pub fn runnable(_: &Path) -> std::io::Result<()> { Ok(()) }
+/// The new one in the place of this one, which is running: it can't be replaced, but it can change its name.
+pub fn swap(new: &Path, me: &Path) -> std::io::Result<()> {
+    let old = me.with_extension("old");
+    let _ = fs::remove_file(&old);
+    rename(me, &old)?;
+    rename(new, me).inspect_err(|_| { let _ = rename(&old, me); })
+}
 fn same(a: &Path, b: &Path) -> bool { fs::canonicalize(a).ok().is_some_and(|a| Some(a) == fs::canonicalize(b).ok()) }
 
 /// Installed, and this same version.

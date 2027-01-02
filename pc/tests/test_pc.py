@@ -2,7 +2,7 @@
 a process called "azahar" that holds the game open, which is how the real one is told apart.
 Usage: test_pc.py RESUME_BUILT_WITH_test-hooks build/simcon_gh
 With the .exe it runs in Wine: the console, which is simulated, only exists for Linux."""
-import os, shutil, struct, subprocess, sys, tempfile, threading, time, zipfile
+import hashlib, io, os, re, shutil, struct, subprocess, sys, tarfile, tempfile, threading, time, zipfile
 from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests"))
@@ -68,7 +68,7 @@ class PC:
         env = {"HOME": str(self.home), "RESUME_DATA": win(self.data), "RESUME_GH": str(self.port), "RESUME_NO_KEYRING": "1", "RESUME_FAST": "1", "LANG": "es_ES.UTF-8", "PATH": "/usr/bin:/bin", **self.more}
         if WINE:
             env = {**os.environ, **env, "HOME": os.environ["HOME"], "RESUME_APPDATA": win(self.home / "roaming"), "LC_ALL": "es_ES.UTF-8", "WINEDEBUG": "-all"}
-        self.p = subprocess.Popen([*WINE, EXE, "test"], env=env, encoding="utf-8", stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.p = subprocess.Popen([*WINE, self.more.get("EXE", EXE), "test"], env=env, encoding="utf-8", stdin=subprocess.PIPE, stdout=subprocess.PIPE)
         self.lines, self.new = [], threading.Condition()
         threading.Thread(target=self.read, args=(self.p,), daemon=True).start()
 
@@ -108,8 +108,7 @@ class PC:
 
     def look(self):
         self.say("view")
-        self.until("view ")
-        self.head = ""
+        self.head = self.until("view ")
         out = {"game": {}, "device": [], "match": [], "version": []}
         end = time.time() + 40
         while True:
@@ -122,8 +121,8 @@ class PC:
                 return out
             k, _, rest = l.partition(" ")
             if k == "game":
-                w = rest.split(" ", 11)
-                out["game"][w[0]] = dict([("state", w[1])] + [x.split("=", 1) for x in w[2:11]], name=w[11])
+                w = rest.split(" ", 12)
+                out["game"][w[0]] = dict([("state", w[1])] + [x.split("=", 1) for x in w[2:12]], name=w[12])
             elif k in out:
                 out[k].append(rest.split(" "))
 
@@ -214,6 +213,90 @@ def own_server():
     finally:
         p.terminate()
         p.wait()
+
+
+def package(version, exe):
+    """As pc/build.sh makes it, with its hash."""
+    name, b = f"resume-{version}-{'windows' if WINE else 'linux'}-x86_64", io.BytesIO()
+    if WINE:
+        with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr(f"{name}/LICENSE.txt", "x" * 700)
+            z.writestr(f"{name}/Resume.exe", exe)
+    else:
+        with tarfile.open(fileobj=b, mode="w:gz") as z:
+            for n, d in (("LICENSE.txt", b"x" * 700), ("resume", exe)):
+                i = tarfile.TarInfo(f"{name}/{n}")
+                i.size = len(d)
+                z.addfile(i, io.BytesIO(d))
+    file = name + (".zip" if WINE else ".tar.gz")
+    return version, {file: b.getvalue(), "SHA256SUMS.txt": f"{'0' * 64}  otro\n{hashlib.sha256(b.getvalue()).hexdigest()}  {file}\n".encode()}
+
+
+def new_version(gh):
+    """The program changes itself: only to something newer, whole, and that can start here."""
+    exe = Path(EXE).read_bytes()
+    now = re.search(r'^version = "(.+)"', (Path(__file__).parents[1] / "Cargo.toml").read_text(), re.M)[1]
+    (TMP / "bin/app").mkdir(parents=True)
+    mine = TMP / "bin/app" / ("Resume.exe" if WINE else "resume")
+    shutil.copy(EXE, mine)
+    old = exe + b"the old one"
+    mine.write_bytes(old)
+    gh.pc = None
+    pc = PC(gh, "Nuevo", EXE=str(mine), RESUME_VERSION=now)
+    update = lambda: re.match(r'view update="(.*?)" status=(.*?) busy', pc.head).groups()
+    pc.do("look")
+    eq(update(), ("", '(Good, "Tienes la última versión de Resume.")'))
+    gh.pc = package(now, exe)
+    pc.do("look")
+    eq(update()[0], "", "the same one")
+    pc.stop()
+
+    # It finds it by itself, and only asks once a day
+    (pc.data / "update.txt").unlink()
+    pc.more["RESUME_VERSION"] = "0.0.1"
+    sums = gh.pc[1].pop("SHA256SUMS.txt")
+    pc.start()
+    pc.do("look")
+    eq(update()[0], "", "still going up")
+    gh.pc[1]["SHA256SUMS.txt"] = sums
+    pc.stop()
+    (pc.data / "update.txt").unlink()
+    pc.start()
+    end = time.time() + 30
+    while "hay una version nueva" not in pc.log():
+        assert time.time() < end, pc.log()
+        time.sleep(0.3)
+    pc.look()
+    eq(update()[0], now)
+    pc.stop()
+    asked = len([r for r in gh.requests if "matching-refs" in r])
+    pc.start()
+    time.sleep(8)
+    pc.look()
+    eq((update()[0], len([r for r in gh.requests if "matching-refs" in r])), (now, asked), "once a day")
+
+    # Nothing changes with a damaged download, without network, or with a program that doesn't work here
+    good = gh.pc
+    file = next(f for f in good[1] if f != "SHA256SUMS.txt")
+    for what in ("damaged", "cut", "broken"):
+        gh.pc = (now, {**good[1], file: good[1][file][:-9] + b"damaged!!"}) if what == "damaged" else package(now, b"nothing that runs" * 99) if what == "broken" else good
+        gh.before = (lambda p: "cut" if "/pc/resume" in p else None) if what == "cut" else None
+        pc.say("update")
+        eq(pc.until("done update"), "done update false", what)
+        pc.look()
+        assert "Bad" in update()[1], (what, pc.head)
+        eq((mine.read_bytes() == old, sorted(p.name for p in mine.parent.iterdir())), (True, [mine.name]), what)
+    gh.before, gh.pc = None, good
+    pc.say("update")
+    eq(pc.until("done update"), "done update true", pc.log())
+    eq(mine.read_bytes() == exe, True, "the new one is in its place")
+    pc.stop()
+    pc.more["RESUME_VERSION"] = now
+    pc.start()
+    pc.look()
+    eq(update(), ("", f'(Good, "Resume se ha actualizado a la versión {now}.")'))
+    eq([p.name for p in mine.parent.iterdir()], [mine.name], "nothing is left of the old one")
+    pc.stop()
 
 
 def main():
@@ -320,6 +403,25 @@ def main():
     time.sleep(4)
     pc.look()
     eq(pc.save(A)["main"], b"otra mas")
+
+    # ---- Where the games are: a folder chosen here, and one that is only known because its game was opened ----
+    C2, D2 = "0004000000033500", "0004000000033600"
+    for where, tid, file in (("mis juegos/uno/dos/tres", C2, "c.3ds"), ("suelto", D2, "d.cxi")):
+        (pc.home / where).mkdir(parents=True)
+        (pc.home / where / file).write_bytes(rom(tid, "Otro"))
+    eq(C2 in pc.look()["game"], False)
+    mine = win(pc.home / "mis juegos")
+    eq(pc.do("folder", mine, 1)["game"][C2]["play"], "1")
+    eq("Juegos encontrados: 1" in pc.head, True, pc.head)
+    pc.do("folder", win(pc.home / "suelto/nada"), 1)
+    eq("no hay juegos" in pc.head, True, pc.head)
+    eq(C2 in pc.do("folder", mine, 0)["game"], False)
+    pc.play(pc.home / "suelto/d.cxi")
+    wait(pc, lambda: f"{D2}: juego nuevo en este PC" in pc.log())  # it looks when nobody asks it anything
+    eq(pc.look()["game"][D2]["play"], "1")
+    pc.close()
+    wait(pc, lambda: f"{D2}: cerrado" in pc.log())
+    eq(pc.look()["game"][D2]["play"], "1", "it is remembered once closed")
 
     # ---- History ----
     v = pc.do("history", A)
@@ -435,6 +537,7 @@ def main():
     eq((g["state"], g["early"], pc.save(B)), ("O", "1", ds.save(B)), pc.log())
     pc.stop()
     own_server()
+    new_version(gh)
     print("OK:", passed, "checks")
 
 

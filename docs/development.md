@@ -33,6 +33,16 @@ With the same code they come out the same, whenever and wherever they are built;
 `Makefile` is a fixed date. To see whether a release needs a reboot, compare `build/romfs/savesync.cxi` and
 `build/romfs/pm-*.cxi` with those of the previous one.
 
+### The program for PC
+
+Its number is `version` in `pc/Cargo.toml`, and its releases are apart from the consoles':
+
+- The tag is `pc-v` plus the number, and the release **must not be the latest one**: that is where the consoles look for
+  theirs. With `gh`, `gh release create pc-v0.1.5 --latest=false`.
+- It has the two packages `pc/build.sh` makes, with their names as they are, and a `SHA256SUMS.txt` with both. The program
+  doesn't change to anything whose hash isn't in that file, nor to one that can't start on that computer.
+- If the computer's package isn't in `SHA256SUMS.txt`, it isn't offered there: a release can be for one system only.
+
 ## Supporting another version of Luma
 
 `common/luma_versions.h` says which versions each `pm.cxi` is good for. The app reads it, and so does `pm` itself, which

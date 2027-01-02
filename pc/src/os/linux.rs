@@ -68,23 +68,24 @@ pub fn running() -> Running {
     let mut out = Running::default();
     let Ok(all) = fs::read_dir("/proc") else { return Running { unsure: true, ..out } };
     for p in all.flatten() {
-        if !p.file_name().to_string_lossy().bytes().all(|b| b.is_ascii_digit()) { continue; }
+        let Some(pid) = p.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else { continue };
         let dir = p.path();
         let Ok(name) = fs::read_to_string(dir.join("comm")) else { continue };
         // In an AppImage the process is called "AppRun.wrapped": the file it comes from does say it. Its launcher
         // and those of sandboxes are also called "azahar", and have nothing open.
         if !is_emulator(&name) && !fs::read_link(dir.join("exe")).is_ok_and(|e| is_emulator(&e.file_name().unwrap_or_default().to_string_lossy())) { continue; }
         if fs::metadata(&dir).map(|m| m.uid()).ok() != Some(me) { continue; }
-        out.emulator = true;
-        let Ok(fds) = fs::read_dir(dir.join("fd")) else { out.unsure = true; continue };
-        for fd in fds.flatten() {
+        let mut one = Running { emulator: true, program: program(&dir), ..Running::default() };
+        let fds = fs::read_dir(dir.join("fd"));
+        one.unsure = fds.is_err();
+        for fd in fds.into_iter().flatten().flatten() {
             let Ok(m) = fs::metadata(fd.path()) else { continue };
             let t = m.file_type();
             if !t.is_file() || t.is_char_device() || m.len() < 0x200 { continue; }
             // Through /proc: it works even if the emulator lives in a sandbox and sees other paths.
-            out.has_open(&fd.path(), || fs::read_link(fd.path()).unwrap_or_default());
+            one.has_open(&fd.path(), || fs::read_link(fd.path()).unwrap_or_default());
         }
-        if let Some(how) = program(&dir) { out.program = Some(how); }
+        out.join(one, pid);
     }
     out
 }
@@ -125,6 +126,29 @@ pub fn play(program: &str, game: Option<&Path>) -> std::io::Result<()> {
     Ok(())
 }
 
+/// As with the X of its window: it saves its settings and, unless told not to, asks first. False: there is no window
+/// within reach, as happens when the emulator uses Wayland by itself.
+pub fn close(pids: &[u32]) -> bool { ask_to_close(pids).unwrap_or(false) }
+fn ask_to_close(pids: &[u32]) -> Result<bool, Box<dyn std::error::Error>> {
+    use x11rb::{connection::Connection, protocol::xproto::*};
+    let (c, screen) = x11rb::connect(None)?;
+    let root = c.setup().roots[screen].root;
+    let atom = |n: &str| -> Result<u32, Box<dyn std::error::Error>> { Ok(c.intern_atom(false, n.as_bytes())?.reply()?.atom) };
+    let (pid, name, shut, front) = (atom("_NET_WM_PID")?, atom("_NET_WM_NAME")?, atom("_NET_CLOSE_WINDOW")?, atom("_NET_ACTIVE_WINDOW")?);
+    let get = |w, what| -> Result<GetPropertyReply, Box<dyn std::error::Error>> { Ok(c.get_property(false, w, what, AtomEnum::ANY, 0, 4096)?.reply()?) };
+    let (mut ours, mut named) = (Vec::new(), Vec::new());
+    for w in get(root, atom("_NET_CLIENT_LIST")?)?.value32().into_iter().flatten() {
+        let (Ok(p), Ok(n)) = (get(w, pid), get(w, name)) else { continue }; // it may have just been closed
+        let (p, n) = (p.value32().and_then(|mut v| v.next()).unwrap_or(0), String::from_utf8_lossy(&n.value).into_owned());
+        if pids.contains(&p) { ours.push((w, n)); } else if n.contains(" | ") { named.push((w, n)); } // in a sandbox its numbers are others
+    }
+    let Some(w) = crate::azahar::main_window(ours).or_else(|| crate::azahar::main_window(named)) else { return Ok(false) };
+    for (what, data) in [(front, [2, 0, 0, 0, 0]), (shut, [0, 2, 0, 0, 0])] {
+        c.send_event(false, root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, ClientMessageEvent::new(32, w, what, data))?;
+    }
+    c.get_input_focus()?.reply()?; // so that everything has gone out before leaving
+    Ok(true)
+}
 
 /// One of the console.
 pub fn quiet_command(name: &str) -> std::process::Command { std::process::Command::new(name) }
@@ -246,9 +270,7 @@ pub fn tray(ask: Sender<Ask>) -> Option<impl FnOnce()> {
 /// This same process, from the start, with a window or without it.
 pub fn become_(hidden: bool) {
     use std::os::unix::process::CommandExt;
-    let Ok(me) = std::env::current_exe() else { return };
-    // An update may have replaced the file while it was running.
-    let me = std::path::PathBuf::from(me.to_string_lossy().trim_end_matches(" (deleted)"));
+    let Ok(me) = me() else { return };
     let mut c = std::process::Command::new(me);
     if hidden { c.arg("--background"); }
     if let Some(f) = &*LOCK.lock().unwrap() {
@@ -298,7 +320,11 @@ fn menu() -> PathBuf { data().join("applications").join(format!("{ID}.desktop"))
 fn icon() -> PathBuf { data().join("icons/hicolor/512x512/apps").join(format!("{ID}.png")) }
 fn auto() -> PathBuf { std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).unwrap_or_else(|| home().join(".config")).join("autostart").join(format!("{ID}.desktop")) }
 
-fn me() -> Option<PathBuf> { std::env::current_exe().ok() }
+/// This program's file, even if an update has replaced it while it was running.
+pub fn me() -> std::io::Result<PathBuf> { std::env::current_exe().map(|p| PathBuf::from(p.to_string_lossy().trim_end_matches(" (deleted)"))) }
+pub fn runnable(p: &Path) -> std::io::Result<()> { use std::os::unix::fs::PermissionsExt; fs::set_permissions(p, fs::Permissions::from_mode(0o755)) }
+/// The new one in the place of this one.
+pub fn swap(new: &Path, me: &Path) -> std::io::Result<()> { fs::rename(new, me) }
 fn write(p: &Path, b: &[u8]) -> std::io::Result<()> { fs::create_dir_all(p.parent().unwrap())?; fs::write(p, b) }
 /// As the .desktop format wants it.
 fn quoted(p: &Path) -> String {
@@ -313,19 +339,18 @@ fn entry(exe: &Path, args: &str, icon: &str) -> String {
 pub fn installed() -> bool {
     let p = installed_to();
     if !p.is_file() || !menu().is_file() { return false; }
-    let Some(me) = me() else { return true };
+    let Ok(me) = me() else { return true };
     if fs::canonicalize(&me).ok() == fs::canonicalize(&p).ok() { return true; }
     fs::metadata(&me).map(|m| m.len()).ok() == fs::metadata(&p).map(|m| m.len()).ok() && fs::read(me).ok() == fs::read(p).ok()
 }
 pub fn install() -> std::io::Result<()> {
     let to = installed_to();
-    let from = me().ok_or(std::io::ErrorKind::NotFound)?;
+    let from = me()?;
     fs::create_dir_all(to.parent().unwrap())?;
     if fs::canonicalize(&from).ok() != fs::canonicalize(&to).ok() {
         let tmp = to.with_extension("new"); // the old one may be running
         fs::copy(&from, &tmp)?;
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755))?;
+        runnable(&tmp)?;
         fs::rename(&tmp, &to)?;
     }
     write(&icon(), include_bytes!("../../ui/icons/app.png"))?;
@@ -344,6 +369,6 @@ pub fn uninstall_alone() { if let Err(e) = leave() { fail(&e.to_string()); } }
 pub fn autostart() -> bool { auto().is_file() }
 pub fn set_autostart(on: bool) -> std::io::Result<()> {
     if !on { return if auto().exists() { fs::remove_file(auto()) } else { Ok(()) }; }
-    let exe = if installed_to().is_file() { installed_to() } else { me().ok_or(std::io::ErrorKind::NotFound)? };
+    let exe = if installed_to().is_file() { installed_to() } else { me()? };
     write(&auto(), entry(&exe, " --background", ID).as_bytes())
 }

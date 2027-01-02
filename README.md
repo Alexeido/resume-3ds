@@ -28,8 +28,8 @@ You need [Luma3DS](https://github.com/LumaTeam/Luma3DS). First time? Read [the w
 </tr>
 </table>
 
-- **It works on its own.** When you close a game or the lid, its save is copied off the console. A purple light
-  tells you that it has saved or downloaded something.
+- **It works on its own.** When you close a game or the lid, its save is copied off the console. A dim
+  purple light tells you that it is at work, and a last pulse that it is done.
 - **If the SD card dies**, put in a new one and open Resume: it recognises your console and gives your saves back.
 - **You choose which games**, or tell it to take all the official ones.
 - **It speaks your console's language**: English, Spanish, French, German, Italian, Portuguese or Japanese. Is a
@@ -76,6 +76,17 @@ new version and installs it if you say yes.
 copy it to the `3ds` folder on the SD card and open it from the Homebrew Launcher. You only need one of
 the two.
 
+## And on your computer
+
+**Resume for PC** brings the same saves to the [Azahar](https://azahar-emu.org) emulator, and the other way round: play on
+the 3DS, and carry on from the same point on the computer. It uses the same account, finds your games, and has a button to play them.
+
+<p align="center"><a href="https://github.com/Alexeido/resume-3ds/releases?q=pc-v&expanded=true"><b>Download it for Windows or Linux</b></a> · <a href="docs/pc.md">How it works</a></p>
+
+It is even newer than the console app, so it has been tried on very few computers. It doesn't bring any games or keys.
+
+## Questions
+
 **Any questions?** [How it works on the console](docs/console.md) covers getting a console back, the
 history, the clock, and what happens in each case.
 
@@ -83,10 +94,8 @@ history, the clock, and what happens in each case.
 
 ## What's next
 
-1. **Azahar on Windows and Linux.** The same saves on your consoles and in the [Azahar](https://azahar-emu.org) emulator.
-   I'm already testing it: [the code is here](docs/pc.md), but there is no download yet.
-2. **Azahar on Android.**
-3. **Several playthroughs of the same game**, each with its own timeline. Want to start Pokémon X again without giving up
+1. **Azahar on Android.**
+2. **Several playthroughs of the same game**, each with its own timeline. Want to start Pokémon X again without giving up
    your old save? Choose which one you are playing, and all your consoles switch to it.
 
 Just ideas for now, which may never happen:
@@ -116,7 +125,7 @@ in an emulator.
 ### Documentation
 
 - [On the console](docs/console.md): what it does in each case, waiting times and troubleshooting.
-- [On the PC](docs/pc.md): the same saves in the Azahar emulator, on Linux and Windows. Not released yet.
+- [On the PC](docs/pc.md): the same saves in the Azahar emulator, on Linux and Windows.
 - [Your own server](docs/server.md): Docker, Cloudflare tunnel and your domain.
 - [Saving to GitHub](docs/github.md): the two ways, what access they give and how to register the app.
 - [Development](docs/development.md): building, tests, releases and connection security.
@@ -132,7 +141,7 @@ With Docker and an internet connection, `./build.sh` leaves `Resume.cia` and `Re
 | `clock/` | Another process: sets the console's clock at boot and exits |
 | `luma-pm/` | Patch for Luma3DS's `pm`: starts both and waits until the save is ready |
 | `common/` | Engine, protocol and formats, shared and portable |
-| `pc/` | Resume for PC, not released yet: the same account, with the saves of Azahar |
+| `pc/` | Resume for PC: the same account, with the saves of Azahar |
 | `server/` | Server with a web panel. Python, no dependencies |
 | `tests/` | The engine against the real server and a simulated GitHub, with power cuts |
 
@@ -161,7 +170,8 @@ Full texts in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 - The `pm:app` call is based on ideas from tcp3ds (MIT), and secure value handling on DaeMoon (MIT).
 - The HOME menu model is converted with pycgfx, by skyfloogle: MIT.
 - The typeface is Nunito: OFL (`app/art/Nunito-OFL.txt`).
-- Resume for PC: the window is made with [Slint](https://slint.dev) (GPL-3.0). The logos of the systems come from
+- Resume for PC: the window is made with [Slint](https://slint.dev) (GPL-3.0), and the icons are enlarged with
+  [xBRZ](https://sourceforge.net/projects/xbrz/), by Zenju, in the version of Thomas Bell (GPL-3.0). The logos of the systems come from
   [Simple Icons](https://simpleicons.org) and [Bazzite](https://bazzite.gg), and belong to their owners.
 
 The icons of official games on your other consoles come from [3dsdb](https://github.com/ghost-land/3dsdb).

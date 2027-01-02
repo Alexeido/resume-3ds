@@ -24,6 +24,7 @@ unsafe extern "C" {
     fn rs_pack_check(tid: u64, path: *const c_char) -> c_int;
     fn rs_put(tid: u64, pack: *const c_char) -> c_int;
     fn rs_hmac(key: *const u8, klen: usize, data: *const u8, len: usize, out: *mut u8);
+    fn rs_sha256(data: *const u8, len: usize, out: *mut u8);
     fn rs_report(about: *const c_char, status: *mut c_int, number: *mut u32) -> c_int;
 }
 
@@ -46,7 +47,10 @@ pub fn config_text() -> String {
 pub fn config_forget() { unsafe { rs_config_forget() } }
 
 #[cfg(feature = "test-hooks")]
-pub fn fake_github(port: &str) { unsafe { rs_fake_github(c(port).as_ptr()) } }
+pub fn fake_github(port: &str) {
+    crate::net::FAKE.store(port.parse().unwrap_or(0), std::sync::atomic::Ordering::Relaxed);
+    unsafe { rs_fake_github(c(port).as_ptr()) }
+}
 
 pub fn sync(only: u64) -> (c_int, bool) {
     let mut p = 0;
@@ -117,6 +121,11 @@ pub fn report(about: &str) -> Result<(c_int, u32), c_int> {
     let (mut s, mut n) = (0, 0);
     let r = unsafe { rs_report(c(about).as_ptr(), &mut s, &mut n) };
     if r == 0 { Ok((s, n)) } else { Err(r) }
+}
+pub fn sha256(data: &[u8]) -> String {
+    let mut out = [0; 32];
+    unsafe { rs_sha256(data.as_ptr(), data.len(), out.as_mut_ptr()) };
+    out.iter().map(|b| format!("{b:02x}")).collect()
 }
 pub fn hmac(key: &[u8], data: &[u8]) -> [u8; 32] {
     let mut out = [0; 32];

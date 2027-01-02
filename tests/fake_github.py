@@ -42,6 +42,7 @@ class GitHub(ThreadingHTTPServer):
         self.access, self.refresh, self.pending = set(), set(), {}
         self.expiring, self.waits, self.deny, self.interval = True, 1, None, 5
         self.release = None     # (version, {file: contents}) published in any repository
+        self.pc = None          # the same, of the program for PC, which has tags of its own
         self.issues = []        # where the app sends its reports: [title, body, comment...]
         self.speed = None       # of the Wi-Fi, in KB/s
         self.lost = 0
@@ -129,6 +130,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(404, {"message": "Not Found"})
                 return self.move(f"https://github.com/{m[1]}/releases/download/v{version}/{m[4]}" if not m[3] else
                                  f"https://release-assets.githubusercontent.com/asset/{m[4]}?jwt={'x' * 900}")
+            m = re.fullmatch(r"/([^/]+/[^/]+)/releases/download/pc-v([\d.]+)/(.+)", url.path)
+            if m:
+                version, files = gh.pc or ("", {})
+                return self.move(f"https://release-assets.githubusercontent.com/pc/{m[3]}?jwt={'x' * 900}") if m[2] == version and m[3] in files else self.reply(404, {"message": "Not Found"})
+            if url.path.startswith("/pc/"):
+                return self.reply(200, gh.pc[1][url.path[4:]], "application/octet-stream")
+            if url.path.endswith("/git/matching-refs/tags/pc-v"):
+                assert "Authorization" not in self.headers
+                return self.reply(200, [{"ref": f"refs/tags/pc-v{v}", "node_id": "x"} for v in ("0.0.1", gh.pc[0], "99.0.0-beta")] if gh.pc else [])
             if url.path.startswith("/asset/"):
                 return self.reply(200, gh.release[1][url.path[7:]], "application/octet-stream")
             if url.path == "/repos/LumaTeam/Luma3DS/releases/latest":

@@ -8,16 +8,25 @@ It is for **Linux** (x86-64: any distribution from 2020 on, and the Steam Deck) 
 Spanish and English.
 
 > [!NOTE]
-> It isn't released yet: there is no download, and the Windows version hasn't been tried on a real Windows. To try it,
-> [build it](#for-the-technically-minded).
+> A beta, tried on very few computers: on Windows, only on one. [Download it here](https://github.com/Alexeido/resume-3ds/releases?q=pc-v&expanded=true).
 
 ## Using it
 
-1. Uncompress the file and open `resume` (`Resume.exe` on Windows). It offers to install itself in your application
-   menu; it works just as well without it, and never asks for an administrator's password.
+1. [Download](https://github.com/Alexeido/resume-3ds/releases?q=pc-v&expanded=true) the `.zip` for Windows or the
+   `.tar.gz` for Linux, uncompress it, and open `Resume.exe` or `resume`. It offers to install itself in your
+   application menu; it works just as well without it, and never asks for an administrator's password.
 2. Sign in with GitHub. If the `gh` tool is on the computer, it offers the account you have there. It isn't needed.
 3. Give the computer a name and build its picture: shape, colour, window, lights and system.
 4. Check that the emulator's folder is the right one, and choose the games.
+
+**Your games.** The first tab is what can be played on this computer: the games installed in Azahar, those in the
+folders it lists, and those in the folders you add in *Settings, Games folders*, with everything inside them. Azahar
+only writes its list down when it opens a game or is closed, so a folder just added there may take a while to be seen
+here. A game you open by hand in Azahar is remembered too. The games in grey are in your account, but not here.
+
+*Play* downloads the newest save first and then opens the game in the emulator. With a game
+open, *Close game* closes the emulator as the X of its window does: if it is set to, it asks first. That is all Resume
+does as a launcher: the emulator's settings are changed in the emulator.
 
 The game has to be on the computer: Resume moves saves, not games. It doesn't decrypt anything, nor does it have or
 ask for keys.
@@ -27,6 +36,10 @@ next to the clock when you close it, and open with the computer. In that mode it
 3 or 4 MB of memory. GNOME needs the *AppIndicator* extension to show the icon; without it, open Resume again from the
 menu.
 
+**New versions.** Once a day, Resume looks on GitHub for a newer version, and lets you know. *Update Resume* downloads it,
+checks it, and opens the new one in the place of the old. *Settings, New versions* looks right now. Nothing changes until
+you press the button, and your saves aren't touched.
+
 **On Windows**, the first time, it may say that it *protected your PC*: the program isn't signed, because the
 certificate costs money every year. *More info*, *Run anyway*. If you start Azahar as administrator, Resume can't see
 which game is open, and leaves every save alone until you close it.
@@ -35,7 +48,7 @@ which game is open, and leaves every save alone until you close it.
 
 - On opening Resume, every 15 minutes, and when you press the button.
 - When you open the emulator, and when you open or close a game.
-- A few seconds after you copy a new game to a folder that the emulator already lists, or to one inside it.
+- A few seconds after you copy a new game to one of your games folders, or to one inside it.
 - While you play: what you save goes up by itself once the game has been quiet for 20 seconds, 15 minutes apart at least.
 
 The saves of all the games you sync are kept here, even those of games that aren't on this computer, so that they are
@@ -43,8 +56,6 @@ ready when you add the game. If together they are over 100 MB, only those of the
 
 With a game open, its save is never touched. If there is something newer, a notification tells you to close the game,
 and then it is downloaded. If there are two different saves, it asks which one to keep, as on the console.
-
-*Play* downloads the newest save first and then opens the game in the emulator.
 
 ## Your saves are safe
 
@@ -78,6 +89,7 @@ code in `common/`, compiled inside.
 | `src/azahar.rs`, `src/ncch.rs` | The emulator's folders, games, and which one is open |
 | `src/worker.rs` | The only thread that uses the engine |
 | `src/os/linux.rs`, `src/os/windows.rs` | What each system does in its own way: open files, icon, notifications, installing |
+| `src/update.rs` | New versions: how to publish one is in [Development](development.md#the-program-for-pc) |
 | `src/tray.rs` | The background mode, without a window |
 | `src/pcart.rs`, `art/os.json` | The pictures of computers |
 

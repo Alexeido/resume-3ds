@@ -1,6 +1,6 @@
 //! The thread that does everything: it uses the engine, keeps an eye on the emulator and talks to the account. The
 //! window only sends it requests (Cmd) and draws what it answers (View).
-use crate::{azahar, conf, engine, lang::{t, tf}, log, ncch, net, os, plat, vault};
+use crate::{azahar, conf, engine, lang::{t, tf}, log, ncch, net, os, plat, update, vault};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
@@ -9,9 +9,9 @@ use std::time::{Duration, Instant};
 
 #[derive(Debug)]
 pub enum Cmd {
-    Sync, Rescan, SetEmu(PathBuf), UseGh(String), Login, Pair(String, String), Me(String, String), Adopt(String), Ready,
+    Sync, Rescan, SetEmu(PathBuf), Folder(PathBuf, bool), UseGh(String), Login, Pair(String, String), Me(String, String), Adopt(String), Ready,
     Select(Vec<(u64, bool)>), Choose(u64, &'static str), History(u64), Restore(u64, u32), Pin(u64, u32, bool),
-    Export(u64, PathBuf), Import(u64, PathBuf), Report, Disconnect, Quit,
+    Export(u64, PathBuf), Import(u64, PathBuf), Report, Look, Update, Disconnect, Quit,
     #[cfg(feature = "test-hooks")]
     Wait(Sender<()>), // answers when everything before it is done
 }
@@ -51,6 +51,7 @@ pub struct View {
     pub games: Vec<Game>,
     pub emu: Option<azahar::Emu>,
     pub emus: Vec<azahar::Emu>,
+    pub folders: Vec<(PathBuf, bool)>, // with games; true: chosen here, false: in the emulator
     pub running: azahar::Running,
     pub busy: String,
     pub status: (Tone, String),
@@ -59,6 +60,7 @@ pub struct View {
     pub history: Option<(u64, Vec<Version>)>,
     pub synced: Option<u32>,
     pub failed: bool,                // worth offering the report
+    pub update: String,              // the version there is to change to
 }
 impl View { pub fn me(&self) -> Option<&Device> { let a = self.account.as_ref()?; self.devices.iter().find(|d| d.id == a.device) } }
 
@@ -68,11 +70,13 @@ const EVERY: Duration = Duration::from_secs(15 * 60);
 const ENOUGH: u64 = 100 << 20; // under this, every save is kept here, whether or not its game is
 const TICK: Duration = Duration::from_secs(3);
 const CONFIG: &str = "server.txt";
+const DAY: u32 = 24 * 3600; // between looking for new versions
+const UPDATED: &str = "updated.txt"; // the version just changed to
 
 pub fn start(out: impl Fn(Event) + Send + 'static) -> Sender<Cmd> {
     let (tx, rx) = channel();
     std::thread::Builder::new().name("engine".into()).stack_size(4 << 20).spawn(move || {
-        let mut w = Worker { out: Box::new(out), rx, view: View::default(), seen: azahar::Seen::new(), last: None, retry: None, fails: 0, sent: String::new(), live: HashMap::new(), told: HashSet::new(), icons_tried: HashSet::new(), places: Vec::new(), stamp: 0 };
+        let mut w = Worker { out: Box::new(out), rx, view: View::default(), seen: azahar::Seen::new(), last: None, retry: None, fails: 0, sent: String::new(), live: HashMap::new(), told: HashSet::new(), icons_tried: HashSet::new(), places: Vec::new(), stamp: 0, looked: 0, offered: String::new(), look_after: None };
         w.begin();
         w.run();
         *OVER.0.lock().unwrap() = true;
@@ -103,6 +107,9 @@ struct Worker {
     icons_tried: HashSet<u64>,
     places: Vec<PathBuf>,        // where new games would appear, and how it was the last time
     stamp: u64,
+    looked: u32,                 // when a new version was last looked for
+    offered: String,             // the last one that was told
+    look_after: Option<Instant>, // it couldn't be: not before this
 }
 
 fn data(p: &str) -> PathBuf { plat::with(|s| s.data.join(p)) }
@@ -146,7 +153,70 @@ impl Worker {
         self.scan();
         self.merge();
         self.about();
+        self.versions();
         self.push();
+    }
+
+    // ---- New versions of this program ----
+
+    /// What was known, and whether this one is new.
+    fn versions(&mut self) {
+        if let Ok(s) = std::fs::read_to_string(data("update.txt")) {
+            let f: Vec<&str> = s.split_whitespace().collect();
+            self.looked = f.first().and_then(|n| n.parse().ok()).unwrap_or(0);
+            self.view.update = f.get(1).filter(|v| update::newer(v)).map(|v| v.to_string()).unwrap_or_default();
+            self.offered = f.get(2).unwrap_or(&"-").to_string();
+        }
+        if let Ok(v) = std::fs::read_to_string(data(UPDATED)) {
+            let _ = std::fs::remove_file(data(UPDATED));
+            if v.trim() != env!("CARGO_PKG_VERSION") { return; }
+            if os::installed() { if let Err(e) = os::install() { log(&format!("no se pudo poner al dia el menu: {e}")); } } // its entries say the version
+            self.view.status = (Tone::Good, tf("Resume se ha actualizado a la versión {}.", &[v.trim()]));
+        }
+    }
+    /// Once a day, by itself. Without a window, it is told once for each version.
+    fn look(&mut self, by_hand: bool) {
+        if !by_hand {
+            if cfg!(feature = "test-hooks") && std::env::var_os("RESUME_VERSION").is_none() { return; }
+            if plat::now().abs_diff(self.looked) < DAY || self.look_after.is_some_and(|l| Instant::now() < l) { return; }
+        }
+        match update::look() {
+            Ok(v) => {
+                self.look_after = None;
+                self.looked = plat::now();
+                self.view.update = v.unwrap_or_default();
+                let new = !self.view.update.is_empty() && self.view.update != self.offered;
+                if new {
+                    log(&format!("hay una version nueva: {}", self.view.update));
+                    self.offered = self.view.update.clone();
+                    if crate::tray::HIDDEN.load(Relaxed) { (self.out)(Event::Notify(t("Hay una versión nueva de Resume"), t("Abre Resume y pulsa «Actualizar Resume»."))); }
+                }
+                let word = |s: &str| if s.is_empty() { "-".to_owned() } else { s.to_owned() };
+                write(&data("update.txt"), &format!("{} {} {}\n", self.looked, word(&self.view.update), word(&self.offered)));
+                if by_hand { self.view.status = if self.view.update.is_empty() { (Tone::Good, t("Tienes la última versión de Resume.")) } else { Default::default() }; }
+            }
+            Err(e) => {
+                self.look_after = Some(Instant::now() + Duration::from_secs(3600));
+                if by_hand { self.view.status = (Tone::Bad, why(e)); }
+            }
+        }
+        self.push();
+    }
+    fn change_version(&mut self) {
+        let v = self.view.update.clone();
+        if v.is_empty() { return; }
+        let mut view = self.view.clone();
+        let (out, mut last) = (&self.out, 101);
+        let mut show = |got: usize, all: usize| {
+            let p = got * 100 / all.max(1);
+            if p != last { last = p; view.busy = tf("Descargando la versión {}… {} %", &[&v, &p.to_string()]); out(Event::View(Box::new(view.clone()))); }
+        };
+        show(0, 1);
+        let r = update::get(&v, &mut show);
+        log(&format!("actualizar a {v}: {}", r.as_ref().err().map_or("hecho", |e| e)));
+        let ok = r.is_ok();
+        match r { Ok(()) => { write(&data(UPDATED), &v); } Err(e) => self.view.status = (Tone::Bad, e) }
+        self.done("update", ok);
     }
 
     /// For the log, as the console app does.
@@ -161,6 +231,7 @@ impl Worker {
         // The one found knows where its settings are, which may be in another folder.
         self.view.emu = picked.map(|p| self.view.emus.iter().find(|e| e.user == p.user).cloned().unwrap_or(p)).or_else(|| self.view.emus.first().cloned());
         plat::with(|p| p.emu = self.view.emu.clone());
+        if !conf::get().program.is_some_and(|p| azahar::runs(&p)) { if let Some(p) = os::guess_program() { conf::change(|c| c.program = Some(p)); } }
     }
 
     fn run(&mut self) {
@@ -177,6 +248,7 @@ impl Worker {
             let was = self.watch();
             let now = self.view.running.clone();
             if !std::mem::replace(&mut settled, true) { os::rest(); } // what starting took
+            else if now.games.is_empty() { self.look(false); }
             if !ready { continue; }
             let closed = was.games.difference(&now.games).next().is_some() || (was.unsure && !now.unsure);
             let due = self.retry.map_or_else(|| self.last.is_none_or(|l| l.elapsed() >= EVERY), |r| Instant::now() >= r);
@@ -188,6 +260,9 @@ impl Worker {
         }
     }
 
+    /// The games whose file is on this computer.
+    fn present() -> HashSet<u64> { plat::with(|p| p.titles.iter().filter(|t| t.1.file.is_some()).map(|t| *t.0).collect()) }
+
     /// Whether a game has appeared since the last time. Almost always it only checks some dates.
     fn look_around(&mut self) -> bool {
         if self.view.emu.is_none() {
@@ -195,13 +270,12 @@ impl Worker {
             return self.view.emu.is_some();
         }
         if azahar::stamp(&self.places, &self.seen) == self.stamp { return false; }
-        let games = || plat::with(|p| p.titles.iter().filter(|t| t.1.file.is_some()).map(|t| *t.0).collect::<HashSet<u64>>());
-        let was = games();
+        let was = Self::present();
         self.emulator();
         self.scan();
         self.merge();
         self.push();
-        let new: Vec<u64> = games().difference(&was).copied().collect();
+        let new: Vec<u64> = Self::present().difference(&was).copied().collect();
         for g in &new { log(&format!("{g:016X}: juego nuevo en este PC")); }
         !new.is_empty()
     }
@@ -209,8 +283,14 @@ impl Worker {
     /// Looks at the emulator, and answers how it was before.
     fn watch(&mut self) -> azahar::Running {
         let now = os::running();
-        if let Some(p) = &now.program { if conf::get().program.is_none() { let p = p.clone(); conf::change(|c| c.program = Some(p)); } }
+        if let Some(p) = &now.program { if !conf::get().program.is_some_and(|p| azahar::runs(&p)) { let p = p.clone(); conf::change(|c| c.program = Some(p)); } }
         for g in &now.games { plat::with(|p| { p.played.insert(*g, plat::now()); p.arrived(*g); }); }
+        // Opened from a folder that nobody had told us about: from now on it is known where it is.
+        if now.files != self.view.running.files {
+            let (have, known) = (Self::present(), conf::get().files);
+            let new: Vec<PathBuf> = now.files.iter().filter(|(t, f)| !have.contains(t) && !known.contains(f) && f.is_file()).map(|(_, f)| f.clone()).collect();
+            if !new.is_empty() { conf::change(|c| c.files.extend(new)); self.stamp = 0; }
+        }
         let was = std::mem::replace(&mut self.view.running, now.clone());
         if now != was {
             for g in &mut self.view.games { g.open = now.games.contains(&g.tid); }
@@ -251,6 +331,22 @@ impl Worker {
                 Some(_) => { conf::change(|c| c.emu = Some(p)); self.emulator(); self.scan(); self.merge(); self.view.status = Default::default(); self.done("emu", true); }
                 None => { self.view.status = (Tone::Bad, t("Ahí no está Azahar. Elige la carpeta que contiene «sdmc».")); self.done("emu", false); }
             },
+            Cmd::Folder(p, on) => {
+                self.busy("Buscando juegos…");
+                let was = Self::present();
+                conf::change(|c| { c.folders.retain(|f| *f != p); if on { c.folders.push(p.clone()); } });
+                self.emulator();
+                self.scan();
+                self.merge();
+                let n = plat::with(|s| s.titles.values().filter(|t| t.file.as_ref().is_some_and(|f| f.starts_with(&p))).count());
+                self.view.status = match (on, n) {
+                    (false, _) => Default::default(),
+                    _ if self.view.emu.is_none() => (Tone::Warn, t("No se ha encontrado Azahar. Ábrelo una vez, o elige su carpeta.")),
+                    (_, 0) => (Tone::Warn, t("En esa carpeta no hay juegos que Azahar pueda abrir.")),
+                    _ => (Tone::Good, tf("Carpeta añadida. Juegos encontrados: {}.", &[&n.to_string()])),
+                };
+                if Self::present().difference(&was).next().is_some() { self.retry = Some(Instant::now()); } // their saves, if the account has them
+            }
             Cmd::UseGh(user) => {
                 conf::change(|c| c.gh_user = Some(user));
                 vault::drop_cached();
@@ -309,6 +405,8 @@ impl Worker {
                 if ok && conf::get().ready { let s = self.view.status.clone(); self.sync(true); if !self.view.failed { self.view.status = s; } }
             }
             Cmd::Report => self.report(),
+            Cmd::Look => { self.busy("Buscando una versión nueva…"); self.look(true); }
+            Cmd::Update => self.change_version(),
             Cmd::Disconnect => {
                 let _ = std::fs::remove_file(data(CONFIG));
                 let _ = std::fs::remove_file(data("cloud.txt"));
@@ -317,7 +415,7 @@ impl Worker {
                 conf::change(|c| { c.gh_user = None; c.ready = false; });
                 vault::forget();
                 engine::config_forget();
-                self.view = View { emu: self.view.emu.take(), emus: std::mem::take(&mut self.view.emus), running: std::mem::take(&mut self.view.running), ..View::default() };
+                self.view = View { emu: self.view.emu.take(), emus: std::mem::take(&mut self.view.emus), running: std::mem::take(&mut self.view.running), folders: std::mem::take(&mut self.view.folders), update: std::mem::take(&mut self.view.update), ..View::default() };
                 self.sent.clear();
                 self.merge();
                 self.done("disconnect", true);
@@ -438,10 +536,12 @@ impl Worker {
     // ---- Games ----
 
     fn scan(&mut self) {
-        let titles = self.view.emu.as_ref().map(|e| azahar::library(e, &mut self.seen)).unwrap_or_default();
+        let c = conf::get();
+        let titles = self.view.emu.as_ref().map(|e| azahar::library(e, &c.folders, &c.files, &mut self.seen)).unwrap_or_default();
+        self.view.folders = c.folders.iter().map(|p| (p.clone(), true)).chain(self.view.emu.iter().flat_map(azahar::listed).filter(|(p, _)| !c.folders.contains(p)).map(|(p, _)| (p, false))).collect();
         plat::with(|p| p.titles = titles);
         plat::settle();
-        self.places = self.view.emu.as_ref().map(azahar::places).unwrap_or_default();
+        self.places = self.view.emu.as_ref().map(|e| azahar::places(e, &c.folders)).unwrap_or_default();
         self.stamp = azahar::stamp(&self.places, &self.seen);
     }
     /// If all the saves together are small, they all come, so that they are already there when the game does.

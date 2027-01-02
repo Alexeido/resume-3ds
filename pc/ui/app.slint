@@ -15,6 +15,7 @@ export struct Dev { id: string, name: string, art: image, sub: string, me: bool 
 export struct Ver { n: int, title: string, sub: string, art: image, pinned: bool, current: bool }
 export struct Pic { name: string, art: image, tint: color, group: string }
 export struct News { id: string, name: string, icon: image, text: string, when: string, art: image }
+export struct Folder { path: string, own: bool }
 export struct Pick { id: string, name: string, icon: image, on: bool, sub: string }
 
 component Nav inherits Rectangle {
@@ -247,6 +248,7 @@ export component App inherits Window {
     in-out property <string> search;
     in property <string> account;
     in property <string> version;
+    in property <string> update;        // the version there is to change to
     in property <[Dev]> devices;
     in property <image> my-art;
     in property <string> my-name;
@@ -265,6 +267,8 @@ export component App inherits Window {
     in property <string> last;
     in property <string> playing;
     in property <bool> emulator-open;
+    in property <bool> game-open;       // and with a game, so there is no other to play
+    in property <[Folder]> folders;
     in property <string> code;
     in property <[string]> gh-accounts;
     in property <[Dev]> matches;
@@ -361,6 +365,8 @@ export component App inherits Window {
                         Label { text: root.playing; font-size: 12px; wrap: word-wrap; overflow: elide; horizontal-stretch: 1; }
                     }
                 }
+                if root.update != "": Btn { text: Tr.t("Actualizar Resume"); icon: @image-url("icons/down.svg"); h: 38px; enabled: root.busy == ""; clicked => { root.act("update", ""); } }
+                if root.game-open: Btn { text: Tr.t("Cerrar juego"); icon: @image-url("icons/power.svg"); h: 38px; clicked => { root.act("close-game", ""); } }
                 Btn { text: Tr.t("Sincronizar"); icon: @image-url("icons/sync.svg"); main: true; h: 44px; enabled: root.busy == ""; clicked => { root.act("sync", ""); } }
             }
 
@@ -376,9 +382,9 @@ export component App inherits Window {
                         horizontal-stretch: 1;
                         HorizontalLayout {
                             spacing: 8px;
-                            Tab { text: Tr.t("Sincronizados") + "  " + root.counts[0]; on: root.tab == 0; clicked => { root.tab = 0; root.refresh(); } }
-                            Tab { text: Tr.t("En tu cuenta") + "  " + root.counts[1]; on: root.tab == 1; clicked => { root.tab = 1; root.refresh(); } }
-                            Tab { text: Tr.t("Solo en este PC") + "  " + root.counts[2]; on: root.tab == 2; clicked => { root.tab = 2; root.refresh(); } }
+                            Tab { text: Tr.t("En este PC") + "  " + root.counts[0]; on: root.tab == 0; clicked => { root.tab = 0; root.refresh(); } }
+                            Tab { text: Tr.t("Sincronizados") + "  " + root.counts[1]; on: root.tab == 1; clicked => { root.tab = 1; root.refresh(); } }
+                            Tab { text: Tr.t("En tu cuenta") + "  " + root.counts[2]; on: root.tab == 2; clicked => { root.tab = 2; root.refresh(); } }
                             Rectangle { horizontal-stretch: 1; min-width: 0px; }
                             if root.current == "": Field { width: 210px; text <=> root.search; hint: Tr.t("Buscar"); }
                         }
@@ -388,7 +394,8 @@ export component App inherits Window {
                                 alignment: center;
                                 spacing: 10px;
                                 Label { horizontal-alignment: center; color: Pal.dim; font-size: 15px; wrap: word-wrap;
-                                    text: root.tab == 0 ? Tr.t("Todavía no hay ningún juego elegido. Revisa las otras dos pestañas.") : root.tab == 1 ? Tr.t("Aquí aparecen los juegos de tus consolas que todavía no se sincronizan.") : Tr.t("Aquí aparecen los juegos de Azahar que no están en tu cuenta."); }
+                                    text: root.search != "" ? Tr.t("No hay ningún juego con ese nombre.") : root.tab == 0 ? Tr.t("No se ha encontrado ningún juego en este PC. Elige la carpeta donde los guardas.") : root.tab == 1 ? Tr.t("Todavía no hay ningún juego elegido. Revisa las otras dos pestañas.") : Tr.t("Aquí aparecen los juegos de tus consolas que todavía no se sincronizan."); }
+                                if root.tab == 0 && root.search == "": HorizontalLayout { alignment: center; Btn { text: Tr.t("Elegir carpeta de juegos"); icon: @image-url("icons/folder.svg"); main: true; h: 42px; enabled: root.busy == ""; clicked => { root.act("add-folder", ""); } } }
                             }
                             area := ScrollView {
                                 content-width: self.visible-width;
@@ -444,7 +451,10 @@ export component App inherits Window {
                                     Label { text: Tr.t("Sincronizar este juego"); font-weight: 700; horizontal-stretch: 1; }
                                     Toggle { on: root.info.selected; name: Tr.t("Sincronizar este juego"); enabled: root.busy == ""; toggled(v) => { root.act(v ? "select" : "ask-unselect", root.info.id); } }
                                 }
-                                if root.info.playable: Btn { text: Tr.t("Jugar"); icon: @image-url("icons/play.svg"); main: true; h: 42px; enabled: !root.emulator-open && root.busy == ""; clicked => { root.act("play", root.info.id); } }
+                                if root.info.open: Btn { text: Tr.t("Cerrar juego"); icon: @image-url("icons/power.svg"); h: 42px; clicked => { root.act("close-game", ""); } }
+                                if root.info.playable && !root.info.open: Btn { text: Tr.t("Jugar"); icon: @image-url("icons/play.svg"); main: true; h: 42px; enabled: !root.game-open && root.busy == ""; clicked => { root.act("play", root.info.id); } }
+                                if root.info.playable && root.game-open && !root.info.open: Label { text: Tr.t("Cierra antes el juego que tienes abierto en Azahar."); color: Pal.dim; font-size: 12px; wrap: word-wrap; horizontal-alignment: center; }
+                                if !root.info.playable && root.info.save && !root.info.open: Label { text: Tr.t("Para jugar desde aquí, añade en Ajustes la carpeta donde está el juego."); color: Pal.dim; font-size: 12px; wrap: word-wrap; }
                                 if root.info.undo && root.info.save: Btn { text: Tr.t("Volver a la partida anterior"); icon: @image-url("icons/undo.svg"); enabled: root.busy == "" && !root.info.open; clicked => { root.act("ask-undo", root.info.id); } }
                                 HorizontalLayout {
                                     spacing: 8px;
@@ -550,6 +560,12 @@ export component App inherits Window {
                         Card { VerticalLayout {
                             Row { icon: @image-url("icons/folder.svg"); tint: #B85A00; title: root.emu-name == "" ? Tr.t("No se ha encontrado Azahar") : root.emu-name; sub: root.emu-path; Btn { width: 128px; text: Tr.t("Cambiar"); h: 34px; clicked => { root.act("emu-step", ""); } } }
                             Row { icon: @image-url("icons/play.svg"); tint: #4CAF2A; title: Tr.t("Programa del emulador"); sub: root.program == "" ? Tr.t("Abre Azahar una vez con Resume abierto y lo recordará. Es necesario para el botón Jugar.") : root.program; Btn { width: 128px; text: Tr.t("Elegir"); h: 34px; clicked => { root.act("pick-program", ""); } } }
+                            Row { icon: @image-url("icons/pad.svg"); title: Tr.t("Carpetas de juegos"); sub: Tr.t("Se busca también en las carpetas que tienen dentro."); Btn { width: 128px; text: Tr.t("Añadir"); h: 34px; enabled: root.busy == ""; clicked => { root.act("add-folder", ""); } } }
+                            for f in root.folders: HorizontalLayout {
+                                padding-left: 66px; padding-right: 16px; padding-bottom: 12px; spacing: 14px;
+                                VerticalLayout { alignment: center; horizontal-stretch: 1; Label { text: f.path; font-size: 13px; wrap: word-wrap; } if !f.own: Label { text: Tr.t("Añadida en Azahar"); color: Pal.dim; font-size: 12px; } }
+                                if f.own: VerticalLayout { alignment: center; Btn { width: 128px; text: Tr.t("Quitar"); h: 34px; enabled: root.busy == ""; clicked => { root.act("drop-folder", f.path); } } }
+                            }
                         } }
                         Card { VerticalLayout {
                             Row { icon: @image-url("icons/sync.svg"); title: Tr.t("Seguir en segundo plano"); sub: Tr.t("Al cerrar la ventana, Resume sigue sincronizando. Su icono queda junto al reloj."); Toggle { on: root.background-on; name: Tr.t("Seguir en segundo plano"); toggled(v) => { root.act("background", v ? "1" : ""); } } }
@@ -559,6 +575,7 @@ export component App inherits Window {
                         Card { VerticalLayout {
                             Row { icon: @image-url("icons/pen.svg"); tint: #7A5EC6; title: Tr.t("Idioma"); sub: root.language == "es" ? "Español" : "English"; Btn { width: 128px; text: root.language == "es" ? "English" : "Español"; h: 34px; clicked => { root.act("lang", root.language == "es" ? "en" : "es"); } } }
                             Row { icon: @image-url("icons/warn.svg"); tint: Pal.bad; title: Tr.t("Informar de un error"); sub: Tr.t("Envía el registro a la página de Resume en GitHub. Cualquiera puede verlo."); Btn { width: 128px; text: Tr.t("Informar"); h: 34px; enabled: root.can-report && root.busy == ""; clicked => { root.act("ask-report", ""); } } }
+                            Row { icon: @image-url("icons/down.svg"); tint: #4CAF2A; title: root.update != "" ? Tr.t("Versión nueva:") + " " + root.update : Tr.t("Versiones nuevas"); sub: root.update != "" ? Tr.t("Se descarga, y Resume se vuelve a abrir. Tus partidas no se tocan.") : Tr.t("Resume lo mira una vez al día y te avisa."); Btn { width: 128px; text: root.update != "" ? Tr.t("Actualizar") : Tr.t("Buscar"); h: 34px; main: root.update != ""; enabled: root.busy == ""; clicked => { root.act(root.update != "" ? "update" : "look", ""); } } }
                             Row { icon: @image-url("icons/folder.svg"); tint: Pal.dim; title: "Resume " + root.version; sub: Tr.t("Copias de seguridad y registro"); Btn { width: 128px; text: Tr.t("Abrir carpeta"); h: 34px; clicked => { root.act("data-folder", ""); } } }
                         } }
                     }
@@ -679,6 +696,8 @@ export component App inherits Window {
                                 if root.emu-name != "": Btn { text: Tr.t("Sí, es este"); main: true; h: 44px; clicked => { root.act("emu-ok", ""); } }
                                 for o in root.emu-others: Btn { text: o; clicked => { root.act("emu-other", o); } }
                                 Btn { text: Tr.t("Elegir la carpeta manualmente"); icon: @image-url("icons/folder.svg"); clicked => { root.act("emu-pick", ""); } }
+                                if root.emu-name != "": Btn { text: Tr.t("Añadir una carpeta de juegos"); icon: @image-url("icons/pad.svg"); enabled: root.busy == ""; clicked => { root.act("add-folder", ""); } }
+                                for f in root.folders: Label { text: f.path; color: Pal.dim; font-size: 12px; horizontal-alignment: center; wrap: word-wrap; }
                                 if root.emu-name == "": Btn { text: Tr.t("Buscar otra vez"); clicked => { root.act("emu-again", ""); } }
                                 if root.emu-name == "": Btn { text: Tr.t("Continuar sin emulador"); clicked => { root.act("emu-ok", ""); } }
                             }

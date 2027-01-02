@@ -8,6 +8,8 @@ pub struct Conf {
     pub lang: Option<String>,      // None: the system's
     pub emu: Option<PathBuf>,      // None: the first one found
     pub program: Option<String>,   // how to open the emulator
+    pub folders: Vec<PathBuf>,     // with games, besides the ones the emulator lists
+    pub files: Vec<PathBuf>,       // games opened in the emulator that weren't in any folder
     pub gh_user: Option<String>,   // the permission comes from this account of `gh`
     pub background: bool,          // closing the window leaves it working
     pub no_install: bool,          // "Never" to the question
@@ -37,14 +39,15 @@ pub fn change(f: impl FnOnce(&mut Conf)) -> Conf {
 }
 fn parse(v: &Value) -> Conf {
     let s = |k: &str| v[k].as_str().map(str::to_owned);
+    let l = |k: &str| v[k].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(PathBuf::from)).collect();
     let b = |k: &str| v[k].as_bool().unwrap_or(false);
     Conf {
-        lang: s("lang"), emu: s("emulator").map(PathBuf::from), program: s("program"), gh_user: s("gh_user"),
+        lang: s("lang"), emu: s("emulator").map(PathBuf::from), program: s("program"), folders: l("folders"), files: l("files"), gh_user: s("gh_user"),
         background: b("background"), no_install: b("no_install"), hinted: b("hinted"), ready: b("ready"),
         seen: v["seen"].as_u64().unwrap_or(0) as u32, name: s("name").unwrap_or_default(), design: s("design").unwrap_or_default(),
     }
 }
 fn text(c: &Conf) -> Value {
-    json!({"lang": c.lang, "emulator": c.emu, "program": c.program, "gh_user": c.gh_user, "background": c.background,
+    json!({"lang": c.lang, "emulator": c.emu, "program": c.program, "folders": c.folders, "files": c.files, "gh_user": c.gh_user, "background": c.background,
            "no_install": c.no_install, "hinted": c.hinted, "ready": c.ready, "seen": c.seen, "name": c.name, "design": c.design})
 }
