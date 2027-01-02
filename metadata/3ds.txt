@@ -1,0 +1,4 @@
+version 0.5.6
+release v0.5.6
+b4cf45b3ea939eeaf63b9c48c18d7e2b0637e966b5cf3a61dd499e53c7369d1b  Resume.cia
+8a19de67ffd74cd93b1426d60c7edfab17f600b5e733dacdb4e9a2a7d0a0232d  Resume.3dsx

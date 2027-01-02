@@ -18,30 +18,38 @@ The program for PC has [its own page](pc.md).
 
 ## Releasing
 
-The version number is `VERSION` in the `Makefile`. The app and the QR code in the README look for
-`releases/latest`, so for people to get a version:
+One release for everything, as most projects do: the consoles, Windows, Linux and the server. The console app's number is
+`VERSION` in the `Makefile`, and the PC program's is `version` in `pc/Cargo.toml`.
 
-- The tag is `v` plus the number, and the release **isn't marked as a pre-release**.
-- It has `Resume.cia`, `Resume.3dsx` and `SHA256SUMS.txt` (from `sha256sum`), with those names. The
-  app doesn't install anything whose hash isn't in that file.
-- It also has `THIRD-PARTY-LICENSES.txt`, `LICENSE` and the server's `.zip`, which carries a copy of `LICENSE`.
-- The repository is public. A fork changes `REPO` in the `Makefile`, and the QR code with
-  `python3 app/art/qr_fbi.py`.
+What tells people that there is a new version is not the release but the files in [`metadata/`](../metadata): `3ds.txt`,
+`windows.txt` and `linux.txt`. Each program reads its own from the main branch, and finds there the last version, the
+release it is in and the SHA-256 of its file. So if only one of them changes, only that one offers it. In order:
+
+1. Publish the release. The tag is `v` plus the number, and it **isn't marked as a pre-release**: the QR code in the README
+   looks for `releases/latest`.
+2. It has `Resume.cia` and `Resume.3dsx`, with those names; the two packages `pc/build.sh` makes, with theirs; and the
+   server's `.zip`, which carries a copy of `LICENSE`. If one of the programs hasn't changed, attach the file of the previous
+   release. The notes link to `LICENSE` and `THIRD-PARTY-LICENSES.txt`, which are in the source code of the same release.
+3. `python3 metadata/update.py v0.5.7`. It downloads what has been published and fills in the files of what has changed.
+4. Commit `metadata/` to main. From then on, Resume offers it.
+
+No program changes to anything whose hash isn't the one in its file, nor the one for PC to one that can't start there.
+
+**Older versions look elsewhere**, and have to be thought of while there are people with them:
+
+- Consoles with 0.5.6 or earlier look at the version of `releases/latest`, and at its `SHA256SUMS.txt` (from `sha256sum`),
+  with both `Resume` files. Without it they can't update by themselves. The latest release always has to be one with them.
+- Resume for PC 0.1.5 looks for the highest `pc-v` tag, such as `pc-v0.5.7`, whose release has the package with that same
+  number in its name and in its `SHA256SUMS.txt`. It needs one last release like that, with `--latest=false`, to get to one
+  that reads `metadata/`.
+
+The repository is public. A fork changes `REPO` in the `Makefile` and in `pc/build.rs`, and the QR code with
+`python3 app/art/qr_fbi.py`.
 
 The app only asks for a reboot if the module that is running, or `pm`, isn't the one it brings, byte by byte.
 With the same code they come out the same, whenever and wherever they are built; that is why `BUILD_TIME` in the
 `Makefile` is a fixed date. To see whether a release needs a reboot, compare `build/romfs/savesync.cxi` and
 `build/romfs/pm-*.cxi` with those of the previous one.
-
-### The program for PC
-
-Its number is `version` in `pc/Cargo.toml`, and its releases are apart from the consoles':
-
-- The tag is `pc-v` plus the number, and the release **must not be the latest one**: that is where the consoles look for
-  theirs. With `gh`, `gh release create pc-v0.1.5 --latest=false`.
-- It has the two packages `pc/build.sh` makes, with their names as they are, and a `SHA256SUMS.txt` with both. The program
-  doesn't change to anything whose hash isn't in that file, nor to one that can't start on that computer.
-- If the computer's package isn't in `SHA256SUMS.txt`, it isn't offered there: a release can be for one system only.
 
 ## Supporting another version of Luma
 

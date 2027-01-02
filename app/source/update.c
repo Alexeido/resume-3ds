@@ -12,11 +12,13 @@
 
 #define FILE_NEW "sdmc:" SS_DIR "/update.bin"
 #define MAX_SIZE (32 * 1024 * 1024)
-#define LATEST   "/" APP_REPO "/releases/latest/download/SHA256SUMS.txt"
+// "HEAD": the main branch. Through github.com, which still knows where it is if the repository changes its name.
+#define LATEST   "/" APP_REPO "/raw/HEAD/metadata/3ds.txt"
 
 char g_newVersion[16];
 volatile u32 g_upDone;
 static char s_self[256]; // the .3dsx that is running
+static char s_release[48], s_hash[65]; // where g_newVersion is, and the SHA-256 its file has to have
 static bool s_ready;     // FILE_NEW is checked and is waiting for updateFinish
 
 typedef bool (*Sink)(void *ctx, const void *data, u32 len);
@@ -95,43 +97,46 @@ static SsResult follow(const char *path, u32 max, Sink sink, void *ctx, int *sta
 
 static bool number(const char *s, unsigned v[3]) { return sscanf(s, "%3u.%3u.%3u", &v[0], &v[1], &v[2]) == 3; }
 
-// "/releases/latest/..." leads to "/releases/download/v0.3.0/...": it is enough to look at where it goes.
+typedef struct { char text[2048]; u32 len; } Text;
+static bool toText(void *ctx, const void *d, u32 n)
+{
+    Text *t = ctx;
+    if (t->len + n >= sizeof(t->text)) return false;
+    memcpy(t->text + t->len, d, n);
+    t->len += n;
+    t->text[t->len] = '\0';
+    return true;
+}
+
+static const char *myFile(void) { return fromLauncher() ? "Resume.3dsx" : "Resume.cia"; }
+
+// metadata/3ds.txt: "version 0.5.7", "release v0.5.7" and, for each file, "<SHA-256>  <name>", as sha256sum writes it.
 SsResult updateLook(int *status)
 {
-    static char url[HTTP_TO_MAX], to[HTTP_TO_MAX];
-    unsigned a[3], b[3];
+    static Text t;
+    unsigned a[3] = {0}, b[3];
+    char release[sizeof(s_release)] = "", hash[65] = "";
+    bool known = false, newer = false;
     g_newVersion[0] = '\0';
-    strcpy(url, "https://github.com" LATEST);
-    for (int hops = 0; hops < 3; hops++) {
-        SsResult r = get(url, to, 0, NULL, NULL, status);
-        if (r != SS_OK) return r;
-        if (*status < 300 || *status >= 400) return SS_OK; // 404: nothing published
-        const char *v = strstr(to, "/releases/download/v");
-        if (v && number(v + 20, a) && number(VERSION, b)) {
-            *status = 200;
-            for (int i = 0; i < 3; i++) {
-                if (a[i] < b[i]) break;
-                if (a[i] > b[i]) { snprintf(g_newVersion, sizeof(g_newVersion), "%u.%u.%u", a[0], a[1], a[2]); break; }
-            }
-            return SS_OK;
-        }
-        strcpy(url, to); // the repository has changed its name
+    t.len = 0;
+    SsResult r = follow(LATEST, sizeof(t.text) - 1, toText, &t, status);
+    if (r != SS_OK || *status != 200) return r; // 404: nothing published
+    for (char *l = strtok(t.text, "\r\n"); l; l = strtok(NULL, "\r\n")) {
+        if (strncmp(l, "version ", 8) == 0) known = number(l + 8, a);
+        else if (strncmp(l, "release ", 8) == 0) snprintf(release, sizeof(release), "%s", l + 8);
+        else if (strlen(l) > 66 && strcmp(l + 66, myFile()) == 0) snprintf(hash, sizeof(hash), "%.64s", l);
     }
+    if (!known || !number(VERSION, b)) return SS_ERR_PROTO;
+    for (int i = 0; i < 3 && !newer && a[i] >= b[i]; i++) newer = a[i] > b[i];
+    if (!newer) return SS_OK;
+    if (!hash[0] || !release[0] || release[strspn(release, "0123456789abcdefghijklmnopqrstuvwxyz.-")]) return SS_ERR_PROTO;
+    strcpy(s_release, release);
+    strcpy(s_hash, hash);
+    snprintf(g_newVersion, sizeof(g_newVersion), "%u.%u.%u", a[0], a[1], a[2]);
     return SS_OK;
 }
 
 // ---- Installing it ----
-
-typedef struct { char text[2048]; u32 len; } Sums;
-static bool toSums(void *ctx, const void *d, u32 n)
-{
-    Sums *s = ctx;
-    if (s->len + n >= sizeof(s->text)) return false;
-    memcpy(s->text + s->len, d, n);
-    s->len += n;
-    s->text[s->len] = '\0';
-    return true;
-}
 
 typedef struct { FILE *f; Sha256 sha; } Out;
 static bool toFile(void *ctx, const void *d, u32 n)
@@ -168,30 +173,20 @@ static bool installCia(void)
 
 SsResult updateGet(int *status)
 {
-    static Sums sums;
     static Out o;
-    char path[128], want[65] = "", got[65];
+    char path[160], got[65];
     u8 h[32];
-    const char *file = fromLauncher() ? "Resume.3dsx" : "Resume.cia";
     g_upDone = 0;
-    sums.len = 0;
-    snprintf(path, sizeof(path), "/" APP_REPO "/releases/download/v%s/SHA256SUMS.txt", g_newVersion);
-    SsResult r = follow(path, sizeof(sums.text) - 1, toSums, &sums, status);
-    if (r != SS_OK || *status != 200) return r;
-    for (char *l = strtok(sums.text, "\n"); l; l = strtok(NULL, "\n")) // "<64 digits>  <file>"
-        if (strlen(l) > 66 && strcmp(l + 66, file) == 0) snprintf(want, sizeof(want), "%.64s", l);
-    if (!want[0]) return SS_ERR_PROTO;
-
     o.f = fopen(FILE_NEW, "wb");
     if (!o.f) return SS_ERR_IO;
     sha256Init(&o.sha);
-    snprintf(path, sizeof(path), "/" APP_REPO "/releases/download/v%s/%s", g_newVersion, file);
-    r = follow(path, MAX_SIZE, toFile, &o, status);
+    snprintf(path, sizeof(path), "/" APP_REPO "/releases/download/%s/%s", s_release, myFile());
+    SsResult r = follow(path, MAX_SIZE, toFile, &o, status);
     if (fclose(o.f) != 0 && r == SS_OK) r = SS_ERR_IO;
     if (r == SS_OK && *status == 200) {
         sha256Final(&o.sha, h);
         toHex(h, 32, got);
-        if (strcmp(got, want) != 0) r = SS_ERR_PROTO;
+        if (strcmp(got, s_hash) != 0) r = SS_ERR_PROTO;
         else if (fromLauncher()) { s_ready = true; return SS_OK; }
         else if (!installCia()) *status = 500;
     }

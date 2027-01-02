@@ -1,6 +1,6 @@
 """Several simulated consoles syncing through a GitHub repository (a fake one, see
 fake_github.py), without a server. Usage: test_github.py build/simcon_gh"""
-import base64, os, re, shutil, struct, subprocess, sys, tempfile, time, traceback
+import base64, hashlib, os, re, shutil, struct, subprocess, sys, tempfile, time, traceback
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from fake_github import GitHub, Repo
@@ -589,9 +589,45 @@ def reports():
     gh.shutdown()
 
 
+def updates():
+    """The app changes itself (app/source/update.c): only to something newer than 0.9.9, and whole."""
+    gh = GitHub(); x = Console(gh, "Salon"); app, cia, old = x.root / "3ds/Resume.3dsx", x.root / "installed.cia", b"the old one"
+    files = {"cia": os.urandom(150_001), "3dsx": os.urandom(90_000)}
+    def publish(version, release="v1.0.0"):
+        gh.assets = {(release, f"Resume.{n}"): d for n, d in files.items()}
+        gh.latest = {"3ds": f"version {version}\nrelease {release}\n" + "".join(f"{hashlib.sha256(d).hexdigest()}  Resume.{n}\n" for n, d in files.items()), "linux": "version 99.0.0\n"}
+    def go(how, *want, code=OK, done=False):
+        app.write_bytes(old); cia.unlink(missing_ok=True)
+        r = x.run("update", how)
+        eq([l for l in x.out.splitlines() if l.startswith(("look ", "get "))], list(want), x.out)
+        if code is not None: eq(r, code, x.out)
+        eq((app.read_bytes() == (files["3dsx"] if done and how == "3dsx" else old), cia.exists()), (True, done and how == "cia"), (how, want))
+        if cia.exists(): eq(cia.read_bytes() == files["cia"], True)
+        eq(sorted(p.name for p in app.parent.iterdir()) + [p.name for p in (*x.sd.glob("update*"), *x.root.glob("installing*"))], ["Resume.3dsx", "SaveSync"], "nothing left behind")
+    real = (Path(__file__).parents[1] / "metadata/3ds.txt").read_text()
+    eq(bool(re.fullmatch(r"version \d+\.\d+\.\d+\nrelease [0-9a-z.-]{1,47}\n[0-9a-f]{64}  Resume\.cia\n[0-9a-f]{64}  Resume\.3dsx\n", real)), True, "the one that is published from here")
+    go("cia", "look 0 404 .")
+    for v in ("0.9.9", "0.9.8", "0.8.10", "0.0.99"): publish(v); go("cia", "look 0 200 .")
+    for v in ("0.9.10", "0.10.0", "1.0.0"):  # the release may have another number: it can be for every program
+        publish(v, "v3.2.1")
+        for how, d in files.items(): go(how, f"look 0 200 {v}.", f"get 200 {len(d)}", done=True)
+    gh.latest["3ds"] = gh.latest["3ds"].replace("\n", "\r\n"); go("cia", "look 0 200 1.0.0.", "get 200 150001", done=True)
+    # Badly written: nothing is offered.
+    for a, b in (("version", "versions"), ("1.0.0", "1.0"), ("v3.2.1", "../../otro"), ("v3.2.1", ""), ("release v3.2.1\n", ""), ("Resume.cia", "Otro.cia")):
+        publish("1.0.0", "v3.2.1"); gh.latest["3ds"] = gh.latest["3ds"].replace(a, b, 1); go("cia", f"look {PROTO} 200 .", code=PROTO)
+    gh.latest["3ds"] += "x" * 3000; eq(x.run("update", "cia") != OK and " 1.0.0." not in x.out, True, x.out)
+    # Damaged, missing or cut halfway: the one that was there stays.
+    for how, d in files.items():
+        name = ("v1.0.0", f"Resume.{how}")
+        publish("1.0.0"); gh.assets[name] = d[:-1] + bytes([d[-1] ^ 1]); go(how, "look 0 200 1.0.0.", f"get 200 {len(d)}", code=PROTO)
+        publish("1.0.0"); del gh.assets[name]; go(how, "look 0 200 1.0.0.", "get 404 0")
+        publish("1.0.0"); gh.before = lambda p: "cut" if "/asset/" in p else None; go(how, "look 0 200 1.0.0.", "get 302 0", code=NET); gh.before = None
+    gh.shutdown()
+
+
 t0 = time.time()
 with ThreadPoolExecutor(8) as pool:
-    jobs = [pool.submit(f) for f in (basics, tokens, races, pieces, slow, moments, account, big, moving, automatic, comeback, many, public, luma, reports)]
+    jobs = [pool.submit(f) for f in (basics, tokens, races, pieces, slow, moments, account, big, moving, automatic, comeback, many, public, luma, reports, updates)]
     for j in jobs:
         if j.exception(): traceback.print_exception(j.exception())
     done = [j.result() for j in jobs]

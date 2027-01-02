@@ -215,8 +215,8 @@ def own_server():
         p.wait()
 
 
-def package(version, exe):
-    """As pc/build.sh makes it, with its hash."""
+def publish(gh, version, exe):
+    """A release with the package as pc/build.sh makes it, and the file that tells about it."""
     name, b = f"resume-{version}-{'windows' if WINE else 'linux'}-x86_64", io.BytesIO()
     if WINE:
         with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
@@ -229,7 +229,9 @@ def package(version, exe):
                 i.size = len(d)
                 z.addfile(i, io.BytesIO(d))
     file = name + (".zip" if WINE else ".tar.gz")
-    return version, {file: b.getvalue(), "SHA256SUMS.txt": f"{'0' * 64}  otro\n{hashlib.sha256(b.getvalue()).hexdigest()}  {file}\n".encode()}
+    gh.assets = {("v7.0.0", file): b.getvalue()}
+    gh.latest = {"windows" if WINE else "linux": f"version {version}\nrelease v7.0.0\n{hashlib.sha256(b.getvalue()).hexdigest()}  {file}\n",
+                 "linux" if WINE else "windows": "version 99.0.0\n", "3ds": "version 99.0.0\n"}
 
 
 def new_version(gh):
@@ -241,12 +243,12 @@ def new_version(gh):
     shutil.copy(EXE, mine)
     old = exe + b"the old one"
     mine.write_bytes(old)
-    gh.pc = None
+    gh.latest = {}
     pc = PC(gh, "Nuevo", EXE=str(mine), RESUME_VERSION=now)
     update = lambda: re.match(r'view update="(.*?)" status=(.*?) busy', pc.head).groups()
     pc.do("look")
     eq(update(), ("", '(Good, "Tienes la última versión de Resume.")'))
-    gh.pc = package(now, exe)
+    publish(gh, now, exe)
     pc.do("look")
     eq(update()[0], "", "the same one")
     pc.stop()
@@ -254,11 +256,11 @@ def new_version(gh):
     # It finds it by itself, and only asks once a day
     (pc.data / "update.txt").unlink()
     pc.more["RESUME_VERSION"] = "0.0.1"
-    sums = gh.pc[1].pop("SHA256SUMS.txt")
+    latest, gh.latest = gh.latest, {}
     pc.start()
     pc.do("look")
-    eq(update()[0], "", "still going up")
-    gh.pc[1]["SHA256SUMS.txt"] = sums
+    eq(update()[0], "", "nothing published")
+    gh.latest = latest
     pc.stop()
     (pc.data / "update.txt").unlink()
     pc.start()
@@ -269,24 +271,26 @@ def new_version(gh):
     pc.look()
     eq(update()[0], now)
     pc.stop()
-    asked = len([r for r in gh.requests if "matching-refs" in r])
+    asked = len([r for r in gh.requests if "/raw/HEAD/" in r])
     pc.start()
     time.sleep(8)
     pc.look()
-    eq((update()[0], len([r for r in gh.requests if "matching-refs" in r])), (now, asked), "once a day")
+    eq((update()[0], len([r for r in gh.requests if "/raw/HEAD/" in r])), (now, asked), "once a day")
 
     # Nothing changes with a damaged download, without network, or with a program that doesn't work here
-    good = gh.pc
-    file = next(f for f in good[1] if f != "SHA256SUMS.txt")
-    for what in ("damaged", "cut", "broken"):
-        gh.pc = (now, {**good[1], file: good[1][file][:-9] + b"damaged!!"}) if what == "damaged" else package(now, b"nothing that runs" * 99) if what == "broken" else good
-        gh.before = (lambda p: "cut" if "/pc/resume" in p else None) if what == "cut" else None
+    for what in ("damaged", "missing", "cut", "broken"):
+        publish(gh, now, b"nothing that runs" * 99 if what == "broken" else exe)
+        for k, d in list(gh.assets.items()):
+            if what == "damaged": gh.assets[k] = d[:-9] + b"damaged!!"
+            if what == "missing": del gh.assets[k]
+        gh.before = (lambda p: "cut" if "/asset/" in p else None) if what == "cut" else None
         pc.say("update")
         eq(pc.until("done update"), "done update false", what)
         pc.look()
         assert "Bad" in update()[1], (what, pc.head)
         eq((mine.read_bytes() == old, sorted(p.name for p in mine.parent.iterdir())), (True, [mine.name]), what)
-    gh.before, gh.pc = None, good
+    gh.before = None
+    publish(gh, now, exe)
     pc.say("update")
     eq(pc.until("done update"), "done update true", pc.log())
     eq(mine.read_bytes() == exe, True, "the new one is in its place")

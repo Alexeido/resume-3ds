@@ -41,8 +41,8 @@ class GitHub(ThreadingHTTPServer):
         self.icons = {}  # of 3dsdb: (kind, Title ID) -> JPEG
         self.access, self.refresh, self.pending = set(), set(), {}
         self.expiring, self.waits, self.deny, self.interval = True, 1, None, 5
-        self.release = None     # (version, {file: contents}) published in any repository
-        self.pc = None          # the same, of the program for PC, which has tags of its own
+        self.latest = {}        # metadata/NAME.txt of the repository the programs come from
+        self.assets = {}        # and what is in its releases: (tag, file) -> contents
         self.issues = []        # where the app sends its reports: [title, body, comment...]
         self.speed = None       # of the Wi-Fi, in KB/s
         self.lost = 0
@@ -123,24 +123,18 @@ class Handler(BaseHTTPRequestHandler):
             url = urlsplit(self.path)
             if url.path.startswith("/login/"):
                 return self.login(url.path, {k: v[0] for k, v in parse_qs(body.decode()).items()})
-            m = re.fullmatch(r"/([^/]+/[^/]+)/releases/(latest/download|download/v([\d.]+))/(.+)", url.path)
-            if m:  # the first hop gives the version and the second one goes to another site, with a very long address
-                version, files = gh.release or ("", {})
-                if m[4] not in files or m[3] not in (None, version):
-                    return self.reply(404, {"message": "Not Found"})
-                return self.move(f"https://github.com/{m[1]}/releases/download/v{version}/{m[4]}" if not m[3] else
-                                 f"https://release-assets.githubusercontent.com/asset/{m[4]}?jwt={'x' * 900}")
-            m = re.fullmatch(r"/([^/]+/[^/]+)/releases/download/pc-v([\d.]+)/(.+)", url.path)
+            m = re.fullmatch(r"/([^/]+/[^/]+)/raw/HEAD/metadata/(\w+)\.txt", url.path)
             if m:
-                version, files = gh.pc or ("", {})
-                return self.move(f"https://release-assets.githubusercontent.com/pc/{m[3]}?jwt={'x' * 900}") if m[2] == version and m[3] in files else self.reply(404, {"message": "Not Found"})
-            if url.path.startswith("/pc/"):
-                return self.reply(200, gh.pc[1][url.path[4:]], "application/octet-stream")
-            if url.path.endswith("/git/matching-refs/tags/pc-v"):
+                return self.move(f"https://raw.githubusercontent.com/{m[1]}/{'c' * 40}/metadata/{m[2]}.txt") if m[2] in gh.latest else self.reply(404, {"message": "Not Found"})
+            m = re.fullmatch(r"/[^/]+/[^/]+/c{40}/metadata/(\w+)\.txt", url.path)
+            if m:
                 assert "Authorization" not in self.headers
-                return self.reply(200, [{"ref": f"refs/tags/pc-v{v}", "node_id": "x"} for v in ("0.0.1", gh.pc[0], "99.0.0-beta")] if gh.pc else [])
+                return self.reply(200, gh.latest[m[1]], "text/plain; charset=utf-8")
+            m = re.fullmatch(r"/[^/]+/[^/]+/releases/download/([^/]+)/([^/]+)", url.path)
+            if m:  # it is at another site, with a very long address
+                return self.move(f"https://release-assets.githubusercontent.com/asset/{m[1]}/{m[2]}?jwt={'x' * 900}") if (m[1], m[2]) in gh.assets else self.reply(404, {"message": "Not Found"})
             if url.path.startswith("/asset/"):
-                return self.reply(200, gh.release[1][url.path[7:]], "application/octet-stream")
+                return self.reply(200, gh.assets[tuple(url.path.split("/")[2:])], "application/octet-stream")
             if url.path == "/repos/LumaTeam/Luma3DS/releases/latest":
                 assert "Authorization" not in self.headers
                 return self.reply(200, {"url": "x", "author": {"login": "y"}, "tag_name": gh.lumaLatest, "assets": [{"name": "z", "tag_name": "v99.0"}], "body": "w" * 5000})

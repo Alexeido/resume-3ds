@@ -1,11 +1,11 @@
-//! New versions of this program, from the releases of its repository on GitHub. They have a tag of their own, pc-v0.1.5,
-//! and are never the repository's "latest": that one is what the consoles look at.
+//! New versions of this program. Which is the last one, and where, is in the repository, in a file for each system:
+//! metadata/linux.txt and metadata/windows.txt.
 use crate::{engine, lang::{t, tf}, net, os, worker::why};
 use std::io::{Cursor, Read, Write};
 
 const REPO: &str = env!("APP_REPO");
-const TAG: &str = "pc-v";
-const SUMS: &str = "SHA256SUMS.txt";
+/// "HEAD": the main branch. Through github.com, which still knows where it is if the repository changes its name.
+const LATEST: &str = if cfg!(windows) { "raw/HEAD/metadata/windows.txt" } else { "raw/HEAD/metadata/linux.txt" };
 const MAX: usize = 64 << 20;
 
 /// This one.
@@ -20,42 +20,38 @@ fn number(v: &str) -> Option<[u32; 3]> {
 }
 pub fn newer(v: &str) -> bool { number(v) > number(&mine()) }
 
-fn package(v: &str) -> String { if cfg!(windows) { format!("resume-{v}-windows-x86_64.zip") } else { format!("resume-{v}-linux-x86_64.tar.gz") } }
-fn file(v: &str, name: &str) -> String { format!("/{REPO}/releases/download/{TAG}{v}/{name}") }
+#[derive(Debug, PartialEq)]
+struct Published { version: String, release: String, file: String, hash: String }
 
-fn newest(list: &[u8]) -> Option<String> {
-    let list: serde_json::Value = serde_json::from_slice(list).ok()?;
-    list.as_array()?.iter().filter_map(|r| r["ref"].as_str()?.strip_prefix("refs/tags/")?.strip_prefix(TAG)).filter(|v| number(v).is_some()).max_by_key(|v| number(v)).map(str::to_owned)
+/// "version 0.1.6", "release v0.5.7" and "<SHA-256>  <file>", as sha256sum writes it.
+fn parse(text: &str) -> Option<Published> {
+    let field = |k: &str| text.lines().find_map(|l| l.strip_prefix(k)?.strip_prefix(' ')).map(|v| v.trim().to_owned());
+    let plain = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b));
+    let (hash, file) = text.lines().filter_map(|l| l.split_once("  ")).find(|(h, _)| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))?;
+    let p = Published { version: field("version")?, release: field("release")?, file: file.trim().into(), hash: hash.to_ascii_lowercase() };
+    (number(&p.version).is_some() && plain(&p.release) && plain(&p.file)).then_some(p)
 }
-/// "<64 digits>  <file>", as sha256sum writes it.
-fn sum(sums: &str, name: &str) -> Option<String> {
-    sums.lines().filter_map(|l| l.trim_end().split_once(' ')).find(|(h, f)| h.len() == 64 && f.trim_start_matches([' ', '*']) == name).map(|(h, _)| h.to_ascii_lowercase())
+/// What there is to change to, if anything. Nobody is told who asks.
+fn published() -> Result<Option<Published>, i32> {
+    match net::download("github.com", &format!("/{REPO}/{LATEST}"), 65536, &mut |_, _| {})? {
+        (200, b) => Ok(Some(parse(&String::from_utf8_lossy(&b)).ok_or(net::ERR_SERVER)?).filter(|p| newer(&p.version))),
+        (404, _) => Ok(None),
+        _ => Err(net::ERR_SERVER),
+    }
 }
-/// What is published for this system, and its hash. None: nothing, or still going up.
-fn hash(v: &str) -> Result<Option<String>, i32> {
-    Ok(match net::download("github.com", &file(v, SUMS), 65536, &mut |_, _| {})? {
-        (200, b) => sum(&String::from_utf8_lossy(&b), &package(v)),
-        (404, _) => None,
-        _ => return Err(net::ERR_SERVER),
-    })
-}
-/// The version to change to, if there is any. Nobody is told who asks.
-pub fn look() -> Result<Option<String>, i32> {
-    let (status, list) = net::download("api.github.com", &format!("/repos/{REPO}/git/matching-refs/tags/{TAG}"), 1 << 20, &mut |_, _| {})?;
-    if status != 200 { return Err(net::ERR_SERVER); }
-    let Some(v) = newest(&list).filter(|v| newer(v)) else { return Ok(None) };
-    Ok(hash(&v)?.map(|_| v))
-}
+pub fn look() -> Result<Option<String>, i32> { Ok(published()?.map(|p| p.version)) }
 
-/// Downloads it, checks it and leaves it in the place of this one, which goes on running until it is opened again.
-pub fn get(v: &str, progress: &mut dyn FnMut(usize, usize)) -> Result<(), String> {
+/// Downloads the last one, checks it and leaves it in the place of this one, which goes on running until it is opened
+/// again. Says which one it was: there may be another since it was offered.
+pub fn get(progress: &mut dyn FnMut(usize, usize)) -> Result<String, String> {
     let bad = || t("La descarga no ha llegado bien. Inténtalo de nuevo.");
-    let want = hash(v).map_err(why)?.ok_or_else(bad)?;
-    let (status, b) = net::download("github.com", &file(v, &package(v)), MAX, progress).map_err(why)?;
-    if status != 200 || engine::sha256(&b) != want { return Err(bad()); }
+    let p = published().map_err(why)?.ok_or_else(bad)?;
+    let (status, b) = net::download("github.com", &format!("/{REPO}/releases/download/{}/{}", p.release, p.file), MAX, progress).map_err(why)?;
+    if status != 200 || engine::sha256(&b) != p.hash { return Err(bad()); }
     let exe = unpack(&b).ok_or_else(bad)?;
     drop(b);
-    put(&exe, v).map_err(|e| tf("No se ha podido actualizar: {}", &[&e.to_string()]))
+    put(&exe, &p.version).map_err(|e| tf("No se ha podido actualizar: {}", &[&e.to_string()]))?;
+    Ok(p.version)
 }
 
 fn put(exe: &[u8], v: &str) -> std::io::Result<()> {
@@ -104,23 +100,32 @@ mod tests {
     use super::*;
     #[test]
     fn versions() {
-        let tags = br#"[{"ref":"refs/tags/pc-v0.1.9"},{"ref":"refs/tags/pc-v0.1.10"},{"ref":"refs/tags/pc-v0.2.0-beta"},{"ref":"refs/tags/pc-v1"},{"ref":"refs/tags/v9.9.9"}]"#;
-        assert_eq!(newest(tags).as_deref(), Some("0.1.10"));
-        assert_eq!(newest(b"[]"), None);
-        assert_eq!(newest(b"<html>"), None);
         assert!(newer("99.0.0") && !newer(&mine()) && !newer("0.0.1") && !newer("") && !newer("+9.0.0"));
         let h = "AB".repeat(32);
-        assert_eq!(sum(&format!("{h}  otro\n{h} *a.zip\r\n"), "a.zip"), Some(h.to_lowercase()));
-        assert_eq!(sum("abc  a.zip\n", "a.zip"), None);
+        let good = format!("version 0.1.10\r\nrelease v0.5.7\r\n{h}  a-1_x.zip\r\n");
+        let p = parse(&good).unwrap();
+        assert_eq!((&*p.version, &*p.release, &*p.file, p.hash), ("0.1.10", "v0.5.7", "a-1_x.zip", h.to_lowercase()));
+        for (a, b) in [("0.1.10", "0.1"), ("version", "versions"), ("v0.5.7", "../../otro"), ("v0.5.7", ""), ("a-1_x", "a/b"), ("AB", "ZZ"), ("ABAB", "AB")] {
+            assert_eq!(parse(&good.replacen(a, b, 1)), None, "{a} {b}");
+        }
+        assert_eq!(parse("<html>"), None);
         assert!(unpack(b"nada").is_none());
+    }
+    /// The ones that are published from here are well written.
+    #[test]
+    fn the_files() {
+        for (text, system) in [(include_str!("../../metadata/linux.txt"), "linux"), (include_str!("../../metadata/windows.txt"), "windows")] {
+            assert!(parse(text).unwrap().file.contains(system));
+        }
     }
     /// With the real GitHub, which sends every download to another of its sites: cargo test -- --ignored
     #[test]
     #[ignore]
     fn the_real_one() {
-        let (status, b) = net::download("github.com", &format!("/{REPO}/releases/latest/download/{SUMS}"), 65536, &mut |_, _| {}).unwrap();
-        assert_eq!((status, sum(&String::from_utf8_lossy(&b), "Resume.cia").map(|h| h.len())), (200, Some(64)));
-        assert_eq!(net::download("github.com", &file("0.0.0", SUMS), 65536, &mut |_, _| {}).unwrap().0, 404);
         look().unwrap();
+        let p = parse(if cfg!(windows) { include_str!("../../metadata/windows.txt") } else { include_str!("../../metadata/linux.txt") }).unwrap();
+        let (status, b) = net::download("github.com", &format!("/{REPO}/releases/download/{}/{}", p.release, p.file), MAX, &mut |_, _| {}).unwrap();
+        assert_eq!((status, engine::sha256(&b)), (200, p.hash));
+        assert!(unpack(&b).is_some());
     }
 }

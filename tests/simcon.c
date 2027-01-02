@@ -11,6 +11,23 @@
 #ifdef ICONDB
 #include "../app/source/icondb.h"
 #include "../app/source/report.h"
+#include <sys/stat.h>
+#include <unistd.h>
+#include "../app/source/update.h"
+
+// Installing a .cia leaves it in installed.cia.
+static FILE *s_cia;
+static bool s_launcher;
+bool envIsHomebrew(void) { return s_launcher; }
+Result AM_StartCiaInstall(int media, Handle *cia) { *cia = (Handle)media; return (s_cia = fopen("installing.cia", "wb")) ? 0 : -1; }
+Result AM_FinishCiaInstall(Handle cia) { (void)cia; fclose(s_cia); return rename("installing.cia", "installed.cia"); }
+Result AM_CancelCIAInstall(Handle cia) { (void)cia; fclose(s_cia); return remove("installing.cia"); }
+Result FSFILE_Write(Handle f, u32 *put, u64 off, const void *b, u32 len, u32 flags)
+{
+    (void)f; (void)flags;
+    *put = ftell(s_cia) == (long)off ? (u32)fwrite(b, 1, len, s_cia) : 0;
+    return 0;
+}
 #endif
 
 int simWrites(void);
@@ -103,6 +120,19 @@ int main(int argc, char **argv)
         plClose(f);
         SsResult r = reportSend(&c, argv[2], "none", &status, &number);
         printf("report %d %lu\n", status, (unsigned long)number);
+        return r;
+    }
+    if (argc == 3 && !strcmp(argv[1], "update")) { // update cia|3dsx: looks for a new version and changes to it
+        int status = 0;
+        if (chdir(getenv("SIM_ROOT")) != 0 || (symlink(".", "sdmc:") != 0 && access("sdmc:", F_OK) != 0)) return SS_ERR_IO;
+        s_launcher = !strcmp(argv[2], "3dsx");
+        updateInit("sdmc:/3ds/Resume.3dsx");
+        SsResult r = updateLook(&status);
+        printf("look %d %d %s.\n", (int)r, status, g_newVersion);
+        if (r != SS_OK || !g_newVersion[0]) return r;
+        r = updateGet(&status);
+        updateFinish();
+        printf("get %d %lu\n", status, (unsigned long)g_upDone);
         return r;
     }
     if (argc >= 5 && !strcmp(argv[1], "dbicon")) { // dbicon LIST OUT TID...: each public icon, as status and pixels

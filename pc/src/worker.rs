@@ -212,10 +212,10 @@ impl Worker {
             if p != last { last = p; view.busy = tf("Descargando la versión {}… {} %", &[&v, &p.to_string()]); out(Event::View(Box::new(view.clone()))); }
         };
         show(0, 1);
-        let r = update::get(&v, &mut show);
-        log(&format!("actualizar a {v}: {}", r.as_ref().err().map_or("hecho", |e| e)));
+        let r = update::get(&mut show);
+        log(&format!("actualizar a {v}: {}", r.as_ref().map_or_else(|e| e.clone(), |v| format!("hecho, {v}"))));
         let ok = r.is_ok();
-        match r { Ok(()) => { write(&data(UPDATED), &v); } Err(e) => self.view.status = (Tone::Bad, e) }
+        match r { Ok(v) => { write(&data(UPDATED), &v); } Err(e) => self.view.status = (Tone::Bad, e) }
         self.done("update", ok);
     }
 

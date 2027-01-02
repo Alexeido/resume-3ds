@@ -1,4 +1,4 @@
-// Just enough libctru to test common/savetime_3ds.c on the PC.
+// Just enough libctru to test common/savetime_3ds.c and app/source/update.c on the PC.
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -24,3 +24,9 @@ Result FSFILE_GetSize(Handle f, u64 *size);
 Result FSFILE_Read(Handle f, u32 *got, u64 off, void *b, u32 len);
 Result FSFILE_Close(Handle f);
 u64 osGetTime(void);
+enum { MEDIATYPE_SD = 1, FS_WRITE_FLUSH = 1 };
+bool envIsHomebrew(void);
+Result AM_StartCiaInstall(int media, Handle *cia);
+Result AM_FinishCiaInstall(Handle cia);
+Result AM_CancelCIAInstall(Handle cia);
+Result FSFILE_Write(Handle f, u32 *put, u64 off, const void *b, u32 len, u32 flags);
